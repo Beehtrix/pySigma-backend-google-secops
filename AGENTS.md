@@ -8,7 +8,7 @@ A [pySigma](https://github.com/SigmaHQ/pySigma) backend that converts Sigma dete
 SecOps (formerly Chronicle). It has two output formats: UDM search queries (`default`) and YARA-L 2.0 rules (`yara_l`).
 
 This repository is the maintained fork of
-[AttackIQ/pySigma-backend-secops](https://github.com/AttackIQ/pySigma-backend-secops), which has had no activity
+[AttackIQ/pySigma-backend-secops](https://github.com/AttackIQ/pySigma-backend-secops), which has had no commits
 since 2025-11-28. These names are easy to mix up:
 
 | What | Name |
@@ -60,8 +60,9 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   constraints. Use `poetry lock --regenerate` to pick up newer versions. Then check the lock with pip-audit:
 
   ```bash
-  python3 -c "import tomllib; print(''.join(f\"{p['name']}=={p['version']}\n\" for p in tomllib.load(open('poetry.lock','rb'))['package']))" > /tmp/lock-reqs.txt
-  uvx pip-audit --no-deps --disable-pip -r /tmp/lock-reqs.txt
+  d=$(mktemp -d)
+  python3 -c "import tomllib; print(''.join(f\"{p['name']}=={p['version']}\n\" for p in tomllib.load(open('poetry.lock','rb'))['package']))" > "$d/lock-reqs.txt"
+  uvx pip-audit --no-deps --disable-pip -r "$d/lock-reqs.txt"
   ```
 
 ## Architecture
@@ -77,7 +78,9 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   3. maps Sigma field names to UDM fields;
   4. checks field names against the UDM schema;
   5. converts enum values;
-  6. keeps only the part after the last `|` in `Hashes` values (for `ALGO|value`).
+  6. in values of fields mapped to the UDM `hash` field (`Hashes`, `md5`, `sha1`, `sha256`, `sha512`, `imphash`),
+     keeps only the part after the last `|`. This turns `MD5|abc` into `abc`; values written as `ALGO=value`
+     are left as they are.
 
   When `prepend_metadata` is true (the default), a postprocessing step adds `metadata.event_type = ...` in front of
   each query.
@@ -104,8 +107,8 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   ([#5](https://github.com/seanthegeek/pySigma-backend-secops/issues/5)). `convert()` rebuilds the pipeline for
   each output format.
 - **The order of `metadata.event_type` alternatives depends on Python's string hashing**
-  ([#3](https://github.com/seanthegeek/pySigma-backend-secops/issues/3)). Fix `PYTHONHASHSEED` when comparing
-  output between runs.
+  ([#3](https://github.com/seanthegeek/pySigma-backend-secops/issues/3)). Set `PYTHONHASHSEED` to a fixed integer
+  when comparing output between runs.
 - **Negation is known to be wrong** for several rule shapes. The backend deliberately writes `!=` instead of `NOT`
   (see the class docstring), but it loses the negation entirely in some cases
   ([AttackIQ#7](https://github.com/AttackIQ/pySigma-backend-secops/issues/7)). A rewrite is planned.
@@ -119,20 +122,29 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   substrings: a template layout bug once passed every substring test.
 - **Prove that unrelated output didn't change.** Clone [SigmaHQ/sigma](https://github.com/SigmaHQ/sigma) and convert
   its `rules/` directory before and after the change. Use the Poetry environment, and the same fixed integer
-  `PYTHONHASHSEED` for both runs:
+  `PYTHONHASHSEED` for both runs. Don't add `-I` or `-E` to the Python command: they make Python ignore
+  `PYTHONHASHSEED`, and the script refuses to run with them.
 
   ```bash
-  cp utils/convert_corpus.py /tmp/convert_corpus.py   # so the "before" commit can use it too
-  git switch main
-  PYTHONHASHSEED=0 poetry run python /tmp/convert_corpus.py /path/to/sigma/rules /tmp/before.json
-  git switch my-branch
-  PYTHONHASHSEED=0 poetry run python /tmp/convert_corpus.py /path/to/sigma/rules /tmp/after.json
-  cmp /tmp/before.json /tmp/after.json
+  poetry="uvx --python 3.14 --from poetry==2.5.2 poetry"
+  d=$(mktemp -d)                                  # a private directory for the script and the results
+  cp utils/convert_corpus.py "$d/"                # so the "before" commit can use it too
+  git switch main && $poetry install
+  PYTHONHASHSEED=0 $poetry run python "$d/convert_corpus.py" /path/to/sigma/rules "$d/before.json"
+  git switch my-branch && $poetry install
+  PYTHONHASHSEED=0 $poetry run python "$d/convert_corpus.py" /path/to/sigma/rules "$d/after.json"
+  cmp "$d/before.json" "$d/after.json"
   ```
 
-  Explain every difference in the PR. Each file records the Python and pySigma versions and where the backend was
-  loaded from. When comparing files made in different environments, compare only the results, for example
-  `cmp <(jq .results /tmp/before.json) <(jq .results /tmp/after.json)`.
+  `poetry install` after each switch keeps the dependencies in step with the checked-out branch. Explain every
+  difference in the PR. Each file records the Python and pySigma versions and where the backend was loaded from.
+  When comparing files made in different environments, compare only the results, and check that `jq` succeeded:
+
+  ```bash
+  jq -S .results "$d/before.json" > "$d/before.results" && jq -S .results "$d/after.json" > "$d/after.results" &&
+    cmp "$d/before.results" "$d/after.results"
+  ```
+
 - **Keep comparison environments free of installed copies of this package.** The Poetry environment is fine: it
   installs this project in editable mode, which points at the working tree. Don't `pip install` a built wheel, or a
   package from PyPI, into an environment used for comparisons. pip then resolves the dependencies again and can
@@ -215,7 +227,7 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   regex taken from a rule. Its own regexes have fixed patterns, such as the detection-name check in
   `transformations.py`.
 - **Escaping:** string and regex escaping is set by the backend's class attributes (`escape_char`, `add_escaped`,
-  `re_escape`, `add_escaped_re`) and done in `convert_value_str` in `sigma/backends/secops/secops.py`.
+  `re_escape_char`, `re_escape`, `add_escaped_re`) and done in `convert_value_str` in `sigma/backends/secops/secops.py`.
 - **Field names:** `EnsureValidUDMFieldsTransformation` (`transformations.py`) checks field names with
   `is_valid_udm_field` (`validators.py`). Read `is_valid_udm_field` to see exactly how much of a name it checks
   before relying on it.

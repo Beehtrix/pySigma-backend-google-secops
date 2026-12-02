@@ -13,10 +13,15 @@ by AttackIQ as `pysigma-backend-secops`.
   `sigma.pipelines.secops`) and the sigma-cli names (`-t secops`, `-p secops_udm`) are unchanged. Both packages
   install the same files, so uninstall `pysigma-backend-secops` before installing this one.
 - Requires Python 3.11 to 3.14. Python 3.10 is no longer supported. Python 3.15 isn't supported yet, because
-  pySigma's `google-re2` dependency has no build for it (#8).
+  pySigma's `google-re2` dependency has no build for it
+  ([#8](https://github.com/seanthegeek/pySigma-backend-secops/issues/8)).
 - Requires pySigma 2.2 or newer (below 3.0). pySigma 1.x is no longer supported. Version 1.0.0 capped pySigma below
   2.0, so pip installed the much older 0.1.4 alongside current sigma-cli, which failed with
-  `ImportError: cannot import name 'DetectionItemTransformation'`.
+  `ImportError: cannot import name 'DetectionItemTransformation'`
+  ([AttackIQ#8](https://github.com/AttackIQ/pySigma-backend-secops/issues/8)).
+- pySigma 2.x checks rule regular expressions with Google's RE2 engine by default, which rejects some Python regex
+  features such as lookarounds and backreferences. Rules using them converted with 1.0.0 (on pySigma 1.x) and now
+  fail to convert.
 - YARA-L `meta:` leaves out fields the rule doesn't set, instead of writing them as `"None"` or `""`
   (AttackIQ#6, by @Anwesh-Mahapatra). `falsepositives = "Unknown"` is no longer added when a rule lists no false
   positives, and `title` is now written before `id`.
@@ -67,4 +72,4 @@ Released by AttackIQ as `pysigma-backend-secops`.
 
 ## 0.0.2 (2024-10-17)
 
-- First release.
+- First release on PyPI.

@@ -5,13 +5,15 @@ SigmaHQ rule set (https://github.com/SigmaHQ/sigma, the ``rules/`` directory)
 before and after the change, then compare the two files. AGENTS.md has the full
 procedure.
 
-    PYTHONHASHSEED=0 poetry run python utils/convert_corpus.py path/to/sigma/rules before.json
+    PYTHONHASHSEED=0 uvx --python 3.14 --from poetry==2.5.2 poetry run python utils/convert_corpus.py \
+        path/to/sigma/rules before.json
 
 ``PYTHONHASHSEED`` must be set to the same integer for both runs. The order of the
 ``metadata.event_type`` alternatives currently depends on Python's string hashing
 (https://github.com/seanthegeek/pySigma-backend-secops/issues/3), so without a fixed
 seed the two runs differ even when nothing changed. Python reads the variable when it
-starts, so it has to be set on the command line, as above.
+starts, so it has to be set on the command line, as above, and Python must not be
+run with -I or -E, which make it ignore the variable.
 
 Results are recorded per file, so a file holding several rules has one entry per
 output format. Each output file also records the Python and pySigma versions and
@@ -61,12 +63,14 @@ def convert_rules(rule_files: list[pathlib.Path], rules_dir: pathlib.Path) -> di
 
 
 def hash_seed_error() -> str | None:
-    """Return why PYTHONHASHSEED is unusable for a comparison, or None if it is a fixed integer."""
+    """Return why string hashing isn't fixed for a comparison, or None if it is."""
+    if sys.flags.ignore_environment:
+        return "Python was started with -I or -E, so it ignores PYTHONHASHSEED; run it without those options"
     value = os.environ.get("PYTHONHASHSEED")
     if value is None:
         return "set PYTHONHASHSEED to an integer (for example PYTHONHASHSEED=0) so runs are comparable; see issue #3"
     if not value.isdecimal() or int(value) > MAX_HASH_SEED:
-        return f"PYTHONHASHSEED={value!r} leaves string hashing random; set it to an integer from 0 to {MAX_HASH_SEED}"
+        return f"PYTHONHASHSEED={value!r} isn't a plain integer; set it to an integer from 0 to {MAX_HASH_SEED}"
     return None
 
 
@@ -81,6 +85,8 @@ def main() -> int:
     seed_problem = hash_seed_error()
     if seed_problem is not None:
         parser.error(seed_problem)
+    if not args.output.parent.is_dir():
+        parser.error(f"the directory for {args.output} doesn't exist")
     if not args.rules_dir.is_dir():
         parser.error(f"{args.rules_dir} is not a directory")
     rule_files = sorted(path for path in args.rules_dir.rglob("*.yml") if path.is_file())
