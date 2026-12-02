@@ -753,7 +753,7 @@ def test_backend_rejects_field_name_with_query_syntax(detection, output_format, 
         backend.convert(_collection(detection.format(field=INJECTION_FIELD)), output_format)
     assert str(excinfo.value) == (
         f"Field name '{field_prefix}principal.hostname.x = \"a\" OR principal.hostname' can't be used in a SecOps"
-        " query: field names may contain only letters, digits and underscores, in dot-separated parts that don't"
+        " query: field names may contain only ASCII letters, digits and underscores, in dot-separated parts that don't"
         " start with a digit"
     )
 
@@ -772,7 +772,7 @@ def test_backend_rejects_field_reference_to_field_name_with_query_syntax(output_
     with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
         backend.convert(_collection("        'principal.hostname|fieldref': 'a b'"), output_format)
     assert str(excinfo.value) == (
-        f"Field name '{field_prefix}a b' can't be used in a SecOps query: field names may contain only letters,"
+        f"Field name '{field_prefix}a b' can't be used in a SecOps query: field names may contain only ASCII letters,"
         " digits and underscores, in dot-separated parts that don't start with a digit"
     )
 
@@ -827,3 +827,122 @@ def test_windash_expansion_converts(output_format, expected):
     have no source location, and the field-name check must still accept them."""
     backend = SecOpsBackend(secops_udm_pipeline())
     assert backend.convert(_collection("        CommandLine|windash|contains: '-a'"), output_format) == [expected]
+
+
+GUARD_MESSAGE_SUFFIX = (
+    " can't be used in a SecOps query: field names may contain only ASCII letters, digits and underscores,"
+    " in dot-separated parts that don't start with a digit"
+)
+
+
+def _rule_from_dict(field: str, value: object = "evil", modifier: str = "") -> SigmaRule:
+    """Build a rule without YAML, so a field name that YAML can't write as a key, or that the
+    YAML loader would change (a trailing newline, for example), reaches the backend as given."""
+    return SigmaRule.from_dict(
+        {
+            "title": "Test",
+            "status": "test",
+            "logsource": {"category": "process_creation", "product": "windows"},
+            "detection": {"sel": {field + modifier: value}, "condition": "sel"},
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    ("output_format", "field_prefix"),
+    [("default", ""), ("yara_l", "$event1.")],
+)
+@pytest.mark.parametrize(
+    "field_name",
+    [
+        pytest.param('additional.fields["k"]', id="map-syntax"),
+        pytest.param("a-b", id="hyphen"),
+        pytest.param("1a", id="starts-with-digit"),
+        pytest.param("a.1b", id="later-part-starts-with-digit"),
+        pytest.param("a..b", id="empty-part"),
+        pytest.param("a.", id="trailing-dot"),
+        pytest.param("principal.hostname\n", id="trailing-newline"),
+        pytest.param("principal.hostnamé", id="non-ascii-letter"),
+        pytest.param("$x.$y.z", id="two-event-variables"),
+        pytest.param('$e = "a" OR $e.principal.hostname', id="event-variable-injection"),
+        pytest.param("a b", id="space"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("value", "modifier"),
+    [
+        pytest.param("evil", "", id="string"),
+        pytest.param(["a", "b"], "", id="in-list"),
+        pytest.param("10.0.0.0/8", "|cidr", id="cidr"),
+    ],
+)
+def test_backend_rejects_each_unsafe_field_name_with_the_exact_message(
+    field_name, value, modifier, output_format, field_prefix
+):
+    backend = SecOpsBackend(ProcessingPipeline())
+    with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
+        backend.convert(SigmaCollection([_rule_from_dict(field_name, value, modifier)]), output_format)
+    assert str(excinfo.value) == f"Field name {field_prefix + field_name!r}{GUARD_MESSAGE_SUFFIX}"
+
+
+@pytest.mark.parametrize("output_format", ["default", "yara_l"])
+def test_backend_rejects_unsafe_field_name_in_negated_in_list(output_format):
+    """The negated in-list conversion has its own override, which checks the name too."""
+    backend = SecOpsBackend(ProcessingPipeline())
+    rule = SigmaRule.from_dict(
+        {
+            "title": "Test",
+            "status": "test",
+            "logsource": {"category": "process_creation", "product": "windows"},
+            "detection": {"sel": {"a b": ["x", "y"]}, "condition": "not sel"},
+        }
+    )
+    prefix = "$event1." if output_format == "yara_l" else ""
+    with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
+        backend.convert(SigmaCollection([rule]), output_format)
+    assert str(excinfo.value) == f"Field name {prefix + 'a b'!r}{GUARD_MESSAGE_SUFFIX}"
+
+
+@pytest.mark.parametrize("output_format", ["default", "yara_l"])
+@pytest.mark.parametrize(
+    ("detection", "condition"),
+    [
+        pytest.param("    'a b':\n      - x\n      - y\n", "sel", id="in-list"),
+        pytest.param("    'a b':\n      - x\n      - y\n", "not sel", id="negated-in-list"),
+        pytest.param("    'a b': x\n", "sel", id="string"),
+        pytest.param("    'a b|cidr': 10.0.0.0/8\n", "sel", id="cidr"),
+    ],
+)
+def test_field_name_error_names_the_rule_file(tmp_path, detection, condition, output_format):
+    """The error for a rule loaded from a file ends with the file's path, for every condition
+    shape: in-list conditions carry the location because their overrides check the name themselves."""
+    rule_file = tmp_path / "rule.yml"
+    rule_file.write_text(
+        "title: Test\nstatus: test\nlogsource:\n  category: process_creation\n  product: windows\n"
+        f"detection:\n  sel:\n{detection}  condition: {condition}\n"
+    )
+    prefix = "$event1." if output_format == "yara_l" else ""
+    backend = SecOpsBackend(ProcessingPipeline())
+    with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
+        backend.convert(SigmaCollection.load_ruleset([str(rule_file)]), output_format)
+    assert str(excinfo.value) == f"Field name {prefix + 'a b'!r}{GUARD_MESSAGE_SUFFIX} in {rule_file}"
+
+
+@pytest.mark.parametrize(
+    ("output_format", "expected"),
+    [
+        ("default", '$event1.principal.hostname = "evil" nocase'),
+        (
+            "yara_l",
+            '\nrule test {\n  meta:\n    title = "Test"\n\n  events:\n'
+            '    $event1.principal.hostname = "evil" nocase\n\n'
+            "  condition:\n    $event1\n}\n    ",
+        ),
+    ],
+)
+def test_backend_accepts_event_variable_prefixed_name(output_format, expected):
+    """A name with the "$event1." prefix that the yara_l pipeline adds still converts. For
+    "default", the prefix is written into the field name by hand."""
+    field = "$event1.principal.hostname" if output_format == "default" else "principal.hostname"
+    backend = SecOpsBackend(ProcessingPipeline())
+    assert backend.convert(SigmaCollection([_rule_from_dict(field)]), output_format) == [expected]

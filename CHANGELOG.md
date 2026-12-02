@@ -45,7 +45,7 @@ by AttackIQ as `pysigma-backend-secops`.
   Two checks now prevent this:
   - `secops_udm_pipeline()` checks every part of a field name against the UDM schema, so a name that continues after
     a field with no fields of its own, such as `principal.hostname.x`, fails with `InvalidUDMFieldError`;
-  - the backend itself rejects any field name that isn't dot-separated parts made of letters, digits and
+  - the backend itself rejects any field name that isn't dot-separated parts made of ASCII letters, digits and
     underscores (optionally after the `$event1.` that YARA-L output adds), with
     `SigmaFeatureNotSupportedByBackendError`. This applies whatever processing pipeline is used. Custom pipelines
     that map fields to names the pattern doesn't allow, such as map syntax (`additional.fields["k"]`) or names with

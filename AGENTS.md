@@ -336,7 +336,7 @@ These apply to all Python code in the repository, including tests and `utils/`.
     the name. A failure raises `InvalidUDMFieldError`. This check runs only when `secops_udm_pipeline()` is applied.
   - **Backend:** `SecOpsBackend._check_field_name` (`sigma/backends/secops/secops.py`) raises
     `SigmaFeatureNotSupportedByBackendError` unless the whole name matches `FIELD_NAME_PATTERN`: dot-separated parts
-    of letters, digits and underscores, each starting with a letter or underscore, optionally after one `$name.`
+    of ASCII letters, digits and underscores, each starting with a letter or underscore, optionally after one `$name.`
     event variable (the yara_l pipeline adds `$event1.`). It runs whatever pipeline is used, from two places: the
     `escape_and_quote_field` override, which pySigma 2.2.0 calls for every condition type except CIDR (field
     references included), and the start of `convert_condition_field_eq_val`, because pySigma's

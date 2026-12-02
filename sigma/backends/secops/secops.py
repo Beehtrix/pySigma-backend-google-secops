@@ -3,7 +3,7 @@ import re
 from contextlib import contextmanager
 from dataclasses import dataclass
 from importlib import resources
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from sigma.conditions import (
     ConditionAND,
@@ -37,7 +37,7 @@ from sigma.types import (
     SpecialChars,
 )
 
-# A field name the backend may write into a query: dot-separated names made of letters,
+# A field name the backend may write into a query: dot-separated names made of ASCII letters,
 # digits and underscores, each starting with a letter or underscore. The optional first
 # part ("$event1.") is the event variable that the yara_l output pipeline puts in front
 # of every field. Google's UDM search and YARA-L documentation describe no way to quote
@@ -165,7 +165,7 @@ class SecOpsBackend(TextQueryBackend):
         if FIELD_NAME_PATTERN.fullmatch(field_name) is None:
             raise SigmaFeatureNotSupportedByBackendError(
                 f"Field name {field_name!r} can't be used in a SecOps query: field names may contain only "
-                "letters, digits and underscores, in dot-separated parts that don't start with a digit",
+                "ASCII letters, digits and underscores, in dot-separated parts that don't start with a digit",
                 source=source,
             )
 
@@ -503,6 +503,10 @@ class SecOpsBackend(TextQueryBackend):
         Replace wildcards with .* and add nocase.
         """
 
+        # Check here, where the condition's source location is known, so the error names
+        # the rule file; escape_and_quote_field is the fallback and has no location.
+        first_arg = cast(ConditionFieldEqualsValueExpression, cond.args[0])
+        self._check_field_name(first_arg.field, source=getattr(first_arg, "source", None))
         return self.field_in_list_expression.format(
             field=self.escape_and_quote_field(cond.args[0].field),
             op=self.or_in_operator if isinstance(cond, ConditionOR) else self.and_in_operator,
@@ -517,6 +521,9 @@ class SecOpsBackend(TextQueryBackend):
         Overridden since UDM doesn't support IN operator - we use eq_token with regex.
         We also separate each expression with AND instead of using | regex in one expression.
         """
+        # Check here so the error carries the rule's source location (see the in-list method).
+        first_arg = cast(ConditionFieldEqualsValueExpression, cond.args[0])
+        self._check_field_name(first_arg.field, source=getattr(first_arg, "source", None))
         joiner = self.token_separator + self.and_token + self.token_separator
         converted = [
             self.re_not_expression.format(
