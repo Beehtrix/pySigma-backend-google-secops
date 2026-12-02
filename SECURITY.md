@@ -49,5 +49,8 @@ switch to `pysigma-backend-google-secops`.
 ## Disclosure process
 
 After a report arrives, the maintainer confirms the issue, assesses its impact, and prepares a fix in a private
-fork. The fix and a security advisory are published together. Please don't publish details or a proof of concept
+fork. The fix and a security advisory are published together.
+
+Until the first release of this fork is published, no released version is affected, so the maintainer may instead
+fix a confirmed vulnerability in a public issue and pull request. Please don't publish details or a proof of concept
 until a fix or mitigation is released, or until the maintainer agrees.

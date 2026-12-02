@@ -197,22 +197,24 @@ third. Read the detail page, not only an overview, because overviews leave out e
 - **Test claims about pip or sigma-cli behaviour in fresh virtual environments, on every supported pySigma version,
   before writing them into the README.** Two versions of the README's plugin warning were wrong because they
   described one pySigma version's behaviour as universal.
-- **Bugs found along the way get their own issue.** When work on one thing turns up an unrelated bug (in a review,
-  while planning, or a type-checker error that turns out to be a real bug), reproduce it on the current `main`, then
-  file a separate issue on this repository with the steps, the actual and expected output, the cause if known, where
-  it was found, and the commit you reproduced it on. Don't fix it silently inside an unrelated PR, and don't leave it
-  only in a review comment or a PR description. A bug in the code the PR is already changing can be fixed in that PR,
-  with its own test.
-  - **Except a possible vulnerability.** If the bug could be a vulnerability under the
-    [Security triage profile](#security-triage-profile) (for example, a rule that escapes the generated query's
-    quoting or structure), report it privately instead: in an agent session the maintainer runs, tell them in the
-    session; otherwise use GitHub's private vulnerability reporting, as `SECURITY.md` describes. Keep the details out
-    of issues, PRs, review comments and commit messages, and keep any reproduction outside the repository (see
-    "Validation setup" in the profile). The maintainer decides how to handle it. This doesn't apply to the profile's
-    out-of-scope list (regular bugs, which can be filed publicly) or to the known public issues it lists under
-    "Earlier advisories".
-  - **An already filed bug that turns out to be security-relevant** is reported the same private way, mentioning the
-    issue number; the maintainer decides what happens to the public issue.
+- **Bugs found along the way get their own issue.** When work on one thing turns up a different bug (in a review,
+  while planning, or a type-checker error that turns out to be a real bug):
+  - **Check for a duplicate** in this repository's and AttackIQ's issues, open and closed. If it's already filed,
+    add what you found to that issue instead.
+  - **Otherwise file it here,** after reproducing it on the current `main`, with the steps, the actual and expected
+    output, the cause if known, where it was found, and the commit and pySigma version you reproduced it with. Don't
+    fix it silently inside an unrelated PR, and don't leave it only in a review comment or a PR description.
+  - **A bug in code the PR already changes** can be fixed in that PR instead, with its own test and, where the
+    changelog rule applies, a changelog entry. This doesn't cover a possible vulnerability already on `main`.
+  - **A possible vulnerability** (see the [Security triage profile](#security-triage-profile): for example, a rule that
+    escapes the generated query's quoting or structure, or a hang while converting one rule) is reported privately,
+    and not filed or fixed in public until the maintainer decides how to handle it. In an agent session the
+    maintainer runs, tell them in the session (a subagent tells the agent that started it, which relays it);
+    otherwise use GitHub's private vulnerability reporting, as `SECURITY.md` describes. Keep the details out of
+    issues, PRs, review comments, commit messages, code, tests, changelog entries and branch names until then, and
+    keep any reproduction outside the repository ("Validation setup" in the profile). The same applies to an already
+    filed bug that turns out to be security-relevant: report it privately with the issue number. The profile's
+    known public issues are already public and are handled as duplicates.
   - **Upstream bugs** in pySigma, sigma-cli or another project belong in that project's tracker, and an upstream
     vulnerability in its private reporting channel. Check with the maintainer before filing either.
 
@@ -333,7 +335,11 @@ These apply to all Python code in the repository, including tests and `utils/`.
 ### Supported versions
 
 - No release of this fork has been published yet. Once one is, only the latest release and `main` receive
-  security fixes. AttackIQ's `pysigma-backend-secops` releases (1.0.0 and earlier) aren't maintained. See
+  security fixes.
+- **Public or private:** until the first release is published, the maintainer has chosen to fix vulnerabilities in
+  public issues and PRs, because no released version is affected. After the first release, vulnerabilities go
+  through a GitHub security advisory and a temporary private fork. Either way, an agent reports a possible
+  vulnerability privately first and the maintainer decides. AttackIQ's `pysigma-backend-secops` releases (1.0.0 and earlier) aren't maintained. See
   `SECURITY.md`, which also tells reporters to use GitHub's private vulnerability reporting.
 
 ### Limits and guards worth knowing
