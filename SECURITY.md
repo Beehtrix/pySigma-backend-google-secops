@@ -19,12 +19,14 @@ Please include:
 This package converts Sigma rules into Google SecOps UDM search queries and YARA-L 2.0 rules. Treat rule files as
 untrusted input when an application converts rules it didn't write. Examples of vulnerabilities:
 
-- a value in a rule that escapes its quoting or regular-expression delimiters, so it changes the structure of the
-  generated query (query injection);
-- a crash or hang in this package's own code while converting a rule.
+- any part of a rule (a field name, value, title or other metadata) that escapes the generated query's quoting,
+  regular-expression delimiters or YARA-L rule structure, so it changes the output's structure rather than only its
+  values (query injection);
+- a hang, or unbounded memory or CPU use, in this package's own code while converting one rule.
 
 These are not treated as vulnerabilities:
 
+- an error raised while converting a rule, even an unexpected one. Please report it as a regular bug;
 - a generated query that matches different events than the rule intended, without any escape from quoting. Please
   report that as a regular bug;
 - slow regular expressions when Google SecOps runs a query. The query runs in Google's service, not in this package;
