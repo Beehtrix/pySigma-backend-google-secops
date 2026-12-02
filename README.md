@@ -95,68 +95,57 @@ sigma convert -t secops -p secops_udm -f default -s ~/sigma/rules
 
 ### 🐍 Python Script
 
-Use the backend and pipeline in a standalone Python script. Note, the backend automatically applies the pipeline, but
-you can manually add it if you would like.
+Use the backend in a standalone Python script. The backend doesn't apply the SecOps pipeline by itself, so pass
+`secops_udm_pipeline()` when you create it.
 
 ```python
-from sigma.rule import SigmaRule
+from sigma.collection import SigmaCollection
 from sigma.backends.secops import SecOpsBackend
 from sigma.pipelines.secops import secops_udm_pipeline
 
-# Define an example rule as a YAML str
-sigma_rule = SigmaRule.from_yaml("""
-  title: Mimikatz CommandLine
-  status: test
-  logsource:
-      category: process_creation
-      product: windows
-  detection:
-      sel:
-          CommandLine|contains: mimikatz.exe
-      condition: sel
-""")
-# Create backend, which automatically adds the pipeline
-secops_backend = SecOpsBackend()
+# An example rule as a YAML string
+rule_yaml = """
+title: Mimikatz CommandLine
+status: test
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    sel:
+        CommandLine|contains: mimikatz.exe
+    condition: sel
+"""
 
-# Or apply the pipeline manually
-pipeline = secops_udm_pipeline()
-pipeline.apply(sigma_rule)
+# The backend needs the SecOps UDM pipeline, which maps Sigma fields to UDM fields
+secops_backend = SecOpsBackend(processing_pipeline=secops_udm_pipeline())
 
-# Convert the rule
-print(sigma_rule.title + " UDM Query: \n")
-print(secops_backend.convert_rule(sigma_rule)[0])
+# Convert the rule to a UDM search query
+print("UDM query:")
+print(secops_backend.convert(SigmaCollection.from_yaml(rule_yaml))[0])
 
-# Or convert to YARA-L 2.0
-print(sigma_rule.title + " YARA-L 2.0 Query: \n")
-print(secops_backend.convert_rule(sigma_rule, output_format="yara_l")[0])
+# Convert it to a YARA-L 2.0 rule. The pipeline changes the rule it converts,
+# so parse the YAML again for each conversion instead of reusing the parsed rule.
+print("\nYARA-L 2.0 rule:")
+print(secops_backend.convert(SigmaCollection.from_yaml(rule_yaml), output_format="yara_l")[0])
 ```
 
 Output:
 
 ```text
-Mimikatz CommandLine UDM Query:
+UDM query:
+(metadata.event_type = "PROCESS_LAUNCH") AND (target.process.command_line = /mimikatz\.exe/ nocase)
 
-(metadata.event_type = "PROCESS_LAUNCH") AND (target.process.command_line = /.*mimikatz.exe.*/ nocase)
-
-Mimikatz CommandLine YARA-L 2.0 Query:
+YARA-L 2.0 rule:
 
 rule mimikatz_commandline {
   meta:
-    id = "None"
     title = "Mimikatz CommandLine"
-    description = "None"
-    author = "None"
-    reference = ""
-    date = "None"
-    tags = ""
-    severity = "None"
-    falsepositives = "Unknown" 
 
   events:
     $event1.metadata.event_type = "PROCESS_LAUNCH"
-    $event1.target.process.command_line = /.*mimikatz.exe.*/ nocase
-    
-  conditions: 
+    $event1.target.process.command_line = /mimikatz\.exe/ nocase
+
+  condition:
     $event1
 }
 ```
