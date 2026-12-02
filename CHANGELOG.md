@@ -96,6 +96,29 @@ by AttackIQ as `pysigma-backend-secops`.
   These checks don't cover YARA-L rule names and `meta:` values, which are still written unescaped
   ([AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11),
   [AttackIQ#12](https://github.com/AttackIQ/pySigma-backend-secops/issues/12)).
+- A rule's own top-level `event_types` value was written into the query unescaped, so it could close the quotes and
+  add conditions of its own (query injection), in both output formats
+  ([#26](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/26)). For example,
+  `event_types: 'X") OR (principal.hostname = "y'` produced a query that started with
+  `(metadata.event_type = "X") OR (principal.hostname = "y")`. Each value must now be one of the 103 names in the
+  UDM `metadata.event_type` list. Anything else raises `SigmaTransformationError`: an unknown name, a number, a
+  mapping, and also an empty list, an empty string, `0` and `false`. The rule's own value is
+  kept on the rule object, where rule files can't set it, so the check holds on every conversion of a parsed rule.
+  Only a missing `event_types` key, or one set to `null`, means the rule sets none. The names are also checked against
+  `[A-Z0-9_]+` just before they are written.
+  Event types the pipeline works out from the log source or the Windows event ID are not checked against the list
+  yet, because the event-ID table itself uses six names that the list lacks
+  ([#31](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/31)). The internal class
+  `SetRuleEventTypeFromLogsourceTransformation` (not exported by the package) now needs the UDM schema as its
+  `udm_schema` argument.
+- A list as a rule's `event_types` value raised `TypeError` in 1.0.0; it now works
+  ([#21](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/21)).
+- The `metadata.event_type` alternatives are written in sorted order. In 1.0.0 their order changed from one Python
+  process to the next, so the same rule could convert to differently ordered text
+  ([#3](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/3)). When a rule has several event types
+  and the same field is mapped differently for them (for example `Image` for a file event and for a process event),
+  the mapping of the alphabetically first event type now always wins. In 1.0.0 the winner depended on the same
+  process-to-process ordering.
 
 ### Added
 

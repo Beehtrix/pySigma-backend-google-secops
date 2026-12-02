@@ -26,9 +26,10 @@ How it keeps the comparison fair:
   installed dependencies, each loading the package from its own tree. A child
   refuses to run if any of the package's modules came from anywhere else, and
   records the Python and pySigma versions it actually used.
-- The script sets PYTHONHASHSEED for the children itself, because the order of
-  ``metadata.event_type`` alternatives depends on string hashing
-  (https://github.com/seanthegeek/pySigma-backend-google-secops/issues/3).
+- The script sets PYTHONHASHSEED for the children itself, as a precaution against any
+  output that depends on string hashing. (The order of ``metadata.event_type``
+  alternatives used to, until
+  https://github.com/seanthegeek/pySigma-backend-google-secops/issues/3 was fixed.)
 
 The script supports Linux and macOS. It disables git hooks with a path to the null
 device and prints POSIX shell quoting, and CI runs it on Linux only.
