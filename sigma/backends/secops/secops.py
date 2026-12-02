@@ -172,8 +172,9 @@ def _regex_literal(pattern: str, source: SigmaRuleLocation | None = None) -> str
     escape the closing "/".
 
     This is defence in depth: this function is the only one that writes the delimiters, so it
-    doesn't rely on its callers' escaping. The escaping in the helpers above and in pySigma's
-    convert_value_re doubles every backslash, so a pattern they build ends in an even number.
+    doesn't rely on its callers for the closing delimiter. The escaping in the helpers above and
+    in pySigma's convert_value_re doubles every backslash, so a pattern they build ends in an
+    even number. A "/" inside the pattern must still be escaped by the caller.
     """
     if pattern == "":
         raise SigmaFeatureNotSupportedByBackendError(
@@ -185,12 +186,12 @@ def _regex_literal(pattern: str, source: SigmaRuleLocation | None = None) -> str
             f"Regular expression {pattern!r} can't be written in a SecOps query, because /* starts a comment",
             source=source,
         )
+    _check_no_line_break(pattern, source)
     if (len(pattern) - len(pattern.rstrip("\\"))) % 2 == 1:
         raise SigmaFeatureNotSupportedByBackendError(
-            "A regular expression can't end in an unpaired backslash, because it would escape the closing /",
+            f"Regular expression {pattern!r} can't end in an unpaired backslash, because it would escape the closing /",
             source=source,
         )
-    _check_no_line_break(pattern, source)
     return f"/{pattern}/"
 
 
@@ -529,7 +530,8 @@ class SecOpsBackend(TextQueryBackend):
         """Conversion of field matches regular expression (|re) value expressions.
 
         The same as pySigma 2.2.0's version, except that the escaped pattern goes through
-        _regex_literal, which adds the / delimiters and rejects an empty pattern.
+        _regex_literal, which adds the / delimiters and rejects the patterns it can't write: see
+        its docstring.
         """
         cond_value = cast(SigmaRegularExpression, cond.value)
         return self.re_expression.format(

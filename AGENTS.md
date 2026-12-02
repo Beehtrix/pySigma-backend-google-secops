@@ -393,13 +393,15 @@ These apply to all Python code in the repository, including tests and `utils/`.
     notation and rejects an IPv6 scope ID.
 
   Every pattern goes through `_regex_literal`, the only code that adds the `/` delimiters. It rejects an empty
-  pattern and one starting with `*`, which would be written as the comment starts `//` and `/*`, and one ending in
-  an odd number of backslashes, whose last backslash would escape the closing `/` (a guard that no current caller
-  needs, because every backslash is already doubled). `_regex_literal`,
-  `_string_literal` and the CIDR conversion reject values containing a character in `LINE_BREAK_CHARS`: every
-  character Python's `str.splitlines()` treats as a line boundary (U+000A to U+000D, U+001C to U+001E, U+0085, U+2028
-  and U+2029). Google doesn't document which characters SecOps treats as the end of a line. Keywords (values without
-  a field) raise `NotImplementedError`. Google doesn't document how to write `/` inside a regex; the backend writes
+  pattern and one starting with `*`, which would be written as the comment starts `//` and `/*`, and one ending in an
+  odd number of backslashes, whose last backslash would escape the closing `/` (a guard that no current caller needs,
+  because every backslash is already doubled; a `/` inside the pattern is still escaped by the caller).
+  `_regex_literal`, `_string_literal` and the CIDR conversion reject values containing a character in
+  `LINE_BREAK_CHARS`: every character Python's `str.splitlines()` treats as a line boundary (U+000A to U+000D, U+001C
+  to U+001E, U+0085, U+2028 and U+2029). `_regex_literal` checks for a line break before the trailing backslash, so a
+  pattern with both reports the line break. Google doesn't document which characters SecOps treats as the end of a
+  line. Keywords (values without a field) raise `NotImplementedError`. Google doesn't document how to write `/` inside
+  a regex; the backend writes
   `\/`, which only a test on a SecOps tenant can confirm.
 - **Field names:** the backend writes field names into the query without quoting or escaping, because Google's
   UDM search and YARA-L documentation describe no way to quote one. Two checks keep a field name from adding query
