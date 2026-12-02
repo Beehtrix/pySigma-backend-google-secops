@@ -20,11 +20,11 @@ jobs:
             pysigma-version: '2'
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
       - name: Install Poetry
         run: pipx install poetry
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
           cache: poetry
@@ -34,16 +34,3 @@ jobs:
         run: poetry run pip install --upgrade "pysigma==${{ matrix.pysigma-version }}.*"
       - name: Run tests
         run: poetry run pytest --cov=sigma --cov-report term --cov-report xml:cov.xml -vv
-      - name: Store coverage for badge
-        if: ${{ runner.os == 'Linux' }}
-        run: poetry run python print-coverage.py >> $GITHUB_ENV
-      - name: Create coverage badge
-        if: ${{ github.repository == 'AttackIQ/pySigma-backend-secops' && github.event_name == 'push' && runner.os == 'Linux' && matrix.python-version == '3.13' && matrix.pysigma-version == '2' }}
-        uses: schneegans/dynamic-badges-action@v1.1.0
-        with:
-          auth: ${{ secrets.GIST_SECRET }}
-          gistID: f9db5eaebc0a30cde8045bea889df922
-          filename: slincoln-aiq-pySigma-backend-secops.json
-          label: Coverage
-          message: ${{ env.COVERAGE }}
-          color: ${{ env.COVERAGE_COLOR }}
