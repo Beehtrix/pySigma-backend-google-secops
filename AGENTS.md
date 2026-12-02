@@ -259,7 +259,9 @@ These apply to all Python code in the repository, including tests and `utils/`.
   tests. Delete an unreachable branch; write the test for a reachable but awkward one. If a branch can only be
   reached by faking it, accept the honest lower coverage and say where the effort stopped.
 - **Tests are hermetic:** no real network, credentials or sleeps, and no dependence on the host's accounts, the uid
-  the suite runs as, or the umask.
+  the suite runs as, or the umask. Tests that run `git` remove every `GIT_*` environment variable and ignore the
+  host's global and system git config (hooks, templates, signing), as `tests/test_compare_conversions.py` does;
+  otherwise a test started from a git hook can write into the developer's real repository.
 - **Build fixtures with what the usual samples lack:** optional fields, oversized values, malformed input,
   unreadable files, and rules that use every modifier and condition shape under test.
 - **Confirm an end-to-end run executes the working tree:** check the module's file path before trusting the result

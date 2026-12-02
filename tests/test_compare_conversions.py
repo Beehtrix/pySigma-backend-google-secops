@@ -46,10 +46,20 @@ def test_registered_path_finds_the_resolved_spelling(tmp_path: pathlib.Path) -> 
 
 
 def test_registered_path_finds_the_unresolved_spelling(tmp_path: pathlib.Path) -> None:
-    worktree = tmp_path / "base"
+    real = tmp_path / "real"
+    real.mkdir()
+    (tmp_path / "link").symlink_to(real)
+    worktree = tmp_path / "link" / "base"
     porcelain = f"worktree {worktree}\nHEAD def\ndetached"
 
     assert cc.registered_path(porcelain, worktree) == str(worktree)
+
+
+def test_registered_path_ignores_the_path_inside_another_line(tmp_path: pathlib.Path) -> None:
+    worktree = tmp_path / "base"
+    porcelain = f"worktree /repo\nHEAD abc\nlocked moved from worktree {worktree}\n"
+
+    assert cc.registered_path(porcelain, worktree) is None
 
 
 def test_registered_path_ignores_paths_that_only_share_a_prefix(tmp_path: pathlib.Path) -> None:
@@ -81,7 +91,7 @@ def _fake_git(results: dict[str, subprocess.CompletedProcess[str]]):  # noqa: AN
     """Return a stand-in for subprocess.run that answers git subcommands from ``results``."""
 
     def run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
-        return results[command[2]]
+        return results[command[command.index("worktree") + 1]]
 
     return run
 
@@ -147,30 +157,46 @@ def test_remove_worktree_warns_when_listing_fails(
         ),
     )
 
+    real = tmp_path / "real"
+    real.mkdir()
+    (tmp_path / "link").symlink_to(real)
+
     with caplog.at_level(logging.WARNING):
-        cc.remove_worktree(tmp_path, tmp_path / "base")
+        cc.remove_worktree(tmp_path, tmp_path / "link" / "base")
 
     assert caplog.messages == [
         "Could not remove the temporary worktree: fatal: refused\n"
-        f"Remove it with: git worktree remove --force --force {os.path.realpath(tmp_path / 'base')}"
+        f"Remove it with: git worktree remove --force --force {real / 'base'}"
     ]
+
+
+def _hermetic_environment(**extra: str) -> dict[str, str]:
+    """An environment in which git ignores the host: no GIT_* variables and no global or system config."""
+    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    env.update({"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}, **extra)
+    return env
 
 
 def _git(repo: pathlib.Path, *args: str) -> None:
     subprocess.run(
-        ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", *args],
+        ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", *args],
         cwd=repo,
+        env=_hermetic_environment(),
         check=True,
         capture_output=True,
     )
 
 
+def _make_repo(path: pathlib.Path) -> pathlib.Path:
+    path.mkdir()
+    _git(path, "init", "--quiet", "--template=", "--initial-branch=main")
+    return path
+
+
 @pytest.fixture
 def scratch_repo(tmp_path: pathlib.Path) -> pathlib.Path:
     """A git repository with a commit that has no package, then one with this checkout's package and script."""
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    _git(repo, "init", "--quiet", "--initial-branch=main")
+    repo = _make_repo(tmp_path / "repo")
     (repo / "README.md").write_text("empty\n", encoding="utf-8")
     _git(repo, "add", ".")
     _git(repo, "commit", "--quiet", "-m", "no package yet")
@@ -183,16 +209,6 @@ def scratch_repo(tmp_path: pathlib.Path) -> pathlib.Path:
     return repo
 
 
-def _compare(repo: pathlib.Path, rules: pathlib.Path, base: str) -> subprocess.CompletedProcess[str]:
-    script = repo / "utils" / "compare_conversions.py"
-    return subprocess.run(
-        [sys.executable, str(script), str(rules), "--base", base],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-
 @pytest.fixture
 def rules(tmp_path: pathlib.Path) -> pathlib.Path:
     directory = tmp_path / "rules"
@@ -201,9 +217,33 @@ def rules(tmp_path: pathlib.Path) -> pathlib.Path:
     return directory
 
 
-def test_end_to_end_exit_statuses(scratch_repo: pathlib.Path, rules: pathlib.Path) -> None:
+def _compare(repo: pathlib.Path, rules: pathlib.Path, base: str, **env: str) -> subprocess.CompletedProcess[str]:
+    script = repo / "utils" / "compare_conversions.py"
+    return subprocess.run(
+        [sys.executable, str(script), str(rules), "--base", base],
+        env=_hermetic_environment(**env),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _worktrees(repo: pathlib.Path) -> int:
+    listing = subprocess.run(
+        ["git", "worktree", "list", "--porcelain"],
+        cwd=repo,
+        env=_hermetic_environment(),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return listing.stdout.count("worktree ")
+
+
+def test_end_to_end_exit_statuses_and_cleanup(scratch_repo: pathlib.Path, rules: pathlib.Path) -> None:
     unchanged = _compare(scratch_repo, rules, "HEAD")
     assert (unchanged.returncode, unchanged.stdout) == (0, "All 2 conversions match HEAD.\n")
+    assert _worktrees(scratch_repo) == 1
 
     template = scratch_repo / "sigma" / "pipelines" / "secops" / "postprocessing.py"
     template.write_text(template.read_text(encoding="utf-8").replace("  condition:", "  condition: "), "utf-8")
@@ -212,17 +252,36 @@ def test_end_to_end_exit_statuses(scratch_repo: pathlib.Path, rules: pathlib.Pat
         1,
         f"differs: {RULE.name}:yara_l\n1 of 2 conversions differ from HEAD.\n",
     )
+    assert _worktrees(scratch_repo) == 1
 
     failed = _compare(scratch_repo, rules, "no-package")
-    assert failed.returncode == 3
-    assert failed.stdout == ""
+    assert (failed.returncode, failed.stdout) == (3, "")
     assert "The conversion with no-package failed" in failed.stderr
+    assert _worktrees(scratch_repo) == 1
 
 
-def test_end_to_end_leaves_no_worktree(scratch_repo: pathlib.Path, rules: pathlib.Path) -> None:
-    _compare(scratch_repo, rules, "HEAD")
-    listing = subprocess.run(
-        ["git", "worktree", "list", "--porcelain"], cwd=scratch_repo, capture_output=True, text=True, check=True
-    )
+def test_end_to_end_ignores_git_hooks(scratch_repo: pathlib.Path, rules: pathlib.Path, tmp_path: pathlib.Path) -> None:
+    hooks = tmp_path / "hooks"
+    hooks.mkdir()
+    hook = hooks / "post-checkout"
+    hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    hook.chmod(0o755)
+    config = tmp_path / "gitconfig"
+    config.write_text(f"[core]\n\thooksPath = {hooks}\n", encoding="utf-8")
 
-    assert listing.stdout.count("worktree ") == 1
+    result = _compare(scratch_repo, rules, "HEAD", GIT_CONFIG_GLOBAL=str(config))
+
+    assert (result.returncode, result.stdout) == (0, "All 2 conversions match HEAD.\n")
+
+
+def test_end_to_end_ignores_git_dir_from_the_environment(
+    scratch_repo: pathlib.Path, rules: pathlib.Path, tmp_path: pathlib.Path
+) -> None:
+    """A run started from a git hook inherits GIT_DIR; the script must still act on its own repository."""
+    other = _make_repo(tmp_path / "other")
+
+    result = _compare(scratch_repo, rules, "HEAD", GIT_DIR=str(other / ".git"))
+
+    assert (result.returncode, result.stdout) == (0, "All 2 conversions match HEAD.\n")
+    assert _worktrees(other) == 1
+    assert not (other / ".git" / "worktrees").exists()

@@ -37,6 +37,7 @@ import json
 import logging
 import os
 import pathlib
+import shlex
 import signal
 import subprocess
 import sys
@@ -139,8 +140,9 @@ def remove_worktree(repo: pathlib.Path, worktree: pathlib.Path) -> None:
     "initializing", which happens when a signal arrives during ``git worktree add``.
     """
     result = subprocess.run(
-        ["git", "worktree", "remove", "--force", "--force", str(worktree)],
+        git_command("worktree", "remove", "--force", "--force", str(worktree)),
         cwd=repo,
+        env=git_environment(),
         capture_output=True,
         text=True,
         check=False,
@@ -153,7 +155,12 @@ def remove_worktree(repo: pathlib.Path, worktree: pathlib.Path) -> None:
     # warning is better than a silent leftover, and this runs during cleanup, so it must
     # not raise.
     listing = subprocess.run(
-        ["git", "worktree", "list", "--porcelain"], cwd=repo, capture_output=True, text=True, check=False
+        git_command("worktree", "list", "--porcelain"),
+        cwd=repo,
+        env=git_environment(),
+        capture_output=True,
+        text=True,
+        check=False,
     )
     if listing.returncode == 0:
         path = registered_path(listing.stdout, worktree)
@@ -164,7 +171,7 @@ def remove_worktree(repo: pathlib.Path, worktree: pathlib.Path) -> None:
     logger.warning(
         "Could not remove the temporary worktree: %s\nRemove it with: git worktree remove --force --force %s",
         result.stderr.strip(),
-        path,
+        shlex.quote(path),
     )
 
 
@@ -182,9 +189,35 @@ def registered_path(porcelain: str, worktree: pathlib.Path) -> str | None:
     return None
 
 
+# Environment variables that point git at a different repository, index or work tree. git
+# sets them for hooks, so a run started from a hook would otherwise act on that repository.
+GIT_LOCATION_VARIABLES = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_NAMESPACE",
+    "GIT_PREFIX",
+)
+
+
+def git_command(*args: str) -> list[str]:
+    """Build a git command that runs no hooks: the temporary worktree is internal to this script."""
+    return ["git", "-c", f"core.hooksPath={os.devnull}", *args]
+
+
+def git_environment() -> dict[str, str]:
+    """The current environment without the variables that redirect git to another repository."""
+    return {name: value for name, value in os.environ.items() if name not in GIT_LOCATION_VARIABLES}
+
+
 def git(*args: str, cwd: pathlib.Path) -> str:
-    """Run a git command and return its standard output."""
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+    """Run a git command in ``cwd`` and return its standard output."""
+    return subprocess.run(
+        git_command(*args), cwd=cwd, env=git_environment(), check=True, capture_output=True, text=True
+    ).stdout.strip()
 
 
 def raise_on_signal(signum: int, frame: FrameType | None) -> None:
