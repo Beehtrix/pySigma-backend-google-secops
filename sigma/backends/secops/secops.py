@@ -53,9 +53,9 @@ FIELD_NAME_PATTERN = re.compile(r"(?:\$[A-Za-z_][A-Za-z0-9_]*\.)?[A-Za-z_][A-Za-
 # - a string value with wildcards: _regex_body and _anchored;
 # - one value of a value list: SecOpsBackend.convert_value_for_in_expression (through
 #   _regex_body for a value with wildcards);
-# - a |re pattern: pySigma's TextQueryBackend.convert_value_re, which puts re_escape_char (a
-#   backslash) before every character in the class attribute re_escape and before every
-#   backslash, and adds a (?i) style prefix for the |i, |m and |s flags;
+# - a |re pattern: SecOpsBackend.convert_value_re, which keeps each backslash pair as written,
+#   puts a backslash before a / or " that isn't already escaped, and adds a (?i) style prefix
+#   for the |i, |m and |s flags;
 # - a number: str() of the number, in convert_condition_field_eq_val_num and
 #   convert_value_for_in_expression;
 # - a |cidr value: SecOpsBackend.convert_condition_field_eq_val_cidr, which writes the network
@@ -150,8 +150,10 @@ def _regex_literal(pattern: str, source: SigmaRuleLocation | None = None) -> str
 
     This is defence in depth: this function is the only one that writes the delimiters, so it
     doesn't rely on its callers for the closing delimiter. The escaping in the helpers above and
-    in pySigma's convert_value_re doubles every backslash, so a pattern they build ends in an
-    even number. A "/" inside the pattern must still be escaped by the caller.
+    in the other helpers double every backslash, so a pattern they build ends in an even number.
+    A |re pattern keeps its own backslashes (see convert_value_re), so this check is what rejects
+    one that ends in a backslash with no partner. A "/" inside the pattern must still be escaped
+    by the caller.
     """
     if pattern == "":
         raise SigmaFeatureNotSupportedByBackendError(
@@ -256,6 +258,40 @@ class SecOpsBackend(TextQueryBackend):
 
     def __init__(self, processing_pipeline=None, **kwargs):
         super().__init__(processing_pipeline, **kwargs)
+
+    def convert_value_re(self, r: SigmaRegularExpression, state: ConversionState) -> str:
+        r"""Write a |re pattern for the /.../ literal without changing what it matches.
+
+        pySigma's version puts a backslash before every backslash, which changes the pattern; this version keeps
+        each existing backslash pair and only adds a backslash before a `/` or `"` that isn't already escaped.
+        """
+        pattern = str(r.regexp)
+        # A pattern that ends in a backslash with no partner is kept as it is: _regex_literal rejects it.
+        out: list[str] = []
+        i = 0
+        while i < len(pattern):
+            char = pattern[i]
+            if char == self.re_escape_char and i + 1 < len(pattern):
+                if pattern[i + 1] == "Q":
+                    # In RE2, \Q...\E makes everything between literal, and a backslash there isn't an escape
+                    # character, so this walk can't tell which / or " still need one.
+                    raise SigmaFeatureNotSupportedByBackendError(
+                        r"The regular expression escape \Q...\E isn't supported in a SecOps query; "
+                        "escape the characters individually instead",
+                        source=getattr(r, "source", None),
+                    )
+                out.append(pattern[i : i + 2])
+                i += 2
+                continue
+            if char in self.re_escape:
+                out.append(self.re_escape_char)
+            out.append(char)
+            i += 1
+        escaped = "".join(out)
+        if self.re_flag_prefix and r.flags:
+            flags = "".join(sorted(SigmaRegularExpression.sigma_to_re_flag[flag] for flag in r.flags))
+            return f"(?{flags}){escaped}"
+        return escaped
 
     @staticmethod
     def _check_field_name(field_name: str, source: SigmaRuleLocation | None = None) -> None:
@@ -513,7 +549,7 @@ class SecOpsBackend(TextQueryBackend):
         cond_value = cast(SigmaRegularExpression, cond.value)
         return self.re_expression.format(
             field=self.escape_and_quote_field(cond.field),
-            regex=_regex_literal(cast(str, self.convert_value_re(cond_value, state)), getattr(cond, "source", None)),
+            regex=_regex_literal(self.convert_value_re(cond_value, state), getattr(cond, "source", None)),
             **self.get_flag_template(cond_value),
         )
 

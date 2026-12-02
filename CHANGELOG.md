@@ -49,6 +49,11 @@ by AttackIQ as `pysigma-backend-secops`.
 
 ### Fixed
 
+- `|re` values no longer have every backslash doubled, so `\d+` is written as `/\d+/` instead of `/\\d+/`
+  ([#27](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/27)). Each backslash pair is kept as
+  written, and a backslash is added only before a `/` or `"` that isn't already escaped. A pattern with `\Q...\E`
+  is rejected, because the text between them isn't escaped the same way. On SigmaHQ's `rules/` directory 108 of
+  6,328 conversions change, all inside `/regex/` literals.
 - The `default` output format wrote `() AND (query)`, which isn't valid UDM search, for a rule with no event type, such
   as one with an unmapped log source. 1.0.0 did the same. Now the query is written without a prefix, the same as
   with `prepend_metadata=False`

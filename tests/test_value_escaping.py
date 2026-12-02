@@ -1,4 +1,4 @@
-"""Regression tests for value escaping and rejected values: #17, #24, #25, #35, #36 and #38.
+"""Regression tests for value escaping and rejected values: #17, #24, #25, #27, #35, #36 and #38.
 
 The tests compare whole outputs or whole error messages, in both output formats, and a
 property test checks that hostile values add no query structure.
@@ -186,6 +186,75 @@ CASES = [
         "(target.process.command_line != /^/ nocase AND target.process.command_line != /x/ nocase)",
         id="36-all-wildcard-in-list",
     ),
+    # #27: |re values keep their backslashes. A / or " is escaped only when no backslash already escapes it.
+    pytest.param(
+        {"sel": {"CommandLine|re": r"\d+"}},
+        r"target.process.command_line = /\d+/ nocase",
+        r"target.process.command_line != /\d+/ nocase",
+        id="27-regex-class",
+    ),
+    pytest.param(
+        {"sel": {"CommandLine|re": 'foo/bar"baz'}},
+        r"target.process.command_line = /foo\/bar\"baz/ nocase",
+        r"target.process.command_line != /foo\/bar\"baz/ nocase",
+        id="27-regex-bare-slash-and-quote",
+    ),
+    pytest.param(
+        {"sel": {"CommandLine|re": r"a\/b\\c"}},
+        r"target.process.command_line = /a\/b\\c/ nocase",
+        r"target.process.command_line != /a\/b\\c/ nocase",
+        id="27-regex-existing-escapes",
+    ),
+    # An even run of backslashes (escaped backslashes) leaves the / bare, so it gets one more backslash;
+    # an odd run already escapes the /.
+    pytest.param(
+        {"sel": {"CommandLine|re": r"a\\/b"}},
+        r"target.process.command_line = /a\\\/b/ nocase",
+        r"target.process.command_line != /a\\\/b/ nocase",
+        id="27-regex-even-backslashes-before-slash",
+    ),
+    pytest.param(
+        {"sel": {"CommandLine|re": r"a\\\/b"}},
+        r"target.process.command_line = /a\\\/b/ nocase",
+        r"target.process.command_line != /a\\\/b/ nocase",
+        id="27-regex-odd-backslashes-before-slash",
+    ),
+    pytest.param(
+        {"sel": {"CommandLine|re": r'a\\"b'}},
+        r"target.process.command_line = /a\\\"b/ nocase",
+        r"target.process.command_line != /a\\\"b/ nocase",
+        id="27-regex-even-backslashes-before-quote",
+    ),
+    pytest.param(
+        {"sel": {"CommandLine|re": r"a\\\"b"}},
+        r"target.process.command_line = /a\\\"b/ nocase",
+        r"target.process.command_line != /a\\\"b/ nocase",
+        id="27-regex-odd-backslashes-before-quote",
+    ),
+    pytest.param(
+        {"sel": {"CommandLine|re|i": "a/b"}},
+        r"target.process.command_line = /(?i)a\/b/ nocase",
+        r"target.process.command_line != /(?i)a\/b/ nocase",
+        id="27-regex-flag-i",
+    ),
+    pytest.param(
+        {"sel": {"CommandLine|re|m": "a/b"}},
+        r"target.process.command_line = /(?m)a\/b/ nocase",
+        r"target.process.command_line != /(?m)a\/b/ nocase",
+        id="27-regex-flag-m",
+    ),
+    pytest.param(
+        {"sel": {"CommandLine|re|s": "a/b"}},
+        r"target.process.command_line = /(?s)a\/b/ nocase",
+        r"target.process.command_line != /(?s)a\/b/ nocase",
+        id="27-regex-flag-s",
+    ),
+    pytest.param(
+        {"sel": {"CommandLine|re|i|m|s": "a/b"}},
+        r"target.process.command_line = /(?ims)a\/b/ nocase",
+        r"target.process.command_line != /(?ims)a\/b/ nocase",
+        id="27-regex-flags-combined",
+    ),
 ]
 
 
@@ -194,6 +263,35 @@ CASES = [
 def test_value_is_written_inside_its_delimiters(detection, plain, negated, output_format):
     assert _convert(detection, "sel", output_format) == [_expected(output_format, plain)]
     assert _convert(detection, "not sel", output_format) == [_expected(output_format, negated)]
+
+
+@FORMATS
+def test_regex_list_writes_each_value_as_its_own_literal(output_format):
+    """#27: each value of a |re list goes through the same escaping, and gets its own /.../ literal."""
+    detection = {"sel": {"CommandLine|re": [r"\d+", "b/c", r"d\\/e"]}}
+    assert _convert(detection, "sel", output_format) == [
+        _expected(
+            output_format,
+            r"(target.process.command_line = /\d+/ nocase OR target.process.command_line = /b\/c/ nocase"
+            r" OR target.process.command_line = /d\\\/e/ nocase)",
+        )
+    ]
+
+
+QE_ERROR = (
+    r"The regular expression escape \Q...\E isn't supported in a SecOps query; "
+    "escape the characters individually instead"
+)
+
+
+@FORMATS
+@pytest.mark.parametrize("condition", ["sel", "not sel"])
+@pytest.mark.parametrize("value", [r"\Qa/b\E", r"x\Q.\E", r"\\\Qa"], ids=["with-slash", "after-text", "after-pair"])
+def test_regex_quote_escape_is_rejected(value, condition, output_format):
+    """#27: inside \\Q...\\E a backslash isn't an escape character, so the backend can't tell which / and " need one."""
+    with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
+        _convert({"sel": {"CommandLine|re": value}}, condition, output_format)
+    assert str(excinfo.value) == QE_ERROR
 
 
 KEYWORD_ERROR = (
@@ -460,9 +558,12 @@ def _shape(line: str) -> list[str]:
 
 @FORMATS
 @pytest.mark.parametrize("condition", ["sel", "not sel"])
-@pytest.mark.parametrize("value", ["/", "a/b", "\\/", '"', "a\\\\"])
+@pytest.mark.parametrize(
+    "value",
+    ["/", "a/b", "\\/", '"', "a\\\\", "a\\\\/b", "a\\\\\\/b", 'a\\\\"b', 'a\\\\\\"b', "\\d+/"],
+)
 def test_hostile_regex_adds_no_query_structure(value, condition, output_format):
-    """The same check for |re values, whose escaping this change leaves to pySigma."""
+    """The same check for |re values, which SecOpsBackend.convert_value_re escapes."""
     output = _convert({"sel": {"CommandLine|re": value}}, condition, output_format)
     baseline = _convert({"sel": {"CommandLine|re": "y"}}, condition, output_format)
     assert len(output) == 1
@@ -486,8 +587,8 @@ def test_regex_starting_with_star_is_rejected():
 
 @pytest.mark.parametrize("pattern", ["a\\", "a\\\\\\", "\\"])
 def test_regex_ending_in_unpaired_backslash_is_rejected(pattern):
-    """An odd number of trailing backslashes would escape the closing "/". No conversion path
-    produces such a pattern (every backslash is doubled), so the guard is checked directly."""
+    """An odd number of trailing backslashes would escape the closing "/". The default regex check
+    (RE2) rejects such a |re pattern first, so the guard is checked directly."""
     from sigma.backends.secops.secops import _regex_literal
 
     with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:

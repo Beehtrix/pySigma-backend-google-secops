@@ -433,16 +433,17 @@ These rules come from bugs that reviews found in this package.
     which adds `^` and `$` where the value has no leading or trailing `*`;
   - one value of a value list: `SecOpsBackend.convert_value_for_in_expression` (wildcard values through
     `_regex_body`, others with `\` before `\`, `"`, `*`, `?` and `/`);
-  - a `|re` pattern: pySigma's `TextQueryBackend.convert_value_re`, which puts a backslash before every `\` and
-    before each character in the class attribute `re_escape` (`"` and `/`);
+  - a `|re` pattern: `SecOpsBackend.convert_value_re`, which keeps each existing backslash pair as written and puts a
+    backslash before a `"` or `/` that isn't already escaped; it rejects `\Q...\E`;
   - a number: `str()` of the number;
   - a `|cidr` value: `SecOpsBackend.convert_condition_field_eq_val_cidr`, which writes the network in Python's
     notation and rejects an IPv6 scope ID.
 
   Every pattern goes through `_regex_literal`, the only code that adds the `/` delimiters. It rejects an empty
   pattern and one starting with `*`, which would be written as the comment starts `//` and `/*`, and one ending in an
-  odd number of backslashes, whose last backslash would escape the closing `/` (a guard that no current caller needs,
-  because every backslash is already doubled; a `/` inside the pattern is still escaped by the caller).
+  odd number of backslashes, whose last backslash would escape the closing `/` (the other helpers double every
+  backslash, but a `|re` pattern keeps its own, so this check is what rejects a trailing backslash with no partner; a
+  `/` inside the pattern is still escaped by the caller).
   `_regex_literal`, `quoted_string` and the CIDR conversion reject values containing a character in
   `LINE_BREAK_CHARS` (in `quoting.py`): every character Python's `str.splitlines()` treats as a line boundary
   (U+000A to U+000D, U+001C to U+001E, U+0085, U+2028 and U+2029). `_regex_literal` checks for a line break
