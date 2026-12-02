@@ -482,6 +482,28 @@ def test_regex_starting_with_star_is_rejected():
     )
 
 
+@pytest.mark.parametrize("pattern", ["a\\", "a\\\\\\", "\\"])
+def test_regex_ending_in_unpaired_backslash_is_rejected(pattern):
+    """An odd number of trailing backslashes would escape the closing "/". No conversion path
+    produces such a pattern (every backslash is doubled), so the guard is checked directly."""
+    from sigma.backends.secops.secops import _regex_literal
+
+    with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
+        _regex_literal(pattern)
+    assert (
+        str(excinfo.value)
+        == "A regular expression can't end in an unpaired backslash, because it would escape the closing /"
+    )
+
+
+@pytest.mark.parametrize("pattern", ["a\\\\", "a\\\\\\\\", "\\\\", "a\\b"])
+def test_regex_ending_in_paired_backslashes_is_written(pattern):
+    """An even number of trailing backslashes (or none at the end) is written between the delimiters."""
+    from sigma.backends.secops.secops import _regex_literal
+
+    assert _regex_literal(pattern) == f"/{pattern}/"
+
+
 @FORMATS
 @pytest.mark.parametrize("condition", ["sel", "not sel"])
 @pytest.mark.parametrize("value", ["%x%*", "a*%x%"])

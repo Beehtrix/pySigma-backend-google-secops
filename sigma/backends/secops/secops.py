@@ -167,7 +167,13 @@ def _regex_literal(pattern: str, source: SigmaRuleLocation | None = None) -> str
     """Put a pattern between the / delimiters. This is the only place the backend adds them.
 
     An empty pattern would be written as "//" and a pattern starting with "*" as "/*", which
-    both start a comment in UDM search and YARA-L, so both are rejected.
+    both start a comment in UDM search and YARA-L, so both are rejected. A pattern whose last
+    run of backslashes has an odd length is rejected too, because its last backslash would
+    escape the closing "/".
+
+    This is defence in depth: this function is the only one that writes the delimiters, so it
+    doesn't rely on its callers' escaping. The escaping in the helpers above and in pySigma's
+    convert_value_re doubles every backslash, so a pattern they build ends in an even number.
     """
     if pattern == "":
         raise SigmaFeatureNotSupportedByBackendError(
@@ -177,6 +183,11 @@ def _regex_literal(pattern: str, source: SigmaRuleLocation | None = None) -> str
     if pattern.startswith("*"):
         raise SigmaFeatureNotSupportedByBackendError(
             f"Regular expression {pattern!r} can't be written in a SecOps query, because /* starts a comment",
+            source=source,
+        )
+    if (len(pattern) - len(pattern.rstrip("\\"))) % 2 == 1:
+        raise SigmaFeatureNotSupportedByBackendError(
+            "A regular expression can't end in an unpaired backslash, because it would escape the closing /",
             source=source,
         )
     _check_no_line_break(pattern, source)
