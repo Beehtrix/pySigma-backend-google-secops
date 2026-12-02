@@ -101,7 +101,7 @@ def test_event_types_name_is_case_sensitive():
         ("0", "event_types must be a string or a list of strings, not int: 0"),
         ("false", "event_types must be a string or a list of strings, not bool: False"),
         ("''", "event_types has a value that is not a UDM metadata.event_type: ''"),
-        ("[]", "event_types must not be an empty list"),
+        ("[]", "event_types must not be empty"),
         ("{}", "event_types must be a string or a list of strings, not dict: {}"),
     ],
 )
@@ -165,8 +165,11 @@ def test_one_parsed_collection_with_its_own_event_types_converts_twice():
 def test_second_pass_still_rejects_a_bad_own_value():
     collection = SigmaCollection.from_yaml(RULE.format(event_types="NOT_A_REAL_EVENT_TYPE"))
     for _ in range(2):
-        with pytest.raises(SigmaTransformationError):
+        with pytest.raises(SigmaTransformationError) as excinfo:
             SecOpsBackend(secops_udm_pipeline()).convert(collection, "default")
+        assert str(excinfo.value) == (
+            "event_types has a value that is not a UDM metadata.event_type: 'NOT_A_REAL_EVENT_TYPE'"
+        )
 
 
 def test_event_types_single_value_default():
@@ -345,7 +348,7 @@ def _run_with_hash_seed(seed: str) -> dict:
 def test_event_type_order_and_mapping_do_not_depend_on_hashing(seed):
     result = _run_with_hash_seed(seed)
     # The child really ran this checkout, with the seed applied: seed 0 turns hash randomisation off.
-    assert Path(result["module"]).is_relative_to(PACKAGE_ROOT)
+    assert Path(result["module"]).is_relative_to(PACKAGE_ROOT / "sigma")
     assert result["hash_randomization"] == (0 if seed == "0" else 1)
     assert result["outputs"] == [EXPECTED_ORDER_OUTPUT, EXPECTED_MAPPING_OUTPUT]
 
@@ -356,3 +359,114 @@ def test_hash_seed_reaches_the_child_process():
     first = _run_with_hash_seed("1")["probe"]
     assert _run_with_hash_seed("1")["probe"] == first
     assert _run_with_hash_seed("2")["probe"] != first
+
+
+def test_event_types_frozenset_value_is_checked():
+    rule = SigmaRule.from_yaml(RULE.format(event_types="PROCESS_LAUNCH"))
+    rule.custom_attributes["event_types"] = frozenset({"NOT_A_REAL_EVENT_TYPE"})
+    with pytest.raises(SigmaTransformationError) as excinfo:
+        SecOpsBackend(secops_udm_pipeline()).convert_rule(rule)
+    assert (
+        str(excinfo.value) == "event_types has a value that is not a UDM metadata.event_type: 'NOT_A_REAL_EVENT_TYPE'"
+    )
+
+
+def test_event_types_empty_set_is_rejected():
+    rule = SigmaRule.from_yaml(RULE.format(event_types="PROCESS_LAUNCH"))
+    rule.custom_attributes["event_types"] = set()
+    with pytest.raises(SigmaTransformationError) as excinfo:
+        SecOpsBackend(secops_udm_pipeline()).convert_rule(rule)
+    assert str(excinfo.value) == "event_types must not be empty"
+
+
+# A rule file can set any top-level key, and pySigma stores it in custom_attributes, and builds a Python set from a
+# YAML `!!set`. So a rule can try to set whatever name the pipeline uses for its own bookkeeping.
+@pytest.mark.parametrize("output_format", ["default", "yara_l"])
+@pytest.mark.parametrize("key", ["secops_rule_own_event_types", "_secops_own_event_types"])
+def test_rule_cannot_skip_the_check_with_a_key_of_its_own(key, output_format):
+    rule = f"""
+title: t
+status: test
+{key}: null
+event_types: !!set {{NOT_IN_ENUM: null}}
+logsource: {{category: process_creation, product: windows}}
+detection:
+    sel:
+        principal.hostname: x
+    condition: sel
+"""
+    with pytest.raises(SigmaTransformationError) as excinfo:
+        SecOpsBackend(secops_udm_pipeline()).convert(SigmaCollection.from_yaml(rule), output_format)
+    assert str(excinfo.value) == "event_types has a value that is not a UDM metadata.event_type: 'NOT_IN_ENUM'"
+
+
+@pytest.mark.parametrize("key", ["secops_rule_own_event_types", "_secops_own_event_types"])
+def test_rule_key_named_like_the_bookkeeping_does_not_hide_its_own_value(key):
+    rule = f"""
+title: t
+status: test
+{key}: null
+event_types: NETWORK_CONNECTION
+logsource: {{category: process_creation, product: windows}}
+detection:
+    sel:
+        principal.hostname: x
+    condition: sel
+"""
+    assert SecOpsBackend(secops_udm_pipeline()).convert(SigmaCollection.from_yaml(rule)) == [
+        '(metadata.event_type = "NETWORK_CONNECTION") AND (principal.hostname = "x" nocase)'
+    ]
+
+
+def test_internal_copy_is_not_in_to_dict_or_custom_attributes():
+    rule = SigmaRule.from_yaml(RULE.format(event_types="PROCESS_LAUNCH"))
+    before = rule.to_dict()
+    SecOpsBackend(secops_udm_pipeline()).convert_rule(rule)
+    after = rule.to_dict()
+    assert "secops_rule_own_event_types" not in rule.custom_attributes
+    assert "_secops_own_event_types" not in rule.custom_attributes
+    assert "_secops_own_event_types" not in after
+    assert "secops_rule_own_event_types" not in after
+    # to_dict() now shows the pipeline's derived set (as before this change) and nothing else.
+    assert {k: v for k, v in after.items() if k != "event_types"} == {
+        k: v for k, v in before.items() if k != "event_types"
+    }
+
+
+SOURCES = {
+    "own": RULE.format(event_types="[PROCESS_LAUNCH, NETWORK_CONNECTION]"),
+    "logsource": """
+title: t
+status: test
+logsource: {category: process_creation, product: windows}
+detection:
+    sel:
+        principal.hostname: x
+    condition: sel
+""",
+    "eventid": """
+title: t
+status: test
+logsource: {product: windows, service: security}
+detection:
+    sel:
+        EventID: 4663
+    condition: sel
+""",
+}
+
+
+def _fresh(source: str, output_format: str, prepend_metadata: bool) -> list[str]:
+    backend = SecOpsBackend(secops_udm_pipeline(prepend_metadata=prepend_metadata))
+    return backend.convert(SigmaCollection.from_yaml(source), output_format)
+
+
+@pytest.mark.parametrize("prepend_metadata", [True, False])
+@pytest.mark.parametrize("name", list(SOURCES))
+@pytest.mark.parametrize("order", [["default"], ["default", "default"], ["default", "yara_l"], ["yara_l"]])
+def test_converting_one_parsed_rule_again_matches_a_fresh_parse(name, order, prepend_metadata):
+    # `yara_l` is always last: it adds the `$event1.` prefix to the rule's field names, so nothing can follow it.
+    collection = SigmaCollection.from_yaml(SOURCES[name])
+    for output_format in order:
+        backend = SecOpsBackend(secops_udm_pipeline(prepend_metadata=prepend_metadata))
+        assert backend.convert(collection, output_format) == _fresh(SOURCES[name], output_format, prepend_metadata)

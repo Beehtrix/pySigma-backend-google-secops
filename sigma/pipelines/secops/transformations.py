@@ -98,10 +98,11 @@ class EnsureValidUDMFieldsTransformation(DetectionItemTransformation):
             raise InvalidUDMFieldError(f"Field {detection_item.field} is not a valid UDM field")
 
 
-# Where the transformation keeps the rule's own `event_types` value, as written in the rule file. The pipeline replaces
-# `event_types` with the set of event types it works out, and a rule converted a second time must be checked against
-# what the rule says, not against that set (whose names can come from the pipeline's own tables, see #31).
-RULE_OWN_EVENT_TYPES = "secops_rule_own_event_types"
+# Name of the plain Python attribute that holds the rule's own `event_types` value, as written in the rule file. It is
+# not a custom attribute, because pySigma puts every unknown top-level key of the rule file into `custom_attributes`
+# (and builds sets from `!!set`), so a rule could set a custom attribute of this name itself.
+_OWN_EVENT_TYPES_ATTRIBUTE = "_secops_own_event_types"
+_NOT_SEEN = object()
 
 
 @dataclass
@@ -117,8 +118,12 @@ class SetRuleEventTypeFromLogsourceTransformation(Transformation):
     change the query's structure. Only a missing `event_types` key, or one set to `null`, means the rule sets none;
     then the event types come from the log source instead.
 
-    The rule's own value is copied to the `secops_rule_own_event_types` custom attribute the first time the rule is
-    seen, and every later pass checks that copy, so converting one parsed rule more than once gives the same result.
+    The rule's own value is copied to a plain attribute of the rule object the first time the rule is seen, and
+    every later pass checks that copy, because the pipeline replaces `event_types` with the set of event types it
+    works out, and that set can hold names from the pipeline's own tables that are not in the enum (#31). Changing
+    `custom_attributes["event_types"]` in code after the first conversion therefore has no effect: the first value is
+    kept. A rule can be converted again after a `default` conversion. After a `yara_l` conversion it can't be, on
+    this code or on 1.0.0, because that conversion has already added the `$event1.` prefix to the rule's field names.
 
     `udm_schema` is the UDM field schema that holds the list of valid event types.
     """
@@ -130,9 +135,9 @@ class SetRuleEventTypeFromLogsourceTransformation(Transformation):
         names: list[object]
         if isinstance(value, str):
             names = [value]
-        elif isinstance(value, list | tuple | set):
+        elif isinstance(value, list | tuple | set | frozenset):
             if not value:
-                raise SigmaTransformationError("event_types must not be an empty list")
+                raise SigmaTransformationError("event_types must not be empty")
             names = list(value)
         else:
             raise SigmaTransformationError(
@@ -152,9 +157,10 @@ class SetRuleEventTypeFromLogsourceTransformation(Transformation):
         self,
         rule: SigmaRule | SigmaCorrelationRule,
     ) -> None:
-        if RULE_OWN_EVENT_TYPES not in rule.custom_attributes:
-            rule.custom_attributes[RULE_OWN_EVENT_TYPES] = rule.custom_attributes.get("event_types")
-        own_value = rule.custom_attributes[RULE_OWN_EVENT_TYPES]
+        own_value = getattr(rule, _OWN_EVENT_TYPES_ATTRIBUTE, _NOT_SEEN)
+        if own_value is _NOT_SEEN:
+            own_value = rule.custom_attributes.get("event_types")
+            setattr(rule, _OWN_EVENT_TYPES_ATTRIBUTE, own_value)
         if own_value is not None:
             self.processing_item_applied(rule)
             rule.custom_attributes["event_types"] = self._validated_event_types(own_value)
