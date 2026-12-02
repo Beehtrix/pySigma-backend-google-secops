@@ -636,7 +636,7 @@ def test_secops_case_sensitive_contains(secops_backend: SecOpsBackend):
                 condition: sel
         """
         )
-    ) == ['target.process.command_line = /"SensitiveValue"/']
+    ) == ["target.process.command_line = /SensitiveValue/"]
 
 
 def test_secops_case_sensitive_startswith(secops_backend: SecOpsBackend):
@@ -655,7 +655,7 @@ def test_secops_case_sensitive_startswith(secops_backend: SecOpsBackend):
                 condition: sel
         """
         )
-    ) == ['target.process.command_line = /^"StartValue"/']
+    ) == ["target.process.command_line = /^StartValue/"]
 
 
 def test_secops_case_sensitive_endswith(secops_backend: SecOpsBackend):
@@ -674,7 +674,7 @@ def test_secops_case_sensitive_endswith(secops_backend: SecOpsBackend):
                 condition: sel
         """
         )
-    ) == ['target.process.command_line = /"EndValue"$/']
+    ) == ["target.process.command_line = /EndValue$/"]
 
 
 def test_secops_unbound_keyword_string(secops_backend: SecOpsBackend):

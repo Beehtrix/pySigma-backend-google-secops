@@ -381,8 +381,21 @@ These apply to all Python code in the repository, including tests and `utils/`.
   would backtrack heavily in other engines; those pass through to the query unchanged. This package never runs a
   regex taken from a rule. Its own regexes have fixed patterns, such as the detection-name check in
   `transformations.py`.
-- **Escaping:** string and regex escaping is set by the backend's class attributes (`escape_char`, `add_escaped`,
-  `re_escape_char`, `re_escape`, `add_escaped_re`) and done in `convert_value_str` in `sigma/backends/secops/secops.py`.
+- **Escaping:** value text reaches the query only through module-level helpers in
+  `sigma/backends/secops/secops.py`:
+  - `_string_literal` writes a value without wildcards as a double-quoted string, escaping `\` and `"`;
+  - `_regex_body` turns a value with wildcards into a pattern, escaping regex special characters and `/`;
+    `_anchored` adds `^` and `$` where the value has no leading or trailing `*`;
+  - `convert_value_for_in_expression` writes one value of a value list (wildcard values through `_regex_body`,
+    others with `\` before `\`, `"`, `*`, `?` and `/`);
+  - `|re` patterns are escaped by pySigma's `convert_value_re`, with the class attributes `re_escape_char` and
+    `re_escape`;
+  - `_regex_literal` is the only code that adds the `/` delimiters. It rejects an empty pattern and one starting
+    with `*`, which would be written as the comment starts `//` and `/*`, and it and `_string_literal` reject
+    line breaks and carriage returns.
+
+  Keywords (values without a field) raise `NotImplementedError`. Google doesn't document how to write `/` inside a
+  regex; the backend writes `\/`, which only a test on a SecOps tenant can confirm.
 - **Field names:** the backend writes field names into the query without quoting or escaping, because Google's
   UDM search and YARA-L documentation describe no way to quote one. Two checks keep a field name from adding query
   structure:

@@ -17,7 +17,7 @@ from sigma.conditions import (
 from sigma.conversion.base import TextQueryBackend
 from sigma.conversion.deferred import DeferredQueryExpression
 from sigma.conversion.state import ConversionState
-from sigma.exceptions import SigmaFeatureNotSupportedByBackendError, SigmaRuleLocation
+from sigma.exceptions import SigmaFeatureNotSupportedByBackendError, SigmaPlaceholderError, SigmaRuleLocation
 from sigma.pipelines.secops.yara_l import yara_l_pipeline
 from sigma.processing.pipeline import ProcessingPipeline
 from sigma.rule import SigmaRule
@@ -43,6 +43,117 @@ from sigma.types import (
 # of every field. Google's UDM search and YARA-L documentation describe no way to quote
 # or escape a field name, so the backend rejects any other name instead of quoting it.
 FIELD_NAME_PATTERN = re.compile(r"(?:\$[A-Za-z_][A-Za-z0-9_]*\.)?[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
+
+# Value text from a rule reaches the query only through the helpers below, so that a value
+# can't close its quotes or its /.../ delimiters and add query syntax of its own.
+#
+# What Google documents, for both UDM search and YARA-L 2.0:
+# - Quoted strings escape a backslash and a double quote with a backslash
+#   (https://docs.cloud.google.com/chronicle/docs/investigation/search-syntax-reference).
+# - A regular expression is written between forward slashes, /like this/, and runs on the
+#   RE2 engine (same page). The page recommends anchoring patterns (/^pattern/), and its
+#   unanchored examples, such as /winword.exe/, match part of a value. It doesn't say outright
+#   that an unanchored pattern matches anywhere in the value; the backend assumes it does, as
+#   the existing contains conversion always has, and adds ^ and $ for an exact match.
+# - "//" starts a comment that runs to the end of the line, and "/*" starts a block comment
+#   (same page, and https://docs.cloud.google.com/chronicle/docs/yara-l/expressions). So the
+#   backend must never write an empty regex (//) or one whose pattern starts with "*".
+# Neither page says how to write "/" inside a regex. The backend writes it as "\/", which RE2
+# reads as a plain "/"; whether SecOps accepts it needs a test on a SecOps tenant.
+
+# Characters that have a special meaning in a regular expression, plus the "/" delimiter.
+# This is the set pySigma's SigmaString.to_regex() escapes (pySigma 2.2.0, sigma/types.py),
+# with "/" added as the backend's add_escaped_re.
+_REGEX_SPECIAL_CHARS = frozenset(".*+?^$[](){}\\|/")
+
+
+def _check_no_line_break(text: str, source: SigmaRuleLocation | None) -> None:
+    """Reject value text containing a line break or carriage return.
+
+    The query must stay on the lines the backend writes: the YARA-L template splits the
+    query into lines, and a "//" comment runs to the end of a line.
+    """
+    if "\n" in text or "\r" in text:
+        raise SigmaFeatureNotSupportedByBackendError(
+            f"Value {text!r} contains a line break or carriage return, which the SecOps backend can't write "
+            "into a query",
+            source=source,
+        )
+
+
+def _string_literal(value: SigmaString, source: SigmaRuleLocation | None = None) -> str:
+    """Write a value without wildcards as a double-quoted string.
+
+    Backslashes and double quotes are escaped with a backslash, the only escapes Google
+    documents for quoted strings. A literal "*" or "?" is written as it is.
+    """
+    # The wildcard arguments are None because the value has none; a placeholder no pipeline
+    # replaced raises pySigma's SigmaPlaceholderError.
+    text = value.convert(escape_char="\\", wildcard_multi=None, wildcard_single=None, add_escaped='"\\')
+    _check_no_line_break(text, source)
+    return f'"{text}"'
+
+
+def _regex_body(value: SigmaString) -> tuple[str, bool, bool]:
+    """Turn a Sigma value with wildcards into an unanchored regular expression.
+
+    Returns the pattern, and whether the value started and ended with a "*" wildcard. Those
+    leading and trailing wildcards are left out of the pattern; the caller decides whether
+    to anchor the other ends (see _anchored). Literal text has every regex special
+    character and "/" escaped with a backslash; "*" becomes ".*" and "?" becomes ".".
+    """
+    parts = list(value.s)
+    leading = trailing = False
+    while parts and parts[0] == SpecialChars.WILDCARD_MULTI:
+        parts.pop(0)
+        leading = True
+    while parts and parts[-1] == SpecialChars.WILDCARD_MULTI:
+        parts.pop()
+        trailing = True
+    pattern: list[str] = []
+    for part in parts:
+        if isinstance(part, str):
+            pattern.extend("\\" + c if c in _REGEX_SPECIAL_CHARS else c for c in part)
+        elif part == SpecialChars.WILDCARD_MULTI:
+            pattern.append(".*")
+        elif part == SpecialChars.WILDCARD_SINGLE:
+            pattern.append(".")
+        else:
+            # The same error SigmaString.convert() raises for a placeholder no pipeline replaced.
+            raise SigmaPlaceholderError(f"Attempt to convert unhandled placeholder '{part.name}' into query.")
+    return "".join(pattern), leading, trailing
+
+
+def _anchored(pattern: str, leading: bool, trailing: bool) -> str:
+    """Anchor a pattern from _regex_body so it matches the whole value, as the Sigma value does.
+
+    "^" is added unless the value started with a "*" wildcard, and "$" unless it ended with
+    one. A value made only of "*" wildcards matches anything and becomes "^", never an
+    empty pattern.
+    """
+    if not pattern:
+        return "^"
+    return ("" if leading else "^") + pattern + ("" if trailing else "$")
+
+
+def _regex_literal(pattern: str, source: SigmaRuleLocation | None = None) -> str:
+    """Put a pattern between the / delimiters. This is the only place the backend adds them.
+
+    An empty pattern would be written as "//" and a pattern starting with "*" as "/*", which
+    both start a comment in UDM search and YARA-L, so both are rejected.
+    """
+    if pattern == "":
+        raise SigmaFeatureNotSupportedByBackendError(
+            "An empty regular expression can't be written in a SecOps query, because // starts a comment",
+            source=source,
+        )
+    if pattern.startswith("*"):
+        raise SigmaFeatureNotSupportedByBackendError(
+            f"Regular expression {pattern!r} can't be written in a SecOps query, because /* starts a comment",
+            source=source,
+        )
+    _check_no_line_break(pattern, source)
+    return f"/{pattern}/"
 
 
 @dataclass
@@ -103,8 +214,9 @@ class SecOpsBackend(TextQueryBackend):
     wildcard_multi: ClassVar[str] = "*"
     wildcard_single: ClassVar[str] = "?"
     add_escaped: ClassVar[str] = "\\"
-    re_not_expression: ClassVar[str] = "{field} != /{regex}/ nocase"
-    re_expression: ClassVar[str] = "{field} = /{regex}/ nocase"
+    # {regex} is a whole /.../ literal from _regex_literal, delimiters included.
+    re_not_expression: ClassVar[str] = "{field} != {regex} nocase"
+    re_expression: ClassVar[str] = "{field} = {regex} nocase"
     re_escape_char: ClassVar[str] = "\\"
     re_escape: ClassVar[tuple[str]] = ('"', "/")
     add_escaped_re: ClassVar[str] = "/"
@@ -124,24 +236,10 @@ class SecOpsBackend(TextQueryBackend):
     convert_or_as_in: ClassVar[bool] = True
     convert_and_as_in: ClassVar[bool] = False
     in_expressions_allow_wildcards: ClassVar[bool] = True
-    field_in_list_expression: ClassVar[str] = "{field} {op} /{list}/ nocase"
+    # {list} is a whole /.../ literal from _regex_literal, delimiters included.
+    field_in_list_expression: ClassVar[str] = "{field} {op} {list} nocase"
     or_in_operator: ClassVar[str] = "="
     list_separator: ClassVar[str] = "|"
-
-    # String matching operators. if none is appropriate eq_token is used.
-    # Since we use regex, we add '.*' where appropriate in convert_value_str.
-    startswith_expression: ClassVar[str | None] = "{field} = /^{value}/ nocase"
-    case_sensitive_startswith_expression: ClassVar[str | None] = "{field} = /^{value}/"
-    not_startswith_expression: ClassVar[str | None] = "{field} != /^{value}/ nocase"
-    endswith_expression: ClassVar[str | None] = "{field} = /{value}$/ nocase"
-    case_sensitive_endswith_expression: ClassVar[str | None] = "{field} = /{value}$/"
-    not_endswith_expression: ClassVar[str | None] = "{field} != /{value}$/ nocase"
-    contains_expression: ClassVar[str | None] = "{field} = /{value}/ nocase"
-    case_sensitive_contains_expression: ClassVar[str | None] = "{field} = /{value}/"
-    not_contains_expression: ClassVar[str | None] = "{field} != /{value}/ nocase"
-    wildcard_match_expression: ClassVar[str | None] = (
-        None  # Special expression if wildcards can't be matched with the eq_token operator
-    )
 
     # cidr expressions
     # CIDR expression query as format string with placeholders {field} = {value}
@@ -176,58 +274,6 @@ class SecOpsBackend(TextQueryBackend):
         self._check_field_name(field_name)
         return super().escape_and_quote_field(field_name)
 
-    def decide_string_quoting(self, s: SigmaString) -> bool:
-        """
-        Decide if string is quoted based on the pattern in the class attribute str_quote_pattern. If
-        this matches (or not matches if str_quote_pattern_negation is set to True), the string is quoted.
-        """
-        if self.str_quote == "":  # No quoting if quoting string is empty.
-            return False
-
-        if s.contains_special() or self.wildcard_multi in s or self.wildcard_single in s:
-            return False
-
-        if self.str_quote_pattern is None:  # Always quote if pattern is not set.
-            return True
-        else:
-            match = bool(self.str_quote_pattern.match(str(s)))
-            if self.str_quote_pattern_negation:
-                match = not match
-            return match
-
-    def convert_value_str(self, s: SigmaString, state: ConversionState, quote_string: bool = True) -> str:
-        """Convert a SigmaString into a plain string which can be used in query.
-
-        Override so when the wildcard is removed in startswith, endswith and contains
-        expressions, we don't quote the string.
-        """
-        # Endswith, startswith and contains are converted to regex, so convert SigmaString
-        # to regex then to plain string.
-        # Remove surrounding '.*' since its not needed in UDM, contains is implied
-        if s.contains_special():
-            plain_str = s.to_regex(custom_escaped=self.add_escaped_re).to_plain()
-            # Remove leading '.*' if present
-            if plain_str.startswith(".*"):
-                plain_str = plain_str[2:]
-            # Remove trailing '.*' if present
-            if plain_str.endswith(".*"):
-                plain_str = plain_str[:-2]
-            return plain_str
-
-        # If the string contains no special characters, we can use the normal conversion.
-        converted = s.convert(
-            self.escape_char,
-            self.wildcard_multi,
-            self.wildcard_single,
-            self.str_quote + self.add_escaped,
-            self.filter_chars,
-        )
-        if not quote_string:
-            return converted
-        if self.decide_string_quoting(s):
-            return self.quote_string(converted)
-        return converted
-
     @contextmanager
     def _negated_expressions(self, negation: bool = False):
         """Context manager to temporarily swap expressions with their negated versions."""
@@ -239,26 +285,17 @@ class SecOpsBackend(TextQueryBackend):
         original_expressions = {
             "eq_expression": self.eq_expression,
             "re_expression": self.re_expression,
-            "startswith_expression": self.startswith_expression,
-            "endswith_expression": self.endswith_expression,
-            "contains_expression": self.contains_expression,
         }
 
         # Swap to negated versions
         try:
             self.eq_expression = self.ne_expression
             self.re_expression = self.re_not_expression
-            self.startswith_expression = self.not_startswith_expression
-            self.endswith_expression = self.not_endswith_expression
-            self.contains_expression = self.not_contains_expression
             yield
         finally:
             # Restore original expressions
             self.eq_expression = original_expressions["eq_expression"]
             self.re_expression = original_expressions["re_expression"]
-            self.startswith_expression = original_expressions["startswith_expression"]
-            self.endswith_expression = original_expressions["endswith_expression"]
-            self.contains_expression = original_expressions["contains_expression"]
 
     def convert_condition(
         self, cond: ConditionType, state: ConversionState, parent_cond: ConditionType | None = None
@@ -412,64 +449,63 @@ class SecOpsBackend(TextQueryBackend):
         except TypeError as err:  # pragma: no cover
             raise NotImplementedError("Operator 'not' not supported by the backend") from err
 
+    def _convert_field_eq_str(
+        self, cond: ConditionFieldEqualsValueExpression, case_sensitive: bool
+    ) -> str | DeferredQueryExpression:
+        """Write a field = string value condition, with = or != depending on negation.
+
+        A value without wildcards is written as a quoted string. A value with wildcards is
+        written as a regular expression anchored the way the Sigma value is (see _anchored),
+        so startswith becomes /^abc/, endswith /abc$/, contains /abc/ and a*b /^a.*b$/.
+        Case-insensitive matching adds "nocase", except on a quoted string for an enum field.
+        """
+        value = cast(SigmaString, cond.value)
+        source = getattr(cond, "source", None)
+        field_text = self.escape_and_quote_field(cond.field)
+        if value.contains_special():
+            literal = _regex_literal(_anchored(*_regex_body(value)), source)
+            nocase = not case_sensitive
+        else:
+            literal = _string_literal(value, source)
+            # Leave out nocase on enum fields; the event variable prefix of YARA-L
+            # ("$event1.") isn't part of the UDM field name.
+            field = cond.field
+            if field.startswith("$"):
+                field = field.split(".", 1)[1]
+            nocase = not case_sensitive and field not in self.udm_schema.get("Enums", {})
+        query = self.eq_expression.format(field=field_text, value=literal, backend=self)
+        return query + " nocase" if nocase else query
+
     def convert_condition_field_eq_val_str(
         self, cond: ConditionFieldEqualsValueExpression, state: ConversionState
     ) -> str | DeferredQueryExpression:
-        """Conversion of field = string value expressions.
+        """Conversion of field = string value expressions (see _convert_field_eq_str)."""
+        return self._convert_field_eq_str(cond, case_sensitive=False)
 
-        Override so when wildcard is removed in startswith/endswith/contains expressions,
-        we don't quote the string.
+    def convert_condition_field_eq_val_str_case_sensitive(
+        self, cond: ConditionFieldEqualsValueExpression, state: ConversionState
+    ) -> str | DeferredQueryExpression:
+        """Conversion of case-sensitive (|cased) field = string value expressions.
+
+        The same as the case-insensitive conversion, without "nocase". This replaces pySigma's
+        version, which puts a quoted string inside the regex templates.
         """
-        try:
-            quote_string = self.decide_string_quoting(cond.value)
-            if (  # Check conditions for usage of 'startswith' operator
-                self.startswith_expression is not None  # 'startswith' operator is defined in backend
-                and cond.value.endswith(SpecialChars.WILDCARD_MULTI)  # String ends with wildcard
-                and not cond.value[:-1].contains_special()  # Remainder of string doesn't contains special characters
-            ):
-                expr = (
-                    self.startswith_expression
-                )  # If all conditions are fulfilled, use 'startswith' operator instead of equal token
-                value = cond.value
-            elif (  # 'endswith': string starts with wildcard and has no other special chars
-                self.endswith_expression is not None
-                and cond.value.startswith(SpecialChars.WILDCARD_MULTI)
-                and not cond.value[1:].contains_special()
-            ):
-                expr = self.endswith_expression
-                value = cond.value
-                # value = SigmaString.from_str(cond.value.to_regex().to_plain())
-            elif (  # contains: string starts and ends with wildcard
-                self.contains_expression is not None
-                and cond.value.startswith(SpecialChars.WILDCARD_MULTI)
-                and cond.value.endswith(SpecialChars.WILDCARD_MULTI)
-                and not cond.value[1:-1].contains_special()
-            ):
-                expr = self.contains_expression
-                value = cond.value
-            elif (  # wildcard match expression: string contains wildcard
-                self.wildcard_match_expression is not None and cond.value.contains_special()
-            ):
-                expr = self.wildcard_match_expression
-                value = cond.value
-            else:
-                expr = self.eq_expression
-                # if the field is not an enum, use nocase
-                temp_field = cond.field
-                if temp_field[0] == "$":
-                    temp_field = ".".join(temp_field.split(".")[1:])
-                if temp_field not in self.udm_schema.get("Enums", {}):
-                    expr += " nocase"
-                value = cond.value
-            return expr.format(
-                field=self.escape_and_quote_field(cond.field),
-                value=self.convert_value_str(value, state, quote_string),
-                backend=self,
-            )
-        except TypeError as err:  # pragma: no cover
-            raise NotImplementedError(
-                "Field equals string value expressions with strings are not supported by the backend."
-            ) from err
+        return self._convert_field_eq_str(cond, case_sensitive=True)
+
+    def convert_condition_field_eq_val_re(
+        self, cond: ConditionFieldEqualsValueExpression, state: ConversionState
+    ) -> str | DeferredQueryExpression:
+        """Conversion of field matches regular expression (|re) value expressions.
+
+        The same as pySigma 2.2.0's version, except that the escaped pattern goes through
+        _regex_literal, which adds the / delimiters and rejects an empty pattern.
+        """
+        cond_value = cast(SigmaRegularExpression, cond.value)
+        return self.re_expression.format(
+            field=self.escape_and_quote_field(cond.field),
+            regex=_regex_literal(cast(str, self.convert_value_re(cond_value, state)), getattr(cond, "source", None)),
+            **self.get_flag_template(cond_value),
+        )
 
     _KEYWORD_ERROR: ClassVar[str] = (
         "Keyword searches (values without a field name) aren't supported by the SecOps backend"
@@ -518,7 +554,7 @@ class SecOpsBackend(TextQueryBackend):
         """Conversion of field in value list conditions.
 
         Overridden since UDM doesn't support IN operator - we use eq_token with regex.
-        Replace wildcards with .* and add nocase.
+        The values are joined with "|" into one regex (see convert_value_for_in_expression).
         """
 
         # Check here, where the condition's source location is known, so the error names
@@ -528,7 +564,13 @@ class SecOpsBackend(TextQueryBackend):
         return self.field_in_list_expression.format(
             field=self.escape_and_quote_field(first_arg.field),
             op=self.or_in_operator if isinstance(cond, ConditionOR) else self.and_in_operator,
-            list=self.list_separator.join(self.convert_value_for_in_expression(arg.value, state) for arg in cond.args),
+            list=_regex_literal(
+                self.list_separator.join(
+                    self.convert_value_for_in_expression(cast(SigmaString | SigmaNumber, arg.value), state)
+                    for arg in cond.args
+                ),
+                getattr(first_arg, "source", None),
+            ),
         )
 
     def convert_condition_as_in_not_expression(
@@ -546,29 +588,49 @@ class SecOpsBackend(TextQueryBackend):
         converted = [
             self.re_not_expression.format(
                 field=self.escape_and_quote_field(first_arg.field),
-                regex=self.convert_value_for_in_expression(arg.value, state),
+                regex=_regex_literal(
+                    self._negated_list_pattern(cast(SigmaString | SigmaNumber, arg.value), state),
+                    getattr(arg, "source", None),
+                ),
             )
             for arg in cond.args
         ]
 
         return self.group_expression.format(expr=joiner.join(converted))
 
-    def convert_value_for_in_expression(self, value, state):
-        """Convert a value for an IN expression.
+    def _negated_list_pattern(self, value: SigmaString | SigmaNumber, state: ConversionState) -> str:
+        """The pattern for one value of a negated value list, which gets a regex of its own.
 
-        SecOps doesn't support IN operator, so we use eq_token with regex.
-        We also escape the regex characters in the values.
-
-        Args:
-            value (SigmaString): The value to convert.
-            state (ConversionState): The conversion state.
-
-        Returns:
-            _type_: _description_
+        convert_value_for_in_expression returns an empty pattern for an empty string or a value
+        made only of "*" wildcards, which would be written as "//", the start of a comment. An
+        empty string matches only an empty value ("^$"); a value of only "*" wildcards matches
+        anything ("^", as _anchored writes it).
         """
+        pattern = self.convert_value_for_in_expression(value, state)
+        if pattern == "":
+            return "^" if isinstance(value, SigmaString) and value.contains_special() else "^$"
+        return pattern
+
+    def convert_value_for_in_expression(self, value: SigmaString | SigmaNumber, state: ConversionState) -> str:
+        """Write one value of a value list as part of a regular expression, without delimiters.
+
+        SecOps has no IN operator, so the values of a list are joined with "|" into one regex
+        (or, when negated, each becomes its own regex). The caller adds the delimiters with
+        _regex_literal.
+
+        - A value with wildcards is converted by _regex_body, without anchors.
+        - A value without wildcards keeps the escaping the backend has always used (a
+          backslash before backslashes, double quotes and literal "*" and "?"; other regex
+          special characters aren't escaped), plus a backslash before "/" so the value can't
+          close the regex.
+        """
+        # pySigma 2.2.0's decide_convert_condition_as_in_expression only builds value lists
+        # whose values are all strings or numbers, which is why the callers can cast.
         if not isinstance(value, SigmaString):
             value = SigmaString.from_str(str(value))
-        return self.convert_value_str(value, state, quote_string=False)
+        if value.contains_special():
+            return _regex_body(value)[0]
+        return value.convert(escape_char="\\", wildcard_multi="*", wildcard_single="?", add_escaped='"\\/')
 
     def finalize_query(
         self,
