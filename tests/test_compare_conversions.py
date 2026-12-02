@@ -88,13 +88,13 @@ def test_check_loaded_from_accepts_this_checkout() -> None:
 
 
 def _fake_git(results: dict[str, subprocess.CompletedProcess[str]]):  # noqa: ANN202 - test helper
-    """Return a stand-in for subprocess.run that answers git subcommands from ``results``."""
+    """Return a stand-in for subprocess.run that answers ``git worktree`` subcommands from ``results``.
 
-    real_run = subprocess.run
+    Any other command fails the test, so no real git runs while it is in place.
+    """
 
     def run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
-        if "worktree" not in command:  # e.g. `git rev-parse --local-env-vars`: let real git answer
-            return real_run(command, **kwargs)  # type: ignore[call-overload]
+        assert "worktree" in command, f"unexpected command in a remove_worktree test: {command}"
         return results[command[command.index("worktree") + 1]]
 
     return run
@@ -107,6 +107,7 @@ def test_remove_worktree_warns_with_the_recorded_path(
     real.mkdir()
     (tmp_path / "link").symlink_to(real)
     worktree = tmp_path / "link" / "base"
+    monkeypatch.setattr(cc, "git_local_variables", lambda: frozenset({"GIT_DIR"}))
     monkeypatch.setattr(
         cc.subprocess,
         "run",
@@ -130,6 +131,7 @@ def test_remove_worktree_warns_with_the_recorded_path(
 def test_remove_worktree_is_quiet_when_nothing_was_registered(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
+    monkeypatch.setattr(cc, "git_local_variables", lambda: frozenset({"GIT_DIR"}))
     monkeypatch.setattr(
         cc.subprocess,
         "run",
@@ -150,6 +152,7 @@ def test_remove_worktree_is_quiet_when_nothing_was_registered(
 def test_remove_worktree_warns_when_listing_fails(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
+    monkeypatch.setattr(cc, "git_local_variables", lambda: frozenset({"GIT_DIR"}))
     monkeypatch.setattr(
         cc.subprocess,
         "run",
@@ -179,6 +182,7 @@ def test_remove_worktree_quotes_paths_for_the_shell(
 ) -> None:
     repo = tmp_path / "my repo"
     worktree = tmp_path / "temp dir" / "base"
+    monkeypatch.setattr(cc, "git_local_variables", lambda: frozenset({"GIT_DIR"}))
     monkeypatch.setattr(
         cc.subprocess,
         "run",
@@ -197,6 +201,27 @@ def test_remove_worktree_quotes_paths_for_the_shell(
         "Could not remove the temporary worktree: fatal: refused\n"
         f"Remove it with: git -C '{repo}' worktree remove --force --force '{worktree}'"
     ]
+
+
+def test_git_environment_drops_the_variables_git_lists(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("GIT_DIR", "GIT_IMPLICIT_WORK_TREE", "GIT_CONFIG_PARAMETERS", "GIT_SHALLOW_FILE", "GIT_COMMON_DIR"):
+        monkeypatch.setenv(name, "set-by-a-hook")
+    monkeypatch.setenv("GIT_EDITOR", "kept")
+    monkeypatch.setenv("UNRELATED", "kept")
+
+    env = cc.git_environment()
+
+    assert (
+        not {"GIT_DIR", "GIT_IMPLICIT_WORK_TREE", "GIT_CONFIG_PARAMETERS", "GIT_SHALLOW_FILE", "GIT_COMMON_DIR"}
+        & env.keys()
+    )
+    assert (env["GIT_EDITOR"], env["UNRELATED"]) == ("kept", "kept")
+
+
+def test_registered_path_finds_a_worktree_on_the_last_line(tmp_path: pathlib.Path) -> None:
+    worktree = tmp_path / "base"
+
+    assert cc.registered_path(f"worktree /repo\nHEAD abc\n\nworktree {worktree}", worktree) == str(worktree)
 
 
 def _hermetic_environment(**extra: str) -> dict[str, str]:

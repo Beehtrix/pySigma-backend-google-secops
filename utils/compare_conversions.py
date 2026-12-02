@@ -17,7 +17,7 @@ How it keeps the comparison fair:
 
 - The base revision is checked out into a temporary git worktree, so your own
   checkout is never switched or modified. Its git commands run without hooks and
-  without the environment variables that would point git at another repository.
+  without the environment variables that tie git to a particular repository.
   The worktree is removed afterwards, also on Ctrl-C, SIGTERM or SIGHUP. If removing
   it fails, the script prints the command that removes it,
   ``git -C <repo> worktree remove --force --force <path>``; after a SIGKILL, find the
@@ -201,8 +201,10 @@ def git_local_variables() -> frozenset[str]:
     """The environment variables that tie git to one particular repository.
 
     git exports some of them to hooks, so a run started from a hook would otherwise act on
-    that repository. githooks(5) says a hook that runs git elsewhere should clear exactly the
-    list that ``git rev-parse --local-env-vars`` prints, so the list comes from git itself.
+    that repository. githooks(5) says a hook that runs git elsewhere should clear these
+    variables, using the list ``git rev-parse --local-env-vars`` prints as its example, so the
+    list comes from git itself. Besides repository locations, it includes variables that carry
+    configuration, such as ``GIT_CONFIG_PARAMETERS`` from a ``git -c`` invocation.
     """
     output = subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True, check=True).stdout
     return frozenset(output.split())
@@ -214,7 +216,7 @@ def git_command(*args: str) -> list[str]:
 
 
 def git_environment() -> dict[str, str]:
-    """The current environment without the variables that redirect git to another repository."""
+    """The current environment without the variables that tie git to a particular repository."""
     local = git_local_variables()
     return {name: value for name, value in os.environ.items() if name not in local}
 
@@ -257,6 +259,10 @@ def main() -> int:
         parser.error(f"{args.report} must be a file name in an existing directory")
 
     repo = pathlib.Path(__file__).resolve().parent.parent
+    try:
+        git_local_variables()
+    except (OSError, subprocess.CalledProcessError) as error:
+        parser.error(f"could not run `git rev-parse --local-env-vars`: {error}")
     try:
         git("rev-parse", "--git-dir", cwd=repo)
     except subprocess.CalledProcessError:

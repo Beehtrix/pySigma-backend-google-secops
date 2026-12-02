@@ -36,7 +36,7 @@ by AttackIQ as `pysigma-backend-secops`.
   @ryanplasma; fixes AttackIQ#3).
 - Loading the UDM field schema no longer raises a `DeprecationWarning` on Python 3.11 and 3.12.
 - README: the Python example said the backend applies the SecOps pipeline by itself, which it doesn't; it now
-  passes the pipeline explicitly. The installation section now explains the upgrade from `pysigma-backend-secops`,
+  passes the pipeline explicitly. The installation instructions now explain the upgrade from `pysigma-backend-secops`,
   and warns that `sigma plugin install secops` installs AttackIQ's old package over this one.
 
 ### Added

@@ -20,7 +20,8 @@ since 2025-11-28. These names are easy to mix up:
 
 Both PyPI packages install the same module files, so installing or uninstalling one changes the other. pySigma's
 plugin directory still maps `secops` to AttackIQ's package, so `sigma plugin install secops` installs the old package
-over this one. The README's installation section explains both to users. Keep it accurate.
+over this one. The README's Quick Start and "Installing into an existing environment" sections explain both to
+users. Keep them accurate.
 
 Work lands on this fork's `main` through pull requests. Issues and PRs already filed on the AttackIQ repository are
 kept as a record. Don't open new upstream PRs unless AttackIQ becomes active again.
@@ -181,7 +182,7 @@ third. Read the detail page, not only an overview, because overviews leave out e
     afterwards, also on Ctrl-C, SIGTERM or SIGHUP. If removing it fails, the script prints the command that removes it.
     If the script is killed outright, find a leftover with `git worktree list` and remove it with
     `git worktree remove --force --force <path>`. The script's git commands run without hooks and without the
-    environment variables that would point git at another repository.
+    environment variables that tie git to a particular repository (the ones `git rev-parse --local-env-vars` lists).
   - **Platforms:** the script supports Linux and macOS; CI runs it on Linux.
   - **Fair comparison:** both conversions run with the same Python and dependencies, and the script sets
     `PYTHONHASHSEED` itself (see #3 above). A conversion refuses to run if any of the package's modules came from the
