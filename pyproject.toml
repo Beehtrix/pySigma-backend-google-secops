@@ -24,8 +24,8 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com/seanthegeek/pySigma-backend-secops"
-Issues = "https://github.com/seanthegeek/pySigma-backend-secops/issues"
+Repository = "https://github.com/seanthegeek/pySigma-backend-google-secops"
+Issues = "https://github.com/seanthegeek/pySigma-backend-google-secops/issues"
 
 [tool.poetry]
 packages = [

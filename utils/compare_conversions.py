@@ -28,7 +28,7 @@ How it keeps the comparison fair:
   records the Python and pySigma versions it actually used.
 - The script sets PYTHONHASHSEED for the children itself, because the order of
   ``metadata.event_type`` alternatives depends on string hashing
-  (https://github.com/seanthegeek/pySigma-backend-secops/issues/3).
+  (https://github.com/seanthegeek/pySigma-backend-google-secops/issues/3).
 
 The script supports Linux and macOS. It disables git hooks with a path to the null
 device and prints POSIX shell quoting, and CI runs it on Linux only.

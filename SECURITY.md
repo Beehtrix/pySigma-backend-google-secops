@@ -4,7 +4,7 @@
 
 Please don't open a public GitHub issue for an undisclosed security vulnerability. Report it privately through
 GitHub's private vulnerability reporting instead: open the **Security** tab of
-[this repository](https://github.com/seanthegeek/pySigma-backend-secops) and choose **Report a vulnerability**.
+[this repository](https://github.com/seanthegeek/pySigma-backend-google-secops) and choose **Report a vulnerability**.
 
 Please include:
 

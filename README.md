@@ -1,11 +1,11 @@
 # pySigma Google SecOps (Chronicle) Backend (Beta)
 
-![Tests](https://github.com/seanthegeek/pySigma-backend-secops/actions/workflows/test.yml/badge.svg)
+![Tests](https://github.com/seanthegeek/pySigma-backend-google-secops/actions/workflows/test.yml/badge.svg)
 ![Status](https://img.shields.io/badge/Status-pre--release-orange)
 ![PyPI version](https://badge.fury.io/py/pysigma-backend-google-secops.svg)
 ![Python versions](https://img.shields.io/pypi/pyversions/pysigma-backend-google-secops.svg)
 ![pySigma version](https://img.shields.io/badge/pySigma-2.2%2B-blue)
-![License](https://img.shields.io/github/license/seanthegeek/pySigma-backend-secops.svg)
+![License](https://img.shields.io/github/license/seanthegeek/pySigma-backend-google-secops.svg)
 
 ## Contents
 
@@ -80,7 +80,7 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
    > pip install --force-reinstall --no-deps pysigma-backend-google-secops
    > ```
 
-   **Note:** pySigma checks regular expressions with Google's RE2 engine by default, which rejects some Python regex features such as lookaheads (`(?=...)`). Python 3.15 is not supported yet because pySigma's `google-re2` dependency has no build for it (see [issue #8](https://github.com/seanthegeek/pySigma-backend-secops/issues/8)).
+   **Note:** pySigma checks regular expressions with Google's RE2 engine by default, which rejects some Python regex features such as lookaheads (`(?=...)`). Python 3.15 is not supported yet because pySigma's `google-re2` dependency has no build for it (see [issue #8](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/8)).
 
 2. Convert a Sigma rule to Google SecOps UDM query using sigma-cli:
 
