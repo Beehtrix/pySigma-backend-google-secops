@@ -1,30 +1,54 @@
-[tool.poetry]
-name = "pySigma-backend-secops"
-version = "1.0.1"
+[project]
+name = "pySigma-backend-google-secops"
+version = "1.1.0"
 description = "pySigma Google SecOps Backend"
-authors = ["Stephen Lincoln <stephen@detections.ai>"]
+readme = "README.md"
 license = "LGPL-3.0-only"
-repository = "https://github.com/AttackIQ/pySigma-backend-secops"
+requires-python = ">=3.10"
+authors = [
+    { name = "Stephen Lincoln", email = "stephen@detections.ai" },
+]
+maintainers = [
+    { name = "Sean Whalen" },
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+dependencies = [
+    "pysigma>=1.0.0,<3.0.0",
+    "importlib-resources",
+]
+
+[project.urls]
+Repository = "https://github.com/seanthegeek/pySigma-backend-secops"
+Issues = "https://github.com/seanthegeek/pySigma-backend-secops/issues"
+
+[tool.poetry]
 packages = [
     { include = "sigma" }
 ]
 include = ["sigma/pipelines/secops/udm_field_schema.json"]
 
+# Poetry needs an upper Python bound to lock, but the published metadata
+# (project.requires-python) keeps no upper bound.
 [tool.poetry.dependencies]
-python = "^3.10"
-pysigma = ">=1.0.0,<3.0.0"
-importlib-resources = "*"
+python = ">=3.10,<4.0"
 
 [tool.poetry.group.dev.dependencies]
-pytest = "^7.2.1"
-pytest-cov = "^4.0.0"
+pytest = "^9.0.0"
+pytest-cov = "^7.0.0"
 coverage = "^7.2.1"
 ruff = "^0.6.9"
 beautifulsoup4 = "^4.12.3"
 requests = "^2.32.3"
 
 [build-system]
-requires = ["poetry-core>=1.0.0"]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
 
 
