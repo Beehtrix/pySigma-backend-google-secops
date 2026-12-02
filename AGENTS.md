@@ -197,33 +197,34 @@ third. Read the detail page, not only an overview, because overviews leave out e
 - **Test claims about pip or sigma-cli behaviour in fresh virtual environments, on every supported pySigma version,
   before writing them into the README.** Two versions of the README's plugin warning were wrong because they
   described one pySigma version's behaviour as universal.
-- **Bugs found along the way get their own issue.** When work on one thing turns up a different bug (in a review,
-  while planning, or a type-checker error that turns out to be a real bug), handle it by the first of these that
-  applies:
+- **Handle bugs found along the way.** When work on one thing turns up a different bug (in a review, while
+  planning, or a type-checker error that turns out to be a real bug), handle it by the first of these that applies:
   1. **Anything security-related goes to the maintainer privately.** That covers a possible vulnerability in this
      package or in a dependency such as pySigma or sigma-cli (see the
      [Security triage profile](#security-triage-profile): for example, a rule that escapes the generated query's
-     quoting or structure, or a hang while converting one rule), and anything touching a known security issue,
-     even a duplicate of one. Report it and stop there: the maintainer decides what is filed, where, and how it is
+     quoting or structure, or a hang while converting one rule), and anything that restates, adds to or reopens a
+     known security issue. Report it and stop there: the maintainer decides what is filed, where, and how it is
      fixed.
      - **How to report it:** in an agent session the maintainer runs, tell them in the session (a subagent tells
        the agent that started it, which relays it). Otherwise use GitHub's private vulnerability reporting, as
        `SECURITY.md` describes.
      - **Until the maintainer decides,** keep the details out of issues, PRs, review comments, commit messages,
-       code, tests, changelog entries and branch names, in this repository, in AttackIQ's and in dependencies',
-       and don't fix it in the PR that turned it up. Keep any reproduction outside the repository ("Validation setup" in the
-       profile).
+       code, tests, changelog entries and branch names, in this repository, in AttackIQ's repository and in
+       dependencies' repositories, and don't fix it in the PR that turned it up. Keep any reproduction outside the
+       repository ("Validation setup" in the profile).
      - **What happens next:** before the first release, a confirmed vulnerability is normally filed and fixed in
        public once the maintainer agrees (see "Until the first release" in the profile's "Supported versions").
   2. **A bug in a dependency** such as pySigma or sigma-cli (not AttackIQ's repository, which this fork replaces):
      search that project's issues, then check with the maintainer before filing there or adding to an issue there.
-  3. **A bug in code the PR already changes:** fix it in that PR, with its own test and, where the changelog rule
-     applies, a changelog entry. If an issue here already covers it, reference that issue, for example with
-     "Fixes #N".
-  4. **A bug already filed here:** search this repository's issues (open and closed) and open PRs. Add what you
-     found to an open issue or PR that covers it. If the matching issue is closed because the bug was fixed and has
-     come back, file a new issue that links it.
-  5. **Otherwise file it here,** after reproducing it on the current `main`, with the steps, the actual and expected
+  3. **A bug in a PR you are reviewing:** report it as a finding in that review, not as a separate issue or fix.
+  4. **A bug already filed or being fixed here:** search this repository's issues (open and closed) and open PRs.
+     Add what you found to an open issue or PR that covers it. If no open PR fixes it and it's in code your own PR
+     already changes, you may also fix it there, as in step 5, and reference the issue ("Fixes #N"). If the matching
+     issue was closed because the bug was fixed and it has come back, file a new issue that links it. If it was
+     closed for another reason (for example as not planned), add what you found there and tell the maintainer.
+  5. **A bug in code your own PR already changes:** fix it in that PR, with its own test and, where the changelog
+     rule applies, a changelog entry.
+  6. **Otherwise file it here,** after reproducing it on the current `main`, with the steps, the actual and expected
      output, the cause if known, where it was found, and the commit and pySigma version you reproduced it with. If
      AttackIQ's issues already have it, link to theirs; don't comment on AttackIQ's repository without checking
      with the maintainer. Don't fix it silently inside an unrelated PR, and don't leave it only in a review comment
@@ -318,10 +319,12 @@ These apply to all Python code in the repository, including tests and `utils/`.
     `SECURITY.md` to match.
   - In a PR of its own, merged just before tagging, remove the pre-release exceptions to the private security
     process, so vulnerabilities go through security advisories from then on:
-    - in this file, the "What happens next" sub-bullet of step 1 of "Bugs found along the way get their own
-      issue", and the "Until the first release" bullet in the security triage profile's "Supported versions";
+    - in this file, the "What happens next" sub-bullet of step 1 of "Handle bugs found along the way", and the
+      "Until the first release" bullet in the security triage profile's "Supported versions";
     - in `SECURITY.md`, the paragraph of "Disclosure process" that begins "Until the first release";
-    - "No release of this fork has been published yet" in both files, which then names the first release instead;
+    - in both files, the sentences that begin "No release of this fork has been published yet. Once one is", which
+      become "Only the latest release and `main` receive security fixes." in this file and "Security fixes go into
+      the latest release and the `main` branch." in `SECURITY.md`;
     - this whole "Before tagging the first release" bullet, both sub-bullets included.
 - Every release needs the maintainer's explicit permission.
 
@@ -385,9 +388,9 @@ These apply to all Python code in the repository, including tests and `utils/`.
 - No security advisories have been published.
 - **Known public issues:** these are already public. The intake stage treats an outside report that only
   restates one of them, while it is still unfixed on `main`, as a duplicate. A new way to trigger one, or one that
-  comes back after a fix, is a new report. (Agents that find something touching one of these follow step 1 of
-  "Bugs found along the way get their own issue".)
-  - every issue in this repository labelled `security`
+  comes back after a fix, is a new report. (Agents that find something that restates, adds to or reopens one of
+  these follow step 1 of "Handle bugs found along the way".)
+  - every open issue in this repository labelled `security`
     ([open ones](https://github.com/seanthegeek/pySigma-backend-google-secops/issues?q=is%3Aopen+label%3Asecurity));
   - field names that add query structure, being fixed by PR
     [#13](https://github.com/seanthegeek/pySigma-backend-google-secops/pull/13);
