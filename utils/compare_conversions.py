@@ -39,6 +39,7 @@ import subprocess
 import sys
 import tempfile
 from types import FrameType
+from typing import TypedDict
 
 HASH_SEED = "0"
 OUTPUT_FORMATS = ("default", "yara_l")
@@ -48,13 +49,26 @@ EXIT_MATCH = 0
 EXIT_DIFFERENT = 1
 EXIT_USAGE = 2  # argparse's own exit status for usage errors
 EXIT_FAILED = 3
+EXIT_INTERRUPTED = 130
+
+
+class ConversionRun(TypedDict):
+    """What a child process reports: the environment it ran in, and its results."""
+
+    environment: dict[str, str]
+    results: dict[str, list[str] | str]
+
+
+def in_package(module_name: str) -> bool:
+    """Whether ``module_name`` is part of this package (not merely a name with the same prefix)."""
+    return any(module_name == prefix or module_name.startswith(prefix + ".") for prefix in PACKAGE_PREFIXES)
 
 
 def check_loaded_from(code_root: pathlib.Path) -> str:
     """Make sure every loaded module of this package comes from ``code_root``; return the backend's location."""
     root = code_root.resolve()
     for name, module in list(sys.modules.items()):
-        if not name.startswith(PACKAGE_PREFIXES):
+        if not in_package(name):
             continue
         location = getattr(module, "__file__", None)
         if location is None or root not in pathlib.Path(location).resolve().parents:
@@ -62,7 +76,7 @@ def check_loaded_from(code_root: pathlib.Path) -> str:
     return str(pathlib.Path(sys.modules["sigma.backends.secops"].__file__ or "").resolve().parent)
 
 
-def convert_tree(code_root: pathlib.Path, rules_dir: pathlib.Path) -> dict[str, object]:
+def convert_tree(code_root: pathlib.Path, rules_dir: pathlib.Path) -> ConversionRun:
     """Convert every ``*.yml`` rule file under ``rules_dir`` with the package in ``code_root``.
 
     Runs inside a child process whose PYTHONPATH starts with ``code_root``. Returns the
@@ -102,7 +116,7 @@ def convert_tree(code_root: pathlib.Path, rules_dir: pathlib.Path) -> dict[str, 
     return {"environment": environment, "results": results}
 
 
-def run_child(code_root: pathlib.Path, rules_dir: pathlib.Path, output: pathlib.Path) -> dict[str, object]:
+def run_child(code_root: pathlib.Path, rules_dir: pathlib.Path, output: pathlib.Path) -> ConversionRun:
     """Convert the rules with the package in ``code_root`` in a fresh Python process."""
     env = dict(os.environ)
     env["PYTHONHASHSEED"] = HASH_SEED
@@ -159,18 +173,29 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as scratch_name:
         scratch = pathlib.Path(scratch_name)
         base_tree = scratch / "base"
-        git("worktree", "add", "--detach", str(base_tree), base_commit, cwd=repo)
+        running = args.base
         try:
+            # Inside the try, so a signal during `worktree add` still reaches the cleanup below.
+            git("worktree", "add", "--detach", str(base_tree), base_commit, cwd=repo)
             print(f"Converting with {args.base} ({base_commit[:12]})...", file=sys.stderr)
             base = run_child(base_tree, rules_dir, scratch / "base.json")
+            running = "the working directory"
             print("Converting with the working directory...", file=sys.stderr)
             head = run_child(repo, rules_dir, scratch / "head.json")
         except subprocess.CalledProcessError as error:
-            tree = "the working directory" if str(repo) in error.cmd else args.base
-            print(f"The conversion with {tree} failed (see above), so nothing was compared.", file=sys.stderr)
+            print(
+                f"The conversion with {running} failed (exit status {error.returncode}), so nothing was compared.",
+                file=sys.stderr,
+            )
             return EXIT_FAILED
+        except KeyboardInterrupt:
+            print("Interrupted.", file=sys.stderr)
+            return EXIT_INTERRUPTED
         finally:
-            git("worktree", "remove", "--force", str(base_tree), cwd=repo)
+            subprocess.run(
+                ["git", "worktree", "remove", "--force", str(base_tree)], cwd=repo, capture_output=True, check=False
+            )
+            subprocess.run(["git", "worktree", "prune"], cwd=repo, capture_output=True, check=False)
 
     if args.report is not None:
         report = {
@@ -179,8 +204,8 @@ def main() -> int:
         }
         args.report.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
-    base_results: dict[str, object] = base["results"]  # type: ignore[assignment]
-    head_results: dict[str, object] = head["results"]  # type: ignore[assignment]
+    base_results = base["results"]
+    head_results = head["results"]
     keys = base_results.keys() | head_results.keys()
     changed = sorted(key for key in keys if base_results.get(key) != head_results.get(key))
     for key in changed:
