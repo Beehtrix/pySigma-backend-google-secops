@@ -68,15 +68,25 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
 
    ```bash
    python3 -m venv secops-env
-   source secops-env/bin/activate      # on Windows: secops-env\Scripts\activate
+   source secops-env/bin/activate      # fish: activate.fish; csh: activate.csh
    pip install --upgrade sigma-cli pysigma-backend-google-secops
    ```
 
+   On Windows, create the environment with `py -m venv secops-env` and activate it with `secops-env\Scripts\activate`.
+   If `python3 --version` (or `py --version`) shows a version outside 3.11 to 3.14, delete `secops-env` and create it
+   with a supported interpreter instead, for example `python3.12 -m venv secops-env` or `py -3.12 -m venv secops-env`.
+   Activate the environment again in each new terminal before running `sigma`.
+
    The last command installs sigma-cli, or upgrades an older one, to a version that works with pySigma 2.2 or newer.
    All pySigma backends in one environment share a single pySigma, and some backends still need an older one, so a
-   new environment keeps this upgrade away from them. If you install into an existing environment instead, pip may
-   print a dependency-conflict error, and `pip check` afterwards lists any other pySigma backend that needs an older
-   pySigma. That backend and this one need separate environments.
+   new environment keeps this upgrade away from them.
+
+   If you install into an existing environment instead, pip may print a dependency-conflict error. The install still
+   completes and replaces that environment's sigma-cli and pySigma. `pip check` then lists any other pySigma backend
+   that needs an older pySigma; that backend and this one need separate environments. To put the existing environment
+   back, run `pip uninstall pysigma-backend-google-secops` and reinstall the sigma-cli version you had, for example
+   `pip install sigma-cli==3.1.0`, which brings back its pySigma.
+
    To use the backend only from Python, `pip install pysigma-backend-google-secops` in a new environment is enough.
 
    > **Warning:** Don't manage this backend with sigma-cli's plugin commands. pySigma's plugin directory still points
@@ -90,7 +100,7 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
    > pip install --force-reinstall --no-deps pysigma-backend-google-secops
    > ```
 
-   **Note:** This package requires `pySigma` 2.2 or newer and Python 3.11 to 3.14. pySigma checks regular expressions with Google's RE2 engine by default, which rejects some Python regex features such as lookaheads (`(?=...)`). Python 3.15 is not supported yet because pySigma's `google-re2` dependency has no build for it (see [issue #8](https://github.com/seanthegeek/pySigma-backend-secops/issues/8)).
+   **Note:** pySigma checks regular expressions with Google's RE2 engine by default, which rejects some Python regex features such as lookaheads (`(?=...)`). Python 3.15 is not supported yet because pySigma's `google-re2` dependency has no build for it (see [issue #8](https://github.com/seanthegeek/pySigma-backend-secops/issues/8)).
 
 2. Convert a Sigma rule to Google SecOps UDM query using sigma-cli:
 
