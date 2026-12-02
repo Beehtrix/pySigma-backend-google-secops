@@ -65,8 +65,8 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
 
    To use the backend only from Python, `pip install pysigma-backend-google-secops` in the new environment is enough.
 
-   A new environment matters because all pySigma backends in one environment share a single pySigma, and some
-   backends still need an older one. To install into an existing environment instead, read
+   A new environment matters because all pySigma packages in one environment, such as backends and pipelines, share
+   a single pySigma, and some still need an older one. To install into an existing environment instead, read
    [Installing into an existing environment](#installing-into-an-existing-environment) first.
 
    > **Warning:** Don't manage this backend with sigma-cli's plugin commands. pySigma's plugin directory still points
@@ -126,7 +126,8 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
 ### Installing into an existing environment
 
 The install command upgrades the environment's sigma-cli and pySigma, or adds them, which can break other pySigma
-packages installed there, such as backends and pipelines. First save the list of installed packages, so you can undo the install:
+packages installed there, such as backends and pipelines. First save the list of installed packages, so you can
+undo the install:
 
 ```bash
 pip freeze > before.txt
@@ -166,8 +167,8 @@ repairing this one. Install them there together with sigma-cli, if you use it, s
 them, and use that environment for them from now on. For example:
 
 ```bash
-python3 -m venv backends-env
-source backends-env/bin/activate      # fish: activate.fish; csh: activate.csh
+python3 -m venv other-env
+source other-env/bin/activate      # fish: activate.fish; csh: activate.csh
 pip install sigma-cli pysigma-backend-elasticsearch
 ```
 
