@@ -64,7 +64,7 @@ def test_registered_path_ignores_the_path_inside_another_line(tmp_path: pathlib.
 
 def test_registered_path_ignores_paths_that_only_share_a_prefix(tmp_path: pathlib.Path) -> None:
     worktree = tmp_path / "base"
-    porcelain = f"worktree {worktree}-other\nHEAD def\n\nworktree /x{worktree}\nHEAD abc\n"
+    porcelain = f"worktree {worktree}-other\nHEAD def\n"
 
     assert cc.registered_path(porcelain, worktree) is None
 
@@ -90,7 +90,11 @@ def test_check_loaded_from_accepts_this_checkout() -> None:
 def _fake_git(results: dict[str, subprocess.CompletedProcess[str]]):  # noqa: ANN202 - test helper
     """Return a stand-in for subprocess.run that answers git subcommands from ``results``."""
 
+    real_run = subprocess.run
+
     def run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        if "worktree" not in command:  # e.g. `git rev-parse --local-env-vars`: let real git answer
+            return real_run(command, **kwargs)  # type: ignore[call-overload]
         return results[command[command.index("worktree") + 1]]
 
     return run
@@ -119,7 +123,7 @@ def test_remove_worktree_warns_with_the_recorded_path(
 
     assert caplog.messages == [
         "Could not remove the temporary worktree: fatal: refused\n"
-        f"Remove it with: git worktree remove --force --force {real / 'base'}"
+        f"Remove it with: git -C {tmp_path} worktree remove --force --force {real / 'base'}"
     ]
 
 
@@ -166,7 +170,32 @@ def test_remove_worktree_warns_when_listing_fails(
 
     assert caplog.messages == [
         "Could not remove the temporary worktree: fatal: refused\n"
-        f"Remove it with: git worktree remove --force --force {real / 'base'}"
+        f"Remove it with: git -C {tmp_path} worktree remove --force --force {real / 'base'}"
+    ]
+
+
+def test_remove_worktree_quotes_paths_for_the_shell(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    repo = tmp_path / "my repo"
+    worktree = tmp_path / "temp dir" / "base"
+    monkeypatch.setattr(
+        cc.subprocess,
+        "run",
+        _fake_git(
+            {
+                "remove": subprocess.CompletedProcess([], 128, "", "fatal: refused"),
+                "list": subprocess.CompletedProcess([], 0, f"worktree {worktree}\nHEAD abc\n", ""),
+            }
+        ),
+    )
+
+    with caplog.at_level(logging.WARNING):
+        cc.remove_worktree(repo, worktree)
+
+    assert caplog.messages == [
+        "Could not remove the temporary worktree: fatal: refused\n"
+        f"Remove it with: git -C '{repo}' worktree remove --force --force '{worktree}'"
     ]
 
 

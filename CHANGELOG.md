@@ -26,6 +26,9 @@ by AttackIQ as `pysigma-backend-secops`.
   (AttackIQ#6, by @Anwesh-Mahapatra). `falsepositives = "Unknown"` is no longer added when a rule lists no false
   positives, and `title` is now written before `id`.
 - Removed the unused `importlib-resources` dependency.
+- README: Quick Start installs sigma-cli and this package together in a new virtual environment, which works whatever
+  sigma-cli and other pySigma packages are already installed elsewhere. A new section covers installing into an
+  existing environment, including how to undo it ([#11](https://github.com/seanthegeek/pySigma-backend-secops/pull/11)).
 
 ### Fixed
 
@@ -35,9 +38,6 @@ by AttackIQ as `pysigma-backend-secops`.
 - README: the Python example said the backend applies the SecOps pipeline by itself, which it doesn't; it now
   passes the pipeline explicitly. The installation section now explains the upgrade from `pysigma-backend-secops`,
   and warns that `sigma plugin install secops` installs AttackIQ's old package over this one.
-- README: Quick Start installs sigma-cli and this package together in a new virtual environment, which works whatever
-  sigma-cli and other pySigma packages are already installed elsewhere. A new section covers installing into an
-  existing environment, including how to undo it.
 
 ### Added
 

@@ -16,10 +16,12 @@ both sets of results, and the environment each was made in, as JSON.
 How it keeps the comparison fair:
 
 - The base revision is checked out into a temporary git worktree, so your own
-  checkout is never switched or modified. The worktree is removed afterwards, also
-  on Ctrl-C, SIGTERM or SIGHUP. If removing it fails, or the script is killed with
-  SIGKILL, it prints (or leaves) the path to remove with
-  ``git worktree remove --force --force <path>``.
+  checkout is never switched or modified. Its git commands run without hooks and
+  without the environment variables that would point git at another repository.
+  The worktree is removed afterwards, also on Ctrl-C, SIGTERM or SIGHUP. If removing
+  it fails, the script prints the command that removes it,
+  ``git -C <repo> worktree remove --force --force <path>``; after a SIGKILL, find the
+  leftover with ``git worktree list``.
 - Both conversions run in child processes of the same Python, with the same
   installed dependencies, each loading the package from its own tree. A child
   refuses to run if any of the package's modules came from anywhere else, and
@@ -28,11 +30,15 @@ How it keeps the comparison fair:
   ``metadata.event_type`` alternatives depends on string hashing
   (https://github.com/seanthegeek/pySigma-backend-secops/issues/3).
 
+The script supports Linux and macOS. It disables git hooks with a path to the null
+device and prints POSIX shell quoting, and CI runs it on Linux only.
+
 Both conversions use the dependencies installed in the current environment, so a
 change to dependency versions is not compared by this script.
 """
 
 import argparse
+import functools
 import json
 import logging
 import os
@@ -169,8 +175,9 @@ def remove_worktree(repo: pathlib.Path, worktree: pathlib.Path) -> None:
     else:
         path = os.path.realpath(worktree)
     logger.warning(
-        "Could not remove the temporary worktree: %s\nRemove it with: git worktree remove --force --force %s",
+        "Could not remove the temporary worktree: %s\nRemove it with: git -C %s worktree remove --force --force %s",
         result.stderr.strip(),
+        shlex.quote(str(repo)),
         shlex.quote(path),
     )
 
@@ -189,18 +196,16 @@ def registered_path(porcelain: str, worktree: pathlib.Path) -> str | None:
     return None
 
 
-# Environment variables that point git at a different repository, index or work tree. git
-# sets them for hooks, so a run started from a hook would otherwise act on that repository.
-GIT_LOCATION_VARIABLES = (
-    "GIT_DIR",
-    "GIT_WORK_TREE",
-    "GIT_INDEX_FILE",
-    "GIT_COMMON_DIR",
-    "GIT_OBJECT_DIRECTORY",
-    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-    "GIT_NAMESPACE",
-    "GIT_PREFIX",
-)
+@functools.cache
+def git_local_variables() -> frozenset[str]:
+    """The environment variables that tie git to one particular repository.
+
+    git exports some of them to hooks, so a run started from a hook would otherwise act on
+    that repository. githooks(5) says a hook that runs git elsewhere should clear exactly the
+    list that ``git rev-parse --local-env-vars`` prints, so the list comes from git itself.
+    """
+    output = subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True, check=True).stdout
+    return frozenset(output.split())
 
 
 def git_command(*args: str) -> list[str]:
@@ -210,7 +215,8 @@ def git_command(*args: str) -> list[str]:
 
 def git_environment() -> dict[str, str]:
     """The current environment without the variables that redirect git to another repository."""
-    return {name: value for name, value in os.environ.items() if name not in GIT_LOCATION_VARIABLES}
+    local = git_local_variables()
+    return {name: value for name, value in os.environ.items() if name not in local}
 
 
 def git(*args: str, cwd: pathlib.Path) -> str:
