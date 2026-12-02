@@ -33,10 +33,18 @@ These are not treated as vulnerabilities:
 - vulnerabilities in pySigma or sigma-cli themselves. Please report those to the
   [pySigma](https://github.com/SigmaHQ/pySigma) or [sigma-cli](https://github.com/SigmaHQ/sigma-cli) projects.
 
-Two query-injection issues are already known and tracked in public issues, so there's no need to report them again:
-YARA-L rule names keep the title's punctuation, including quotes and braces
-([AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11)), and YARA-L `meta:` values don't escape
-double quotes ([AttackIQ#12](https://github.com/AttackIQ/pySigma-backend-secops/issues/12)).
+Some query-injection issues are already known and tracked in public, so there's no need to report them again:
+
+- every issue in this repository labelled
+  [`security`](https://github.com/seanthegeek/pySigma-backend-google-secops/issues?q=label%3Asecurity);
+- field names that add query structure, fixed by
+  [#13](https://github.com/seanthegeek/pySigma-backend-google-secops/pull/13);
+- YARA-L rule names keep the title's punctuation, including quotes and braces
+  ([AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11));
+- YARA-L `meta:` values don't escape double quotes
+  ([AttackIQ#12](https://github.com/AttackIQ/pySigma-backend-secops/issues/12)).
+
+A new way to trigger one of these is new information, so please report it privately.
 
 ## Supported versions
 
@@ -51,6 +59,6 @@ switch to `pysigma-backend-google-secops`.
 After a report arrives, the maintainer confirms the issue, assesses its impact, and prepares a fix in a private
 fork. The fix and a security advisory are published together.
 
-Until the first release of this fork is published, no released version is affected, so the maintainer may instead
-fix a confirmed vulnerability in a public issue and pull request. Please don't publish details or a proof of concept
-until a fix or mitigation is released, or until the maintainer agrees.
+Until the first release of this fork is published, no released version is affected, so the maintainer normally
+fixes a confirmed vulnerability in a public issue and pull request instead, once it has been reported privately.
+Please don't publish details or a proof of concept until a fix is merged or released, or until the maintainer agrees.

@@ -198,25 +198,36 @@ third. Read the detail page, not only an overview, because overviews leave out e
   before writing them into the README.** Two versions of the README's plugin warning were wrong because they
   described one pySigma version's behaviour as universal.
 - **Bugs found along the way get their own issue.** When work on one thing turns up a different bug (in a review,
-  while planning, or a type-checker error that turns out to be a real bug):
-  - **Check for a duplicate** in this repository's and AttackIQ's issues, open and closed. If it's already filed,
-    add what you found to that issue instead.
-  - **Otherwise file it here,** after reproducing it on the current `main`, with the steps, the actual and expected
-    output, the cause if known, where it was found, and the commit and pySigma version you reproduced it with. Don't
-    fix it silently inside an unrelated PR, and don't leave it only in a review comment or a PR description.
-  - **A bug in code the PR already changes** can be fixed in that PR instead, with its own test and, where the
-    changelog rule applies, a changelog entry. This doesn't cover a possible vulnerability already on `main`.
-  - **A possible vulnerability** (see the [Security triage profile](#security-triage-profile): for example, a rule that
-    escapes the generated query's quoting or structure, or a hang while converting one rule) is reported privately,
-    and not filed or fixed in public until the maintainer decides how to handle it. In an agent session the
-    maintainer runs, tell them in the session (a subagent tells the agent that started it, which relays it);
-    otherwise use GitHub's private vulnerability reporting, as `SECURITY.md` describes. Keep the details out of
-    issues, PRs, review comments, commit messages, code, tests, changelog entries and branch names until then, and
-    keep any reproduction outside the repository ("Validation setup" in the profile). The same applies to an already
-    filed bug that turns out to be security-relevant: report it privately with the issue number. The profile's
-    known public issues are already public and are handled as duplicates.
-  - **Upstream bugs** in pySigma, sigma-cli or another project belong in that project's tracker, and an upstream
-    vulnerability in its private reporting channel. Check with the maintainer before filing either.
+  while planning, or a type-checker error that turns out to be a real bug), take these steps in order:
+  1. **First, ask whether it could be a vulnerability** (see the
+     [Security triage profile](#security-triage-profile): for example, a rule that escapes the generated query's
+     quoting or structure, or a hang while converting one rule). If it could, report it privately and stop there
+     until the maintainer decides how to handle it. This step overrides the ones below: don't add it to an existing
+     issue, file it, or fix it in public, including in the PR that turned it up, even when only that PR's branch
+     has the bug.
+     - **How to report it:** in an agent session the maintainer runs, tell them in the session (a subagent tells
+       the agent that started it, which relays it). Otherwise use GitHub's private vulnerability reporting, as
+       `SECURITY.md` describes.
+     - **Where the details stay out of:** issues, PRs, review comments, commit messages, code, tests, changelog
+       entries and branch names, in this repository and in AttackIQ's. Keep any reproduction outside the repository
+       ("Validation setup" in the profile).
+     - **Already public:** the profile lists the vulnerabilities already public ("Known public issues"). A finding
+       that only restates one of them is a duplicate, so continue with step 2. A new way to trigger one is a new
+       detail and is reported privately. An already filed bug that turns out to be security-relevant is reported
+       privately with its issue number.
+     - **What happens next:** before the first release, the maintainer normally has a confirmed vulnerability filed
+       and fixed in public once they agree (see "Supported versions" in the profile).
+  2. **Check for a duplicate** in this repository's and AttackIQ's issues, open and closed. If this repository
+     already has it, add what you found to that issue. If only AttackIQ has it, file it here with a link to
+     AttackIQ's issue; don't comment on AttackIQ's repository without checking with the maintainer.
+  3. **Otherwise file it here,** after reproducing it on the current `main`, with the steps, the actual and expected
+     output, the cause if known, where it was found, and the commit and pySigma version you reproduced it with.
+     Don't fix it silently inside an unrelated PR, and don't leave it only in a review comment or a PR description.
+  4. **A bug in code the PR already changes** can be fixed in that PR instead of being filed, with its own test and,
+     where the changelog rule applies, a changelog entry.
+  5. **Upstream bugs** in pySigma, sigma-cli or another project belong in that project's tracker, and an upstream
+     vulnerability in its private reporting channel. Check with the maintainer before filing either, and keep an
+     upstream vulnerability's details out of this repository's public places too.
 
 ## Python coding standards
 
@@ -335,12 +346,12 @@ These apply to all Python code in the repository, including tests and `utils/`.
 ### Supported versions
 
 - No release of this fork has been published yet. Once one is, only the latest release and `main` receive
-  security fixes.
-- **Public or private:** until the first release is published, the maintainer has chosen to fix vulnerabilities in
-  public issues and PRs, because no released version is affected. After the first release, vulnerabilities go
-  through a GitHub security advisory and a temporary private fork. Either way, an agent reports a possible
-  vulnerability privately first and the maintainer decides. AttackIQ's `pysigma-backend-secops` releases (1.0.0 and earlier) aren't maintained. See
+  security fixes. AttackIQ's `pysigma-backend-secops` releases (1.0.0 and earlier) aren't maintained. See
   `SECURITY.md`, which also tells reporters to use GitHub's private vulnerability reporting.
+- **Public or private:** until the first release is published, no released version is affected, so the maintainer
+  normally fixes a confirmed vulnerability in a public issue and PR. After the first release, vulnerabilities go
+  through a GitHub security advisory and a temporary private fork. Either way, an agent reports a possible
+  vulnerability privately first, and the maintainer decides for each report.
 
 ### Limits and guards worth knowing
 
@@ -360,7 +371,18 @@ These apply to all Python code in the repository, including tests and `utils/`.
 ### Earlier advisories
 
 - No security advisories have been published.
-- **Known public issues, to be treated as duplicates rather than new reports:**
+- **Known public issues, to be treated as duplicates rather than new reports:** every issue in this repository
+  labelled `security`, the field-name injection fixed by
+  [#13](https://github.com/seanthegeek/pySigma-backend-google-secops/pull/13), and two AttackIQ issues. The
+  `security` issues at the time of writing:
+  - [#17](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/17): a value with a wildcard in the
+    middle (`a*b`) is written as an undelimited pattern;
+  - [#24](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/24): value lists don't escape `/`
+    inside the regular expression;
+  - [#25](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/25): keywords are quoted twice in UDM
+    output;
+  - [#26](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/26): the rule's `event_types` value is
+    written into the query unescaped;
   - [AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11): YARA-L rule names keep the title's
     punctuation, including quotes and braces;
   - [AttackIQ#12](https://github.com/AttackIQ/pySigma-backend-secops/issues/12): YARA-L `meta:` values don't escape
