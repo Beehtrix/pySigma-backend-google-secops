@@ -381,23 +381,26 @@ These apply to all Python code in the repository, including tests and `utils/`.
   would backtrack heavily in other engines; those pass through to the query unchanged. This package never runs a
   regex taken from a rule. Its own regexes have fixed patterns, such as the detection-name check in
   `transformations.py`.
-- **Escaping:** value text reaches the query only through module-level helpers in
-  `sigma/backends/secops/secops.py`:
-  - `_string_literal` writes a value without wildcards as a double-quoted string, escaping `\` and `"`;
-  - `_regex_body` turns a value with wildcards into a pattern, escaping regex special characters and `/`;
-    `_anchored` adds `^` and `$` where the value has no leading or trailing `*`;
-  - `convert_value_for_in_expression` writes one value of a value list (wildcard values through `_regex_body`,
-    others with `\` before `\`, `"`, `*`, `?` and `/`);
-  - `|re` patterns are escaped by pySigma's `convert_value_re`, with the class attributes `re_escape_char` and
-    `re_escape`;
-  - `_regex_literal` is the only code that adds the `/` delimiters. It rejects an empty pattern and one starting
-    with `*`, which would be written as the comment starts `//` and `/*`;
-  - `_regex_literal` and `_string_literal` reject values containing a character in `LINE_BREAK_CHARS`: every
-    character Python's `str.splitlines()` treats as a line boundary (U+000A to U+000D, U+001C to U+001E, U+0085,
-    U+2028 and U+2029). Google doesn't document which characters SecOps treats as the end of a line.
+- **Escaping:** the code that writes text from a rule's values into the query, all in
+  `sigma/backends/secops/secops.py` unless noted (the same list is in a comment above the helpers there):
+  - a string value without wildcards: `_string_literal`, a double-quoted string escaping `\` and `"`;
+  - a string value with wildcards: `_regex_body`, which escapes regex special characters and `/`, and `_anchored`,
+    which adds `^` and `$` where the value has no leading or trailing `*`;
+  - one value of a value list: `SecOpsBackend.convert_value_for_in_expression` (wildcard values through
+    `_regex_body`, others with `\` before `\`, `"`, `*`, `?` and `/`);
+  - a `|re` pattern: pySigma's `TextQueryBackend.convert_value_re`, which puts a backslash before every `\` and
+    before each character in the class attribute `re_escape` (`"` and `/`);
+  - a number: `str()` of the number;
+  - a `|cidr` value: `SecOpsBackend.convert_condition_field_eq_val_cidr`, which writes the network in Python's
+    notation and rejects an IPv6 scope ID.
 
-  Keywords (values without a field) raise `NotImplementedError`. Google doesn't document how to write `/` inside a
-  regex; the backend writes `\/`, which only a test on a SecOps tenant can confirm.
+  Every pattern goes through `_regex_literal`, the only code that adds the `/` delimiters. It rejects an empty
+  pattern and one starting with `*`, which would be written as the comment starts `//` and `/*`. `_regex_literal`,
+  `_string_literal` and the CIDR conversion reject values containing a character in `LINE_BREAK_CHARS`: every
+  character Python's `str.splitlines()` treats as a line boundary (U+000A to U+000D, U+001C to U+001E, U+0085, U+2028
+  and U+2029). Google doesn't document which characters SecOps treats as the end of a line. Keywords (values without
+  a field) raise `NotImplementedError`. Google doesn't document how to write `/` inside a regex; the backend writes
+  `\/`, which only a test on a SecOps tenant can confirm.
 - **Field names:** the backend writes field names into the query without quoting or escaping, because Google's
   UDM search and YARA-L documentation describe no way to quote one. Two checks keep a field name from adding query
   structure:

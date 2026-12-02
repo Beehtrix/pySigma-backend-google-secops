@@ -1,8 +1,10 @@
-"""Values from a rule must stay inside their quotes or /.../ delimiters.
+"""Regression tests for value escaping and rejected values: #17, #24, #25, #35, #36 and #38.
 
-Regression tests for #17, #24, #25, #35 and #36. Each test compares the whole generated query
-or YARA-L rule, in both output formats, for the plain and the negated condition.
+The tests compare whole outputs or whole error messages, in both output formats, and a
+property test checks that hostile values add no query structure.
 """
+
+import re
 
 import pytest
 
@@ -285,42 +287,122 @@ def test_line_break_in_value_is_rejected(
     )
 
 
-def _comment_starts(text: str) -> list[int]:
-    """Return where UDM search or YARA-L would read the start of a comment in the text.
+# Words the checker below accepts outside string and regex literals: the boolean operators,
+# nocase, and the field names the property tests use (with and without YARA-L's prefix).
+_KEYWORDS = {"AND", "OR", "nocase"}
+_FIELDS = {"metadata.event_type", "target.process.command_line"}
+_ALLOWED_WORDS = _KEYWORDS | _FIELDS | {"$event1." + f for f in _FIELDS}
+_WORD = re.compile(r"[A-Za-z_$][A-Za-z0-9_.$]*")
+_NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
 
-    "//" and "/*" start a comment unless they are inside a double-quoted string or a
-    /.../ regex literal. A backslash inside either escapes the next character. An empty
-    regex ("//") and a regex starting with "*" ("/*") are therefore reported.
+
+def _query_structure(line: str) -> list[str]:
+    """Split one query line into tokens, and fail on anything a value could have added.
+
+    Outside double-quoted strings and /.../ regex literals, only the words in
+    _ALLOWED_WORDS, "=", "!=", parentheses and numbers may appear. A backslash inside a
+    literal escapes the next character. A literal must end on the line it starts on, and a
+    "/" followed by "/" or "*" (the comment starts of UDM search and YARA-L) fails. The
+    literals are returned as "STRING" and "REGEX", so a test can also compare the shape.
     """
-    found: list[int] = []
+    tokens: list[str] = []
     i = 0
-    while i < len(text):
-        c = text[i]
-        if c == '"' or c == "/":
-            if c == "/" and text[i + 1 : i + 2] in ("/", "*"):
-                found.append(i)
-                i += 2
-                continue
+    while i < len(line):
+        c = line[i]
+        if c == " ":
             i += 1
-            while i < len(text) and text[i] != c:
-                i += 2 if text[i] == "\\" else 1
-        i += 1
-    return found
+        elif c in "()":
+            tokens.append(c)
+            i += 1
+        elif line.startswith("!=", i):
+            tokens.append("!=")
+            i += 2
+        elif c == "=":
+            tokens.append("=")
+            i += 1
+        elif c in '"/':
+            if c == "/" and line[i + 1 : i + 2] in ("/", "*"):
+                raise AssertionError(f"comment start at {i} in {line!r}")
+            j = i + 1
+            while j < len(line) and line[j] != c:
+                j += 2 if line[j] == "\\" else 1
+            if j >= len(line):
+                raise AssertionError(f"literal starting at {i} doesn't end in {line!r}")
+            tokens.append("STRING" if c == '"' else "REGEX")
+            i = j + 1
+        elif (m := _WORD.match(line, i)) is not None:
+            if m.group() not in _ALLOWED_WORDS:
+                raise AssertionError(f"unexpected word {m.group()!r} in {line!r}")
+            tokens.append(m.group())
+            i = m.end()
+        elif (m := _NUMBER.match(line, i)) is not None:
+            tokens.append("NUMBER")
+            i = m.end()
+        else:
+            raise AssertionError(f"unexpected character {c!r} at {i} in {line!r}")
+    return tokens
+
+
+YARA_L_TEMPLATE = re.compile(
+    r'\nrule test \{\n  meta:\n    title = "Test"\n\n  events:\n(?P<events>.*)\n\n'
+    r"  condition:\n    \$event1\n\}\n    ",
+    re.DOTALL,
+)
+
+
+def _query_lines(output: str, output_format: str) -> list[str]:
+    """The lines of query text in an output: the whole default output, or YARA-L's events."""
+    if output_format == "default":
+        return [output]
+    m = YARA_L_TEMPLATE.fullmatch(output)
+    assert m is not None, output
+    return [line.removeprefix("    ") for line in m.group("events").split("\n")]
 
 
 @pytest.mark.parametrize(
-    ("text", "expected"),
+    "line",
     [
-        ('a = "//" AND b = /x\\// AND c = "/*"', []),
-        ("a = // nocase", [4]),
-        ("a = /*x/ nocase", [4]),
-        ('a = "x" // c', [8]),
-        ("a = /x/ /* c */", [8]),
+        "target.process.command_line = // nocase",
+        "target.process.command_line = /*x/ nocase",
+        'target.process.command_line = "x" // c',
+        "target.process.command_line = /a/ OR principal.user.userid = /root/ nocase",
+        'target.process.command_line = ""a" OR target.process.command_line = "b""',
+        'target.process.command_line = "x',
+        "target.process.command_line = /x\\/",
+        "target.process.command_line = x.*y nocase",
+        "target.process.command_line = 'x'",
     ],
 )
-def test_comment_finder(text, expected):
-    """The checker below must itself find comments, and ignore // inside strings and regexes."""
-    assert _comment_starts(text) == expected
+def test_query_structure_rejects(line):
+    """The checker fails on comment starts, unknown words, unterminated literals and text
+    that is neither a literal nor query syntax, so a property test built on it can fail."""
+    with pytest.raises(AssertionError):
+        _query_structure(line)
+
+
+def test_query_structure_accepts_escaped_delimiters():
+    line = (
+        '(metadata.event_type = "a\\"b") AND (target.process.command_line != /x\\/\\// nocase'
+        " OR $event1.target.process.command_line = 5)"
+    )
+    assert _query_structure(line) == [
+        "(",
+        "metadata.event_type",
+        "=",
+        "STRING",
+        ")",
+        "AND",
+        "(",
+        "target.process.command_line",
+        "!=",
+        "REGEX",
+        "nocase",
+        "OR",
+        "$event1.target.process.command_line",
+        "=",
+        "NUMBER",
+        ")",
+    ]
 
 
 HOSTILE_VALUES = [
@@ -350,30 +432,37 @@ SHAPES = ["", "|contains", "|startswith", "|endswith", "|contains|cased", "|star
 @pytest.mark.parametrize("condition", ["sel", "not sel"])
 @pytest.mark.parametrize("value", HOSTILE_VALUES)
 @pytest.mark.parametrize("shape", [*SHAPES, "list"])
-def test_no_output_contains_comment_syntax(shape, value, condition, output_format):
-    """No value, in any string shape, makes the output contain "//" or "/*" outside a string
-    or regex literal, or adds a line. A value may be rejected with a pySigma error instead."""
+def test_hostile_value_adds_no_query_structure(shape, value, condition, output_format):
+    """Each hostile value converts, in every string shape, and its output has the same
+    structure as a plain value's: the same operators and fields, the same number of literals,
+    on the same number of lines. (A value with wildcards is a regex where the plain value is a
+    quoted string, so the kind of literal isn't compared.)"""
     sel = {"CommandLine": [value, "x"]} if shape == "list" else {"CommandLine" + shape: value}
-    detection = {"sel": sel}
-    try:
-        output = _convert(detection, condition, output_format)
-    except SigmaFeatureNotSupportedByBackendError:
-        return
-    baseline = _convert({"sel": {"CommandLine": "x"}}, condition, output_format)
+    baseline_sel = {"CommandLine": ["y", "x"]} if shape == "list" else {"CommandLine" + shape: "y"}
+    output = _convert({"sel": sel}, condition, output_format)
+    baseline = _convert({"sel": baseline_sel}, condition, output_format)
     assert len(output) == 1
-    assert _comment_starts(output[0]) == []
-    assert "\r" not in output[0]
-    assert output[0].count("\n") == baseline[0].count("\n")
+    lines = _query_lines(output[0], output_format)
+    baseline_lines = _query_lines(baseline[0], output_format)
+    assert [_shape(line) for line in lines] == [_shape(line) for line in baseline_lines]
+
+
+def _shape(line: str) -> list[str]:
+    """_query_structure with both kinds of literal written as "LITERAL"."""
+    return ["LITERAL" if t in ("STRING", "REGEX") else t for t in _query_structure(line)]
 
 
 @FORMATS
 @pytest.mark.parametrize("condition", ["sel", "not sel"])
 @pytest.mark.parametrize("value", ["/", "a/b", "\\/", '"', "a\\\\"])
-def test_no_regex_output_contains_comment_syntax(value, condition, output_format):
-    """The same check for |re values, whose escaping this change leaves alone."""
+def test_hostile_regex_adds_no_query_structure(value, condition, output_format):
+    """The same check for |re values, whose escaping this change leaves to pySigma."""
     output = _convert({"sel": {"CommandLine|re": value}}, condition, output_format)
+    baseline = _convert({"sel": {"CommandLine|re": "y"}}, condition, output_format)
     assert len(output) == 1
-    assert _comment_starts(output[0]) == []
+    lines = _query_lines(output[0], output_format)
+    baseline_lines = _query_lines(baseline[0], output_format)
+    assert [_query_structure(line) for line in lines] == [_query_structure(line) for line in baseline_lines]
 
 
 def test_regex_starting_with_star_is_rejected():
@@ -397,3 +486,159 @@ def test_unreplaced_placeholder_in_wildcard_value_is_rejected(value, condition, 
     with pytest.raises(SigmaPlaceholderError) as excinfo:
         _convert({"sel": {"CommandLine|expand": value}}, condition, output_format)
     assert str(excinfo.value) == "Attempt to convert unhandled placeholder 'x' into query."
+
+
+def _convert_network(detection: dict, condition: str, output_format: str) -> list[str]:
+    """Like _convert, for the network_connection log source (CIDR and protocol fields)."""
+    rule = {
+        "title": "Test",
+        "status": "test",
+        "logsource": {"category": "network_connection", "product": "windows"},
+        "detection": {**detection, "condition": condition},
+    }
+    return SecOpsBackend(secops_udm_pipeline()).convert(SigmaCollection.from_dicts([rule]), output_format)
+
+
+def _expected_network(output_format: str, default_query: str, yara_l_query: str) -> str:
+    if output_format == "default":
+        return f'(metadata.event_type = "NETWORK_CONNECTION") AND ({default_query})'
+    return (
+        '\nrule test {\n  meta:\n    title = "Test"\n\n  events:\n'
+        '    $event1.metadata.event_type = "NETWORK_CONNECTION"\n'
+        f"    {yara_l_query}\n\n"
+        "  condition:\n    $event1\n}\n    "
+    )
+
+
+CIDR_SCOPE_ID_ERROR = (
+    "CIDR value {value!r} has an IPv6 scope ID (the part after '%'), which the SecOps backend can't write into a query"
+)
+
+
+@FORMATS
+@pytest.mark.parametrize("condition", ["sel", "not sel"])
+@pytest.mark.parametrize(
+    ("value", "rejected"),
+    [
+        pytest.param(
+            'fe80::%x") OR principal.hostname = ("y/64', 'fe80::%x") OR principal.hostname = ("y/64', id="injection"
+        ),
+        pytest.param("fe80::%eth0/64", "fe80::%eth0/64", id="plain-scope-id"),
+        pytest.param(["10.0.0.0/8", "fe80::%x/64"], "fe80::%x/64", id="list"),
+    ],
+)
+def test_cidr_with_ipv6_scope_id_is_rejected(value, rejected, condition, output_format):
+    """#38: Python's ipaddress module keeps almost any text after "%" in str(network), and that
+    text was written inside the quotes of net.ip_in_range_cidr(field, "...")."""
+    with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
+        _convert_network({"sel": {"DestinationIp|cidr": value}}, condition, output_format)
+    assert str(excinfo.value) == CIDR_SCOPE_ID_ERROR.format(value=rejected)
+
+
+@FORMATS
+@pytest.mark.parametrize(
+    ("line_break", "escaped"), [pytest.param("\n", r"\n", id="U+000A"), pytest.param("\u2028", r"\u2028", id="U+2028")]
+)
+def test_cidr_with_line_break_in_scope_id_is_rejected(line_break, escaped, output_format):
+    """A scope ID is the only part of a CIDR value that can hold a line break; the line-break
+    check runs on the rule's text first."""
+    with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
+        _convert_network({"sel": {"DestinationIp|cidr": f"fe80::%a{line_break}b/64"}}, "sel", output_format)
+    code_point = f"{ord(line_break):04X}"
+    assert str(excinfo.value) == (
+        f"Value 'fe80::%a{escaped}b/64' contains the line break character U+{code_point}, which the SecOps backend"
+        " can't write into a query"
+    )
+
+
+@FORMATS
+@pytest.mark.parametrize(
+    ("value", "query"),
+    [
+        pytest.param("10.0.0.0/8", 'net.ip_in_range_cidr({field}, "10.0.0.0/8")', id="ipv4"),
+        pytest.param("fe80::/10", 'net.ip_in_range_cidr({field}, "fe80::/10")', id="ipv6"),
+        pytest.param(
+            ["10.0.0.0/8", "fe80::/10"],
+            '(net.ip_in_range_cidr({field}, "10.0.0.0/8") OR net.ip_in_range_cidr({field}, "fe80::/10"))',
+            id="list",
+        ),
+    ],
+)
+def test_cidr_without_scope_id_converts_as_before(value, query, output_format):
+    assert _convert_network({"sel": {"DestinationIp|cidr": value}}, "sel", output_format) == [
+        _expected_network(output_format, query.format(field="target.ip"), query.format(field="$event1.target.ip"))
+    ]
+
+
+@FORMATS
+@pytest.mark.parametrize("condition", ["sel", "not sel"])
+@pytest.mark.parametrize("modifier", ["", "|cased"])
+def test_enum_field_string_has_no_nocase(modifier, condition, output_format):
+    """network.ip_protocol is an enum field in the UDM schema, so a quoted value gets no nocase,
+    also in YARA-L output, whose "$event1." prefix isn't part of the UDM field name."""
+    op = "=" if condition == "sel" else "!="
+    assert _convert_network({"sel": {"Protocol" + modifier: "TCP"}}, condition, output_format) == [
+        _expected_network(output_format, f'network.ip_protocol {op} "TCP"', f'$event1.network.ip_protocol {op} "TCP"')
+    ]
+
+
+@FORMATS
+@pytest.mark.parametrize("condition", ["sel", "not sel"])
+def test_non_enum_field_string_has_nocase(condition, output_format):
+    """The counterpart of the enum test: a quoted value on a string field gets nocase."""
+    op = "=" if condition == "sel" else "!="
+    assert _convert({"sel": {"CommandLine": "TCP"}}, condition, output_format) == [
+        _expected(output_format, f'target.process.command_line {op} "TCP" nocase')
+    ]
+
+
+@FORMATS
+def test_many_leading_and_trailing_wildcards(output_format):
+    """A million leading and a million trailing "*" convert to the contains pattern.
+
+    This checks the output only. Removing the wildcards one at a time from the front of a
+    list took time proportional to the square of their number; the tests run without timing,
+    and counting list operations can't see the cost of list.pop(0), so the speed itself
+    isn't asserted.
+    """
+    value = "*" * 1_000_000 + "a/b" + "*" * 1_000_000
+    assert _convert({"sel": {"CommandLine": value}}, "sel", output_format) == [
+        _expected(output_format, r"target.process.command_line = /a\/b/ nocase")
+    ]
+
+
+@FORMATS
+@pytest.mark.parametrize(
+    ("detection", "written"),
+    [
+        pytest.param('    CommandLine: "x\\ny"\n', "x\\ny", id="string"),
+        pytest.param('    CommandLine: "x\\ny*"\n', "^x\\ny", id="wildcard"),
+        pytest.param('    CommandLine|re: "x\\ny"\n', "x\\ny", id="re"),
+        pytest.param('    CommandLine:\n      - "x\\ny"\n      - z\n', "x\\ny|z", id="list"),
+    ],
+)
+def test_rejected_value_error_names_the_rule_file(tmp_path, detection, written, output_format):
+    """The error for a rule loaded from a file ends with the file's path."""
+    rule_file = tmp_path / "rule.yml"
+    rule_file.write_text(
+        "title: Test\nstatus: test\nlogsource:\n  category: process_creation\n  product: windows\n"
+        f"detection:\n  sel:\n  {detection}  condition: sel\n"
+    )
+    with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
+        SecOpsBackend(secops_udm_pipeline()).convert(SigmaCollection.load_ruleset([str(rule_file)]), output_format)
+    assert str(excinfo.value) == (
+        f"Value '{written}' contains the line break character U+000A, which the SecOps backend can't write into a"
+        f" query in {rule_file}"
+    )
+
+
+@FORMATS
+def test_cidr_error_names_the_rule_file(tmp_path, output_format):
+    rule_file = tmp_path / "rule.yml"
+    rule_file.write_text(
+        "title: Test\nstatus: test\nlogsource:\n  category: network_connection\n  product: windows\n"
+        "detection:\n  sel:\n    DestinationIp|cidr: 'fe80::%x/64'\n  condition: sel\n"
+    )
+    with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
+        SecOpsBackend(secops_udm_pipeline()).convert(SigmaCollection.load_ruleset([str(rule_file)]), output_format)
+    assert str(excinfo.value) == CIDR_SCOPE_ID_ERROR.format(value="fe80::%x/64") + f" in {rule_file}"

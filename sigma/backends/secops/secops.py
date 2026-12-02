@@ -3,6 +3,7 @@ import re
 from contextlib import contextmanager
 from dataclasses import dataclass
 from importlib import resources
+from ipaddress import IPv6Network
 from typing import Any, ClassVar, cast
 
 from sigma.conditions import (
@@ -44,8 +45,21 @@ from sigma.types import (
 # or escape a field name, so the backend rejects any other name instead of quoting it.
 FIELD_NAME_PATTERN = re.compile(r"(?:\$[A-Za-z_][A-Za-z0-9_]*\.)?[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 
-# Value text from a rule reaches the query only through the helpers below, so that a value
-# can't close its quotes or its /.../ delimiters and add query syntax of its own.
+# Where text from a rule's values is written into the query, so that a value can't close its
+# quotes or its /.../ delimiters and add query syntax of its own:
+# - a string value without wildcards: _string_literal;
+# - a string value with wildcards: _regex_body and _anchored;
+# - one value of a value list: SecOpsBackend.convert_value_for_in_expression (through
+#   _regex_body for a value with wildcards);
+# - a |re pattern: pySigma's TextQueryBackend.convert_value_re, which puts re_escape_char (a
+#   backslash) before every character in the class attribute re_escape and before every
+#   backslash, and adds a (?i) style prefix for the |i, |m and |s flags;
+# - a number: str() of the number, in convert_condition_field_eq_val_num and
+#   convert_value_for_in_expression;
+# - a |cidr value: SecOpsBackend.convert_condition_field_eq_val_cidr, which writes the network
+#   in Python's notation and rejects an IPv6 scope ID.
+# Every pattern reaches the query through _regex_literal, the only code that adds the /
+# delimiters, and quoted strings and patterns are checked for line breaks.
 #
 # What Google documents, for both UDM search and YARA-L 2.0:
 # - Quoted strings escape a backslash and a double quote with a backslash
@@ -63,7 +77,7 @@ FIELD_NAME_PATTERN = re.compile(r"(?:\$[A-Za-z_][A-Za-z0-9_]*\.)?[A-Za-z_][A-Za-
 
 # Characters that have a special meaning in a regular expression, plus the "/" delimiter.
 # This is the set pySigma's SigmaString.to_regex() escapes (pySigma 2.2.0, sigma/types.py),
-# with "/" added as the backend's add_escaped_re.
+# with "/" added.
 _REGEX_SPECIAL_CHARS = frozenset(".*+?^$[](){}\\|/")
 
 
@@ -112,16 +126,19 @@ def _regex_body(value: SigmaString) -> tuple[str, bool, bool]:
     to anchor the other ends (see _anchored). Literal text has every regex special
     character and "/" escaped with a backslash; "*" becomes ".*" and "?" becomes ".".
     """
-    parts = list(value.s)
-    leading = trailing = False
-    while parts and parts[0] == SpecialChars.WILDCARD_MULTI:
-        parts.pop(0)
-        leading = True
-    while parts and parts[-1] == SpecialChars.WILDCARD_MULTI:
-        parts.pop()
-        trailing = True
+    parts = value.s
+    # Find the leading and trailing "*" by index and slice once: removing them one at a time
+    # from the front of a list takes time proportional to the square of their number.
+    start = 0
+    while start < len(parts) and parts[start] == SpecialChars.WILDCARD_MULTI:
+        start += 1
+    end = len(parts)
+    while end > start and parts[end - 1] == SpecialChars.WILDCARD_MULTI:
+        end -= 1
+    leading = start > 0
+    trailing = end < len(parts)
     pattern: list[str] = []
-    for part in parts:
+    for part in parts[start:end]:
         if isinstance(part, str):
             pattern.extend("\\" + c if c in _REGEX_SPECIAL_CHARS else c for c in part)
         elif part == SpecialChars.WILDCARD_MULTI:
@@ -177,7 +194,7 @@ class SecOpsBackend(TextQueryBackend):
 
     This backend converts Sigma rules into UDM queries with these considerations:
     - UDM search does not support IN operator, so we use eq_token with regex.
-    - Forward slashes denote regex in UDM, so we escape them in strings.
+    - Forward slashes delimit regex in UDM, so values written inside a regex escape them.
     - UDM search is case-sensitive, so we add nocase operator when necessary.
     - In NOT operations, UDM matches only the first NOT condition, so we split
       NOT IN regex into multiple conditions.
@@ -219,17 +236,11 @@ class SecOpsBackend(TextQueryBackend):
 
     eq_expression: ClassVar[str] = "{field} {backend.eq_token} {value}"  # Expression for field = value
     ne_expression: ClassVar[str] = "{field} {backend.ne_token} {value}"  # Expression for field != value
-    str_quote: ClassVar[str] = '"'
-    escape_char: ClassVar[str] = "\\"
-    wildcard_multi: ClassVar[str] = "*"
-    wildcard_single: ClassVar[str] = "?"
-    add_escaped: ClassVar[str] = "\\"
     # {regex} is a whole /.../ literal from _regex_literal, delimiters included.
     re_not_expression: ClassVar[str] = "{field} != {regex} nocase"
     re_expression: ClassVar[str] = "{field} = {regex} nocase"
     re_escape_char: ClassVar[str] = "\\"
     re_escape: ClassVar[tuple[str]] = ('"', "/")
-    add_escaped_re: ClassVar[str] = "/"
 
     compare_op_expression: ClassVar[str] = "{field} {operator} {value}"
     compare_operators: ClassVar[dict[SigmaCompareExpression.CompareOperators, str]] = {
@@ -251,8 +262,7 @@ class SecOpsBackend(TextQueryBackend):
     or_in_operator: ClassVar[str] = "="
     list_separator: ClassVar[str] = "|"
 
-    # cidr expressions
-    # CIDR expression query as format string with placeholders {field} = {value}
+    # Used by convert_condition_field_eq_val_cidr: {value} is the network in Python's notation.
     cidr_expression: ClassVar[str] = 'net.ip_in_range_cidr({field}, "{value}")'
 
     def __init__(self, processing_pipeline=None, **kwargs):
@@ -516,6 +526,29 @@ class SecOpsBackend(TextQueryBackend):
             regex=_regex_literal(cast(str, self.convert_value_re(cond_value, state)), getattr(cond, "source", None)),
             **self.get_flag_template(cond_value),
         )
+
+    def convert_condition_field_eq_val_cidr(
+        self, cond: ConditionFieldEqualsValueExpression, state: ConversionState
+    ) -> str | DeferredQueryExpression:
+        """Conversion of field matches CIDR (|cidr) value expressions.
+
+        The same as pySigma 2.2.0's version for a backend with a cidr_expression template,
+        except that a network with an IPv6 scope ID is rejected. Python's ipaddress module
+        accepts almost any text after the "%" of a scope ID and keeps it in str(network), so
+        the scope ID could close the template's quotes. Other networks are written as digits,
+        hex digits, ".", ":" and "/".
+        """
+        cidr = cast(SigmaCIDRExpression, cond.value)
+        source = getattr(cond, "source", None)
+        # The rule's text, which can carry a line break only inside a scope ID.
+        _check_no_line_break(cidr.cidr, source)
+        if isinstance(cidr.network, IPv6Network) and cidr.network.network_address.scope_id is not None:
+            raise SigmaFeatureNotSupportedByBackendError(
+                f"CIDR value {cidr.cidr!r} has an IPv6 scope ID (the part after '%'), which the SecOps backend can't "
+                "write into a query",
+                source=source,
+            )
+        return self.cidr_expression.format(field=cond.field, value=str(cidr.network))
 
     _KEYWORD_ERROR: ClassVar[str] = (
         "Keyword searches (values without a field name) aren't supported by the SecOps backend"
