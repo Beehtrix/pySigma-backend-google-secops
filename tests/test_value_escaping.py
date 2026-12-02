@@ -514,7 +514,9 @@ def test_line_break_is_reported_before_an_unpaired_backslash():
 
     with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
         _regex_literal("a\n\\")
-    assert "line break" in str(excinfo.value)
+    assert str(excinfo.value) == (
+        "Value 'a\\n\\\\' contains the line break character U+000A, which the SecOps backend can't write into a query"
+    )
 
 
 @pytest.mark.parametrize("pattern", ["a\\\\", "a\\\\\\\\", "\\\\", "a\\b"])
