@@ -105,6 +105,17 @@ _OWN_EVENT_TYPES_ATTRIBUTE = "_secops_own_event_types"
 _NOT_SEEN = object()
 
 
+def _snapshot(value: object) -> object:
+    """Return an unchangeable copy of a list, tuple, set or frozenset, so later changes to the caller's own object
+    don't change the saved value. Other values (a string, or something the check will reject) are returned as they are.
+    """
+    if isinstance(value, list | tuple):
+        return tuple(value)
+    if isinstance(value, set | frozenset):
+        return frozenset(value)
+    return value
+
+
 @dataclass
 class SetRuleEventTypeFromLogsourceTransformation(Transformation):
     """Sets the `event_types` custom attribute on a rule for processing pipeline/backend.
@@ -159,7 +170,7 @@ class SetRuleEventTypeFromLogsourceTransformation(Transformation):
     ) -> None:
         own_value = getattr(rule, _OWN_EVENT_TYPES_ATTRIBUTE, _NOT_SEEN)
         if own_value is _NOT_SEEN:
-            own_value = rule.custom_attributes.get("event_types")
+            own_value = _snapshot(rule.custom_attributes.get("event_types"))
             setattr(rule, _OWN_EVENT_TYPES_ATTRIBUTE, own_value)
         if own_value is not None:
             self.processing_item_applied(rule)

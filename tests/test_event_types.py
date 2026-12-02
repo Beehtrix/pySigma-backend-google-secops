@@ -470,3 +470,19 @@ def test_converting_one_parsed_rule_again_matches_a_fresh_parse(name, order, pre
     for output_format in order:
         backend = SecOpsBackend(secops_udm_pipeline(prepend_metadata=prepend_metadata))
         assert backend.convert(collection, output_format) == _fresh(SOURCES[name], output_format, prepend_metadata)
+
+
+@pytest.mark.parametrize("container", [list, set])
+def test_changing_the_callers_object_after_the_first_conversion_has_no_effect(container):
+    # The first value is kept (as a copy), so a later change to the object the caller still holds is not seen.
+    rule = SigmaRule.from_yaml(RULE.format(event_types="PROCESS_LAUNCH"))
+    own_value = container(["PROCESS_LAUNCH"])
+    rule.custom_attributes["event_types"] = own_value
+    expected = '(metadata.event_type = "PROCESS_LAUNCH") AND (principal.hostname = "x" nocase)'
+    assert SecOpsBackend(secops_udm_pipeline()).convert_rule(rule) == [expected]
+    if isinstance(own_value, list):
+        own_value[:] = ["NETWORK_CONNECTION"]
+    else:
+        own_value.clear()
+        own_value.add("NETWORK_CONNECTION")
+    assert SecOpsBackend(secops_udm_pipeline()).convert_rule(rule) == [expected]

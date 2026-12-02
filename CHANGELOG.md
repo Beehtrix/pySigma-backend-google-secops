@@ -104,7 +104,8 @@ by AttackIQ as `pysigma-backend-secops`.
   UDM `metadata.event_type` list. Anything else raises `SigmaTransformationError`: an unknown name, a number, a
   mapping, and also an empty list, an empty string, `0` and `false`. The rule's own value is
   kept on the rule object, where rule files can't set it, so the check holds on every conversion of a parsed rule.
-  Only a missing `event_types` key, or one set to `null`, means the rule sets none. The names are also checked against `[A-Z0-9_]+` just before they are written.
+  Only a missing `event_types` key, or one set to `null`, means the rule sets none. The names are also checked against
+  `[A-Z0-9_]+` just before they are written.
   Event types the pipeline works out from the log source or the Windows event ID are not checked against the list
   yet, because the event-ID table itself uses six names that the list lacks
   ([#31](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/31)). The internal class
