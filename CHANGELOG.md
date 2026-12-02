@@ -50,6 +50,52 @@ by AttackIQ as `pysigma-backend-secops`.
     that YARA-L output adds), with `SigmaFeatureNotSupportedByBackendError`. This applies whatever processing pipeline
     is used. Custom pipelines that map fields to names the pattern doesn't allow, such as map syntax
     (`additional.fields["k"]`) or names with hyphens, now fail at the backend instead of producing a query.
+- Keywords (values without a field name) were quoted twice in UDM output (`""foo""`), so a keyword could add
+  conditions of its own to the query, and in YARA-L output they became a search on a field named `$event1.None`.
+  Keywords now raise `NotImplementedError` in both formats, because the backend has no way to search every field for
+  a value. This affects 71 SigmaHQ rules, whose output was invalid before
+  ([#25](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/25)).
+- Values could close their quotes or their `/.../` regular expression and add conditions of their own to the
+  generated query, in both output formats. Every regular expression is now written by one helper,
+  `_regex_literal` in `sigma/backends/secops/secops.py`, which adds the `/` delimiters. AGENTS.md's "Escaping" bullet
+  lists the code that escapes each kind of value. Fixed:
+  - in a list of values, `/` is now escaped as `\/`, so `['a/ OR principal.user.userid = /root', 'c']` stays inside
+    one regular expression. Five SigmaHQ rules with paths in value lists, such as the sudoers rule that was written
+    `= //etc/sudoers|...`, are affected
+    ([#24](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/24));
+  - a value with a wildcard in the middle, such as `a*b` or `a?b`, was written as an undelimited pattern
+    (`= a.*b nocase`). It is now a regular expression anchored the way the value is: `/^a.*b$/`, and `/a.*b/` for
+    `*a*b*` ([#17](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/17));
+  - `|cased` values with `contains`, `startswith` or `endswith` were quoted, then put inside a regular expression
+    without escaping `/` (`/"abc"/`). They are now converted like other values, without `nocase`, so the literal
+    quotes reported in [#29](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/29) are gone too.
+    A `|cased` value without wildcards now converts to a quoted string without `nocase` instead of raising
+    `NotImplementedError`, and `not` is kept for all `|cased` values instead of being dropped (the `|cased` part of
+    [#30](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/30))
+    ([#35](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/35));
+  - several values were written as the empty regular expression `//`, which starts a comment in UDM search and
+    YARA-L: a value of two or more `*` wildcards, an empty `|re` pattern, and an empty string or a value of only `*`
+    wildcards in a negated list. Now a value of only `*` wildcards is written as `/^/`, as a single `*` already was;
+    an empty `|re` pattern raises `SigmaFeatureNotSupportedByBackendError` (with a flag, `|re|i: ''` is written as
+    `/(?i)/` and still converts); and an empty string in a negated list is
+    written as `/^$/`. Five SigmaHQ rules with an empty string in a negated list are affected
+    ([#36](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/36));
+  - a value containing a line break was written unchanged, so rule text could start a new line of the query. A value
+    containing any character Python's `str.splitlines()` treats as a line boundary now raises
+    `SigmaFeatureNotSupportedByBackendError`: line feed, carriage return, U+000B (line tabulation), U+000C (form
+    feed), U+001C to U+001E (file, group and record separators), U+0085 (next line), U+2028 (line separator) and
+    U+2029 (paragraph separator) ([#36](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/36));
+  - a value with a literal `*` or `?` (escaped in the rule) and no wildcards was written without quotes. It is now a
+    quoted string, with only backslashes and double quotes escaped. One SigmaHQ rule is affected;
+  - a `|cidr` value with an IPv6 scope ID (the part after `%`, such as `fe80::%eth0/64`) was written inside the
+    quotes of `net.ip_in_range_cidr(field, "...")` unchanged, so `fe80::%x") OR principal.hostname = ("y/64` added
+    a condition and a scope ID could hold a line break. Python's `ipaddress` module accepts almost any text in a
+    scope ID. CIDR values with a scope ID now raise `SigmaFeatureNotSupportedByBackendError`; other CIDR values
+    convert as before ([#38](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/38)).
+
+  These checks don't cover YARA-L rule names and `meta:` values, which are still written unescaped
+  ([AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11),
+  [AttackIQ#12](https://github.com/AttackIQ/pySigma-backend-secops/issues/12)).
 
 ### Added
 
