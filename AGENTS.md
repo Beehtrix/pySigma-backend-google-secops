@@ -24,7 +24,7 @@ over this one. The README's Quick Start and "Installing into an existing environ
 users. Keep them accurate.
 
 Work lands on this fork's `main` through pull requests. Issues and PRs already filed on the AttackIQ repository are
-kept as a record. Don't open new upstream PRs unless AttackIQ becomes active again.
+kept as a record. Don't open new PRs on AttackIQ's repository unless AttackIQ becomes active again.
 
 ## Supported Python and pySigma versions
 
@@ -202,10 +202,11 @@ third. Read the detail page, not only an overview, because overviews leave out e
   at the first one that applies:
   1. **Could it be a vulnerability,** in this package or upstream? (See the
      [Security triage profile](#security-triage-profile): for example, a rule that escapes the generated query's
-     quoting or structure, or a hang while converting one rule.) If it could, report it privately and stop there
-     until the maintainer decides how to handle it, including whether and how to report an upstream one. Don't add
-     it to an existing issue, file it, or fix it in public, including in the PR that turned it up, even when only
-     that PR's branch has the bug.
+     quoting or structure, or a hang while converting one rule.) If it only restates a vulnerability that is already
+     public (see "Already public" below), go on to step 2. Otherwise report it privately and stop there until the
+     maintainer decides how to handle it, including whether and how to report an upstream one. Don't add it to an
+     existing issue, file it, or fix it in public, including in the PR that turned it up, even when only that PR's
+     branch has the bug.
      - **How to report it:** in an agent session the maintainer runs, tell them in the session (a subagent tells
        the agent that started it, which relays it). Otherwise use GitHub's private vulnerability reporting, as
        `SECURITY.md` describes.
@@ -213,15 +214,17 @@ third. Read the detail page, not only an overview, because overviews leave out e
        branch names, in this repository, in AttackIQ's and upstream. Keep any reproduction outside the repository
        ("Validation setup" in the profile).
      - **Already public:** the profile lists the vulnerabilities already public ("Known public issues"). A finding
-       that only restates one of them is a duplicate, so go on to step 2. A new way to trigger one is a new detail
-       and is reported privately. An already filed bug that turns out to be security-relevant is reported privately
-       with its issue number.
+       that only restates an open one is a duplicate. A new way to trigger one, or a fixed one that comes back, is
+       a new detail and is reported privately. An already filed bug that turns out to be security-relevant is
+       reported privately with its issue number.
      - **What happens next:** before the first release, once the maintainer agrees, a confirmed vulnerability is
        normally filed and fixed in public (see "Until the first release" in the profile's "Supported versions").
-  2. **Is it upstream,** in pySigma, sigma-cli or another project? Check with the maintainer, then file it in that
+  2. **Is it upstream,** in a dependency such as pySigma or sigma-cli? (AttackIQ's repository isn't upstream here;
+     step 4 covers it.) Search that project's issues first, then check with the maintainer and file it in that
      project's tracker.
   3. **Is it in code the PR already changes?** Fix it in that PR, with its own test and, where the changelog rule
-     applies, a changelog entry.
+     applies, a changelog entry. If it's already filed (search as in step 4), reference that issue in the PR, for
+     example with "Fixes #N".
   4. **Is it already filed?** Search this repository's issues (open and closed) and open PRs, and AttackIQ's issues.
      If this repository has it, add what you found to that issue or PR. If only AttackIQ has it, file it here with a
      link to AttackIQ's issue; don't comment on AttackIQ's repository without checking with the maintainer.
@@ -314,9 +317,10 @@ These apply to all Python code in the repository, including tests and `utils/`.
 - Before tagging, replace `(unreleased)` in the top `CHANGELOG.md` heading with the release date.
 - **Before tagging the first release (2.0.0):**
   - Fix the open issues labelled `security` and merge PR #13, or ask the maintainer whether to release with any of
-    them still open and listed as known issues.
-  - In a PR of its own, remove the pre-release exceptions to the private security process, so vulnerabilities go
-    through security advisories from then on:
+    them still open and listed as known issues. Then update the "Known public issues" lists in this file and in
+    `SECURITY.md` to match.
+  - In a PR of its own, merged just before tagging, remove the pre-release exceptions to the private security
+    process, so vulnerabilities go through security advisories from then on:
     - in this file, the "What happens next" sub-bullet of step 1 of "Bugs found along the way get their own
       issue", and the "Until the first release" bullet in the security triage profile's "Supported versions";
     - in `SECURITY.md`, the paragraph of "Disclosure process" that begins "Until the first release";
@@ -345,7 +349,8 @@ These apply to all Python code in the repository, including tests and `utils/`.
   - a query that matches different events than the rule intended, with no escape from quoting or structure:
     report it as a regular bug, like the negation issue;
   - slow regular expressions when Google SecOps runs a query: the query runs in Google's service, not here;
-  - pySigma or sigma-cli vulnerabilities: report those upstream.
+  - pySigma or sigma-cli vulnerabilities: they aren't this package's to fix, but an agent still tells the maintainer
+    privately, and the maintainer decides whether to report them through that project's private channel.
 
 ### Public entry points
 
@@ -381,10 +386,11 @@ These apply to all Python code in the repository, including tests and `utils/`.
 ### Earlier advisories
 
 - No security advisories have been published.
-- **Known public issues, to be treated as duplicates rather than new reports:** every issue in this repository
-  labelled `security`, the field-name injection being fixed by PR
-  [#13](https://github.com/seanthegeek/pySigma-backend-google-secops/pull/13) (open at the time of writing), and two AttackIQ
-  issues. The `security` issues at the time of writing:
+- **Known public issues, to be treated as duplicates rather than new reports:** every open issue in this
+  repository labelled `security`, the field-name injection being fixed by PR
+  [#13](https://github.com/seanthegeek/pySigma-backend-google-secops/pull/13) (open at the time of writing), and
+  two AttackIQ issues. A fixed issue that comes back is a new report. The open `security` issues at the time of
+  writing:
   - [#17](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/17): a value with a wildcard in the
     middle (`a*b`) is written as an undelimited pattern;
   - [#24](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/24): value lists don't escape `/`

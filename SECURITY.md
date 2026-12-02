@@ -35,8 +35,8 @@ These are not treated as vulnerabilities:
 
 Some security issues are already known and tracked in public, so there's no need to report them again:
 
-- every issue in this repository labelled
-  [`security`](https://github.com/seanthegeek/pySigma-backend-google-secops/issues?q=label%3Asecurity);
+- every open issue in this repository labelled
+  [`security`](https://github.com/seanthegeek/pySigma-backend-google-secops/issues?q=is%3Aopen+label%3Asecurity);
 - field names that add query structure, being fixed in pull request
   [#13](https://github.com/seanthegeek/pySigma-backend-google-secops/pull/13);
 - YARA-L rule names keep the title's punctuation, including quotes and braces
@@ -44,7 +44,8 @@ Some security issues are already known and tracked in public, so there's no need
 - YARA-L `meta:` values don't escape double quotes
   ([AttackIQ#12](https://github.com/AttackIQ/pySigma-backend-secops/issues/12)).
 
-A new way to trigger one of these is new information, so please report it privately.
+A new way to trigger one of these, or a fixed one that comes back, is new information, so please report it
+privately.
 
 ## Supported versions
 
