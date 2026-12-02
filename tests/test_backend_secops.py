@@ -1,7 +1,11 @@
 import pytest
 
 from sigma.backends.secops import SecOpsBackend
+from sigma.collection import SigmaCollection
+from sigma.exceptions import SigmaFeatureNotSupportedByBackendError
 from sigma.pipelines.secops import secops_udm_pipeline
+from sigma.pipelines.secops.errors import InvalidUDMFieldError
+from sigma.processing.pipeline import ProcessingPipeline
 from sigma.rule import SigmaRule
 
 
@@ -691,3 +695,135 @@ def test_secops_unbound_keyword_string(secops_backend: SecOpsBackend):
         """
         )
     ) == ['(""malware"" OR ""suspicious"")']
+
+
+# A field name that, written into the query unchanged, adds an OR condition of its own.
+INJECTION_FIELD = 'principal.hostname.x = "a" OR principal.hostname'
+
+
+def _collection(detection: str) -> SigmaCollection:
+    """Parse a fresh rule for each conversion, since pipelines change the rules they convert."""
+    return SigmaCollection.from_yaml(
+        f"""
+title: Test
+status: test
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    sel:
+{detection}
+    condition: sel
+"""
+    )
+
+
+@pytest.mark.parametrize("output_format", ["default", "yara_l"])
+def test_field_name_with_query_syntax_is_rejected_by_the_pipeline(output_format):
+    backend = SecOpsBackend(secops_udm_pipeline())
+    with pytest.raises(InvalidUDMFieldError) as excinfo:
+        backend.convert(_collection(f"        '{INJECTION_FIELD}': evil"), output_format)
+    assert str(excinfo.value) == (
+        'Invalid UDM field: Field principal.hostname.x = "a" OR principal.hostname is not a valid UDM field'
+        " (while applying processing pipeline on rule None)"
+    )
+
+
+@pytest.mark.parametrize(
+    ("output_format", "field_prefix"),
+    [("default", ""), ("yara_l", "$event1.")],
+)
+@pytest.mark.parametrize(
+    "detection",
+    [
+        pytest.param("        '{field}': evil", id="string"),
+        pytest.param("        '{field}':\n            - a\n            - b", id="in-list"),
+        pytest.param("        '{field}|cidr': 10.0.0.0/8", id="cidr"),
+        pytest.param("        '{field}|re': 'a.*b'", id="regex"),
+        pytest.param("        '{field}|exists': true", id="exists"),
+        pytest.param("        '{field}': null", id="null"),
+        pytest.param("        '{field}|gt': 5", id="gt"),
+        pytest.param("        '{field}': 5", id="number"),
+    ],
+)
+def test_backend_rejects_field_name_with_query_syntax(detection, output_format, field_prefix):
+    """Without a validating pipeline, the backend itself refuses the field name."""
+    backend = SecOpsBackend(ProcessingPipeline())
+    with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
+        backend.convert(_collection(detection.format(field=INJECTION_FIELD)), output_format)
+    assert str(excinfo.value) == (
+        f"Field name '{field_prefix}principal.hostname.x = \"a\" OR principal.hostname' can't be used in a SecOps"
+        " query: field names may contain only letters, digits and underscores, in dot-separated parts that don't"
+        " start with a digit"
+    )
+
+
+@pytest.mark.parametrize(
+    ("output_format", "field_prefix"),
+    [("default", ""), ("yara_l", "$event1.")],
+)
+def test_backend_rejects_field_reference_to_field_name_with_query_syntax(output_format, field_prefix):
+    """The referenced field's name is checked too, not only the field the condition is on.
+
+    pySigma passes both names through escape_and_quote_field before it finds that this backend
+    has no field-reference expression, so the guard's error comes first.
+    """
+    backend = SecOpsBackend(ProcessingPipeline())
+    with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
+        backend.convert(_collection("        'principal.hostname|fieldref': 'a b'"), output_format)
+    assert str(excinfo.value) == (
+        f"Field name '{field_prefix}a b' can't be used in a SecOps query: field names may contain only letters,"
+        " digits and underscores, in dot-separated parts that don't start with a digit"
+    )
+
+
+@pytest.mark.parametrize(
+    ("output_format", "expected"),
+    [
+        (
+            "default",
+            '(metadata.event_type = "PROCESS_LAUNCH") AND '
+            "(principal.process.parent_process.file.full_path = /a\\.exe$/ nocase)",
+        ),
+        (
+            "yara_l",
+            '\nrule test {\n  meta:\n    title = "Test"\n\n  events:\n'
+            '    $event1.metadata.event_type = "PROCESS_LAUNCH"\n'
+            "    $event1.principal.process.parent_process.file.full_path = /a\\.exe$/ nocase\n\n"
+            "  condition:\n    $event1\n}\n    ",
+        ),
+    ],
+)
+def test_deep_field_path_converts(output_format, expected):
+    backend = SecOpsBackend(secops_udm_pipeline())
+    assert backend.convert(
+        _collection("        'principal.process.parent_process.file.full_path|endswith': a.exe"), output_format
+    ) == [expected]
+
+
+@pytest.mark.parametrize(
+    ("output_format", "expected"),
+    [
+        (
+            "default",
+            '(metadata.event_type = "PROCESS_LAUNCH") AND (target.process.command_line = /-a/ nocase OR '
+            "target.process.command_line = /\\/a/ nocase OR target.process.command_line = /–a/ nocase OR "
+            "target.process.command_line = /—a/ nocase OR target.process.command_line = /―a/ nocase)",
+        ),
+        (
+            "yara_l",
+            '\nrule test {\n  meta:\n    title = "Test"\n\n  events:\n'
+            '    $event1.metadata.event_type = "PROCESS_LAUNCH"\n'
+            "    $event1.target.process.command_line = /-a/ nocase OR $event1.target.process.command_line = /\\/a/ nocase"
+            " OR $event1.target.process.command_line = /–a/ nocase"
+            " OR $event1.target.process.command_line = /—a/ nocase"
+            " OR $event1.target.process.command_line = /―a/ nocase\n\n"
+            "  condition:\n    $event1\n}\n    ",
+        ),
+    ],
+)
+def test_windash_expansion_converts(output_format, expected):
+    """pySigma builds a condition for each windash variant during conversion; those conditions
+    have no source location, and the field-name check must still accept them."""
+    backend = SecOpsBackend(secops_udm_pipeline())
+    assert backend.convert(_collection("        CommandLine|windash|contains: '-a'"), output_format) == [expected]

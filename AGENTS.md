@@ -328,9 +328,20 @@ These apply to all Python code in the repository, including tests and `utils/`.
   `transformations.py`.
 - **Escaping:** string and regex escaping is set by the backend's class attributes (`escape_char`, `add_escaped`,
   `re_escape_char`, `re_escape`, `add_escaped_re`) and done in `convert_value_str` in `sigma/backends/secops/secops.py`.
-- **Field names:** `EnsureValidUDMFieldsTransformation` (`transformations.py`) checks field names with
-  `is_valid_udm_field` (`validators.py`). Read `is_valid_udm_field` to see exactly how much of a name it checks
-  before relying on it.
+- **Field names:** the backend writes field names into the query without quoting or escaping, because Google's
+  UDM search and YARA-L documentation describe no way to quote one. Two checks keep a field name from adding query
+  structure:
+  - **Pipeline:** `EnsureValidUDMFieldsTransformation` (`transformations.py`) checks every field name with
+    `is_valid_udm_field` (`validators.py`), which requires each dot-separated part to name a field at its level of
+    `udm_field_schema.json`. A field whose type has no fields of its own (a string, number, enum or timestamp) ends
+    the name. A failure raises `InvalidUDMFieldError`. This check runs only when `secops_udm_pipeline()` is applied.
+  - **Backend:** `SecOpsBackend._check_field_name` (`sigma/backends/secops/secops.py`) raises
+    `SigmaFeatureNotSupportedByBackendError` unless the whole name matches `FIELD_NAME_PATTERN`: dot-separated parts
+    of letters, digits and underscores, each starting with a letter or underscore, optionally after one `$name.`
+    event variable (the yara_l pipeline adds `$event1.`). It runs whatever pipeline is used, from two places: the
+    `escape_and_quote_field` override, which pySigma 2.2.0 calls for every condition type except CIDR (field
+    references included), and the start of `convert_condition_field_eq_val`, because pySigma's
+    `convert_condition_field_eq_val_cidr` writes the field name without calling `escape_and_quote_field`.
 - **YARA-L rule names and `meta:` values aren't escaped** (`postprocessing.py`): see the known public issues below.
 
 ### Earlier advisories
