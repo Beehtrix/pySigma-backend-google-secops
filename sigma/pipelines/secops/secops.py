@@ -15,6 +15,7 @@ from .mappings import enum_mappings, get_field_mappings
 from .postprocessing import PrependMetadataPostprocessingTransformation
 from .transformations import (
     ConvertEnumValueTransformation,
+    ConvertSysmonRegistryEventTypeTransformation,
     EnsureValidUDMFieldsTransformation,
     EventTypeFieldMappingTransformation,
     RemoveHashAlgoFromValueTransformation,
@@ -43,6 +44,13 @@ def _set_event_source_proc_item() -> ProcessingItem:
     return ProcessingItem(
         identifier="secops_set_event_source",
         transformation=SetRuleEventSourceTransformation(udm_schema),
+    )
+
+
+def _convert_sysmon_registry_event_type_proc_item() -> ProcessingItem:
+    return ProcessingItem(
+        identifier="secops_convert_sysmon_registry_event_type",
+        transformation=ConvertSysmonRegistryEventTypeTransformation(udm_schema),
     )
 
 
@@ -105,6 +113,7 @@ def secops_udm_pipeline(prepend_metadata: bool = True) -> ProcessingPipeline:
         items=[
             _set_prepend_metadata_proc_item(prepend_metadata),
             _set_event_source_proc_item(),
+            _convert_sysmon_registry_event_type_proc_item(),
             _event_type_field_mapping_proc_item(),
             _common_field_mappings_proc_item(),
             _udm_validation_proc_item(),

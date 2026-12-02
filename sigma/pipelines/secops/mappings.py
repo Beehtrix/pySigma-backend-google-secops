@@ -1,6 +1,5 @@
 from functools import lru_cache
 
-# TODO: EventType field in sysmon logs, ensure value is valid for metadata.event_type
 # TODO: Add mappings/transformations for LogonType to Authentication.Mechanism enum conversion for logon events
 
 
@@ -120,4 +119,34 @@ enum_mappings = {
         "true": "OUTBOUND",
         "false": "INBOUND",
     }
+}
+
+
+# The values of Sysmon's `EventType` field on registry events, and the UDM `metadata.event_type` each one becomes.
+# `ConvertSysmonRegistryEventTypeTransformation` (`transformations.py`) uses it, and only for rules whose field
+# mappings include the `registry` group, because that group maps `EventType` to `metadata.event_type` (#49). The keys
+# are in lower case: Sigma compares strings without regard to case.
+#
+# Google's WINDOWS_SYSMON parser page, "Field mapping reference: Event Identifier to Event Type"
+# (https://docs.cloud.google.com/chronicle/docs/ingestion/default-parsers/windows-sysmon, read 2026-12-01), row 12:
+# "If the Message log field value matches the regular expression pattern CreateKey|CreateValue then, the
+# metadata.event_type UDM field is set to REGISTRY_CREATION. Else if the Message log field value matches the regular
+# expression pattern DeleteKey|DeleteValue then, the target.resource.name UDM field is set to REGISTRY_DELETION.
+# Else, the target.resource.name UDM field is set to REGISTRY_MODIFICATION." (The last two sentences name
+# `target.resource.name`; this reads all three as `metadata.event_type`, like the registry categories in
+# `event_types.py`.) Rows 13 and 14 are "REGISTRY_MODIFICATION". That page names only the four Create and Delete
+# words.
+#
+# UNVERIFIED: `setvalue` and `renamekey`. No source names them. Google's page gives "Else" (anything that is not one
+# of the four words) for REGISTRY_MODIFICATION, and event IDs 13 and 14, which Microsoft's Sysmon page
+# (https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon) calls "RegistryEvent (Value Set)" and
+# "RegistryEvent (Key and Value Rename)", for the same type. Microsoft's page doesn't give the `EventType` words.
+# The only evidence relied on for them is SigmaHQ's rules, which use these spellings.
+sysmon_registry_event_types = {
+    "createkey": "REGISTRY_CREATION",
+    "createvalue": "REGISTRY_CREATION",
+    "deletekey": "REGISTRY_DELETION",
+    "deletevalue": "REGISTRY_DELETION",
+    "setvalue": "REGISTRY_MODIFICATION",
+    "renamekey": "REGISTRY_MODIFICATION",
 }
