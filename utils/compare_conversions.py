@@ -145,8 +145,18 @@ def remove_worktree(repo: pathlib.Path, worktree: pathlib.Path) -> None:
         text=True,
         check=False,
     )
-    # A worktree that was never registered (the add failed early) needs no removal.
-    if result.returncode != 0 and str(worktree) in git("worktree", "list", "--porcelain", cwd=repo):
+    if result.returncode == 0:
+        return
+    # A worktree that was never registered (the add failed early) needs no removal. git
+    # records the path with symlinks resolved (on macOS the temporary directory is under a
+    # symlink), so look for both spellings. If even listing fails, warn anyway: a spurious
+    # warning is better than a silent leftover, and this runs during cleanup, so it must
+    # not raise.
+    listing = subprocess.run(
+        ["git", "worktree", "list", "--porcelain"], cwd=repo, capture_output=True, text=True, check=False
+    )
+    spellings = {str(worktree), os.path.realpath(worktree)}
+    if listing.returncode != 0 or any(f"worktree {path}\n" in listing.stdout + "\n" for path in spellings):
         logger.warning(
             "Could not remove the temporary worktree: %s\nRemove it with: git worktree remove --force --force %s",
             result.stderr.strip(),
@@ -210,7 +220,7 @@ def main() -> int:
         try:
             # Inside the try, so a signal during `worktree add` still reaches the cleanup below.
             try:
-                git("worktree", "add", "--detach", str(base_tree), base_commit, cwd=repo)
+                git("worktree", "add", "--quiet", "--detach", str(base_tree), base_commit, cwd=repo)
             except subprocess.CalledProcessError as error:
                 logger.error("Could not check out %s: %s", args.base, error.stderr.strip())
                 return EXIT_FAILED
