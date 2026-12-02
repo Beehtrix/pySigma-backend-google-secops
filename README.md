@@ -133,21 +133,23 @@ pip freeze > before.txt
 ```
 
 If the environment has AttackIQ's `pysigma-backend-secops`, uninstall it next. The two packages contain the same
-files, so uninstalling the old one after installing this one deletes this package's files too:
+files, so uninstalling the old one after installing this one deletes this package's files too. This package's
+backend is still selected with `-t secops` in sigma-cli.
 
 ```bash
 pip uninstall pysigma-backend-secops
 ```
 
-Then install:
+Then install, and check the result:
 
 ```bash
 pip install --upgrade sigma-cli pysigma-backend-google-secops
+pip check
 ```
 
-pip may print a dependency-conflict error; the install still completes. Afterwards, `pip check` lists any other
-pySigma backend in the environment that needs an older pySigma. That backend and this one need separate
-environments. The backend is still selected with `-t secops` in sigma-cli.
+pip may print a dependency-conflict error during the install; the install still completes. If `pip check` lists
+another pySigma backend, that backend doesn't work with the pySigma this package needs. Undo the install, and use a
+new environment for this package instead, as in [Quick Start](#-quick-start).
 
 To undo, uninstall this package (and sigma-cli, if `before.txt` doesn't list it), then reinstall the saved versions.
 This also brings back AttackIQ's package if you had it. Dependencies the install added stay installed, which is
@@ -158,11 +160,13 @@ pip uninstall pysigma-backend-google-secops
 pip install -r before.txt
 ```
 
-If you installed without saving `before.txt`, uninstall this package and sigma-cli, then reinstall sigma-cli
-together with your other backends, so pip picks versions that work with them. For example:
+If you installed without saving `before.txt`, set up a new environment for your other pySigma backends instead of
+repairing this one. Install them there together with sigma-cli, if you use it, so pip picks versions that work with
+them, and use that environment for them from now on. For example:
 
 ```bash
-pip uninstall pysigma-backend-google-secops sigma-cli
+python3 -m venv backends-env
+source backends-env/bin/activate
 pip install sigma-cli pysigma-backend-elasticsearch
 ```
 
