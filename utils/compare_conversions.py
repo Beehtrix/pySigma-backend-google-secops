@@ -34,6 +34,7 @@ change to dependency versions is not compared by this script.
 
 import argparse
 import json
+import logging
 import os
 import pathlib
 import signal
@@ -42,6 +43,8 @@ import sys
 import tempfile
 from types import FrameType
 from typing import TypedDict
+
+logger = logging.getLogger(__name__)
 
 HASH_SEED = "0"
 OUTPUT_FORMATS = ("default", "yara_l")
@@ -101,7 +104,8 @@ def convert_tree(code_root: pathlib.Path, rules_dir: pathlib.Path) -> Conversion
             # A new backend and a freshly parsed rule for every conversion: the pipeline
             # changes the rule objects it converts, and convert_rule() reuses the
             # pipeline of its first call (issue #5).
-            backend = SecOpsBackend(processing_pipeline=secops_udm_pipeline())
+            # pySigma annotates Backend.__new__'s **kwargs as dict[str, Any], so pyright rejects a valid pipeline.
+            backend = SecOpsBackend(processing_pipeline=secops_udm_pipeline())  # pyright: ignore[reportArgumentType]
             try:
                 text = path.read_text(encoding="utf-8")
                 results[f"{name}:{output_format}"] = list(
@@ -143,10 +147,10 @@ def remove_worktree(repo: pathlib.Path, worktree: pathlib.Path) -> None:
     )
     # A worktree that was never registered (the add failed early) needs no removal.
     if result.returncode != 0 and str(worktree) in git("worktree", "list", "--porcelain", cwd=repo):
-        print(
-            f"Could not remove the temporary worktree: {result.stderr.strip()}\n"
-            f"Remove it with: git worktree remove --force --force {worktree}",
-            file=sys.stderr,
+        logger.warning(
+            "Could not remove the temporary worktree: %s\nRemove it with: git worktree remove --force --force %s",
+            result.stderr.strip(),
+            worktree,
         )
 
 
@@ -170,6 +174,7 @@ def main() -> int:
         output.write_text(json.dumps(run, sort_keys=True), encoding="utf-8")
         return EXIT_MATCH
 
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     parser = argparse.ArgumentParser(description="Check that a change doesn't alter the generated queries.")
     parser.add_argument("rules_dir", type=pathlib.Path, help="directory of Sigma rules (searched recursively)")
     parser.add_argument("--base", default="origin/main", help="git revision to compare against (default: origin/main)")
@@ -207,21 +212,20 @@ def main() -> int:
             try:
                 git("worktree", "add", "--detach", str(base_tree), base_commit, cwd=repo)
             except subprocess.CalledProcessError as error:
-                print(f"Could not check out {args.base}: {error.stderr.strip()}", file=sys.stderr)
+                logger.error("Could not check out %s: %s", args.base, error.stderr.strip())
                 return EXIT_FAILED
-            print(f"Converting with {args.base} ({base_commit[:12]})...", file=sys.stderr)
+            logger.info("Converting with %s (%s)...", args.base, base_commit[:12])
             base = run_child(base_tree, rules_dir, scratch / "base.json")
             running = "the working directory"
-            print("Converting with the working directory...", file=sys.stderr)
+            logger.info("Converting with the working directory...")
             head = run_child(repo, rules_dir, scratch / "head.json")
         except subprocess.CalledProcessError as error:
-            print(
-                f"The conversion with {running} failed (exit status {error.returncode}), so nothing was compared.",
-                file=sys.stderr,
+            logger.error(
+                "The conversion with %s failed (exit status %s), so nothing was compared.", running, error.returncode
             )
             return EXIT_FAILED
         except KeyboardInterrupt:
-            print("Interrupted.", file=sys.stderr)
+            logger.error("Interrupted.")
             return EXIT_INTERRUPTED
         finally:
             # No `git worktree prune`: it would also drop the user's own worktrees whose

@@ -118,8 +118,7 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
 
 ## Verifying a change
 
-- **Every change ships with a test that fails on the old code.** For output formats, compare whole strings, not
-  substrings: a template layout bug once passed every substring test.
+- **Follow the testing standards below.** Every change ships with a test that fails on the old code.
 - **Prove that unrelated output didn't change.** Clone [SigmaHQ/sigma](https://github.com/SigmaHQ/sigma) and run
   `utils/compare_conversions.py` on its `rules/` directory:
 
@@ -152,22 +151,68 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   before writing them into the README.** Two versions of the README's plugin warning were wrong because they
   described one pySigma version's behaviour as universal.
 
-## Code conventions
+## Python coding standards
 
-- Ruff for linting and formatting, at the pinned version. Modern type annotations (`X | None`, built-in generics).
-- **Errors:** raise pySigma's own error types, for example `sigma.exceptions.SigmaTransformationError`, not plain
-  `Exception` or `RuntimeError`. sigma-cli catches only `SigmaError` and `NotImplementedError` and turns them into a
-  clean message; anything else reaches the user as a traceback. Use `NotImplementedError` for Sigma features the
-  backend cannot express. Raising it is better than writing a query that means something different from the rule.
+These apply to all Python code in the repository, including tests and `utils/`.
+
+- **Supported versions:** support every currently supported Python version. Today that is 3.11–3.14; 3.15 is
+  blocked upstream ([#8](https://github.com/seanthegeek/pySigma-backend-secops/issues/8)).
+- **Ruff** for formatting and linting, at the version pinned in the dev dependencies. Run CI's literal commands from
+  the repository root, `ruff check .` and `ruff format --check .`: ruff also formats Python code blocks in Markdown
+  files, so checking only `sigma/` misses them.
+- **Pyright** for type checking, at the latest version (pinned in the dev dependencies and updated with each new
+  release), over the package, the tests and `utils/` alike. The code has about 110 known errors, which a planned
+  typing change will fix before CI enforces pyright. New code adds no new errors. A targeted
+  `# pyright: ignore[<rule>]` is acceptable only for a mistake in a third-party annotation, with the reason on the
+  same line.
+- **Modern type annotations** throughout: `X | None`, built-in generics (`list[str]`, `dict[str, int]`). Use a
+  `TypedDict` or a dataclass for structured results, not a plain `dict[str, object]`.
+- **pytest** for tests. The package builds with Poetry (`poetry-core`), which this project already uses.
+- **Logging:** one module-level logger per module, `logger = logging.getLogger(__name__)`. Library code doesn't
+  `print`; scripts in `utils/` print only their results to standard output and send progress and warnings through
+  their logger. Adding loggers to the existing `sigma/` modules is part of the planned typing change.
+- **Errors:** raise pySigma's own error types, for example `sigma.exceptions.SigmaTransformationError`, rather than
+  plain `Exception`. This project deliberately departs from the general rule that project-defined errors subclass
+  `RuntimeError`: sigma-cli catches only `SigmaError` and `NotImplementedError` and turns them into a clean message,
+  and anything else reaches the user as a traceback. Use `NotImplementedError` for Sigma features the backend cannot
+  express. Raising it is better than writing a query that means something different from the rule.
   - The existing `InvalidUDMFieldError` in `errors.py` doesn't follow this rule yet: it subclasses `Exception`, so
     sigma-cli shows a traceback for unknown field names. A planned change will make it a `SigmaTransformationError`.
     Don't copy it as a pattern.
-- Don't catch `Exception` broadly. Where a broad catch is deliberate, mark it with `# noqa: BLE001` and a reason
-  (see `utils/compare_conversions.py`). Ruff doesn't enforce `BLE` rules today, so the marker documents intent.
-- Markdown passes markdownlint's default rules with MD013 (line length) disabled.
+- **Don't catch `Exception` broadly.** Catch only the exception types there is a recovery path for. Where a broad
+  catch is deliberate, mark it with `# noqa: BLE001` and a reason (see `utils/compare_conversions.py`). Ruff doesn't
+  enforce `BLE` rules today, so the marker documents intent.
+- **Plain language** in comments, docstrings, commit messages and PR descriptions: describe what the code does in
+  words a non-specialist would understand, and gloss a domain term the first time it appears.
+- **Docs move with behaviour, in the same commit.** Where the same fact appears in two places (the README and the
+  code, a docstring and AGENTS.md), update both.
+- **Markdown** passes markdownlint's default rules with MD013 (line length) disabled. Keep each inline code span and
+  each link's `[text](target)` on one line.
 - **Changelog:** a change users would notice (behaviour, output, supported versions, dependencies, documented
   usage) adds an entry to the top section of `CHANGELOG.md` in the same PR, under Added, Changed or Fixed.
   The top section stays marked `(unreleased)` until the release.
+
+## Testing standards
+
+- **Every change ships with the test that proves it.** A bug fix comes with a test that fails on the old code and
+  passes on the new.
+- **Prove a regression test against the unfixed code:** revert the fix, watch the test fail, restore it, watch it
+  pass. Confirm the revert actually happened; a stash with nothing to stash succeeds quietly and proves nothing.
+- **Assert on observable behaviour,** not on whether a mock was called. For this backend that means the generated
+  query or YARA-L text: compare whole strings, not substrings (a template layout bug once passed every substring
+  test).
+- **A test named for an exclusive claim proves both halves.** "Only", "never" and "exactly once" each assert a
+  negative as well as a positive.
+- **A test that compares two values pins down what they may agree on.** Assert against the expected value directly,
+  not only that two outputs match each other.
+- **No coverage padding:** no `# pragma: no cover`, no widening the coverage `omit` list, no trivial passthrough
+  tests. Delete an unreachable branch; write the test for a reachable but awkward one.
+- **Tests are hermetic:** no real network, credentials or sleeps, and no dependence on the host's accounts, the uid
+  the suite runs as, or the umask.
+- **Build fixtures with what the usual samples lack:** optional fields, oversized values, malformed input,
+  unreadable files, and rules that use every modifier and condition shape under test.
+- **Confirm an end-to-end run executes the working tree:** check the module's file path before trusting the result
+  (see "Keep comparison environments free of installed copies" above).
 
 ## Releases
 
