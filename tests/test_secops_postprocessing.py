@@ -61,14 +61,14 @@ def test_yara_l_meta_omits_unset_optional_fields():
 
     assert '    title = "Meta Omission Test"' in result
     assert '= "None"' not in result
-    assert '    id =' not in result
-    assert '    description =' not in result
-    assert '    author =' not in result
-    assert '    reference =' not in result
-    assert '    date =' not in result
-    assert '    tags =' not in result
-    assert '    severity =' not in result
-    assert '    falsepositives =' not in result
+    assert "    id =" not in result
+    assert "    description =" not in result
+    assert "    author =" not in result
+    assert "    reference =" not in result
+    assert "    date =" not in result
+    assert "    tags =" not in result
+    assert "    severity =" not in result
+    assert "    falsepositives =" not in result
 
 
 def test_yara_l_meta_preserves_set_optional_fields():
