@@ -295,6 +295,10 @@ class ConvertSysmonRegistryEventTypeTransformation(PreprocessingTransformation):
             )
         for item in items:
             item.value = [SigmaString(name) for name in self._udm_names(item)]
+            # Keep `original_value`, which `to_plain()` and `to_dict()` read, in step with `value`, as pySigma's own
+            # `ValueTransformation` does (`processing/transformations/base.py`, `apply_detection`). Otherwise saving
+            # and reloading the processed detection would bring back the Sysmon word.
+            item.original_value = item.value.copy()
         self.processing_item_applied(rule)
 
     def _event_type_items(self, detections: Iterable[SigmaDetection]) -> Iterable[SigmaDetectionItem]:

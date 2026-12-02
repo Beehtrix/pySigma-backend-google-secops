@@ -515,3 +515,21 @@ def test_sigmahq_shapes(shape, output_format):
     rule, filter_types, query = SIGMAHQ_SHAPES[shape]
     expected = _expected(filter_types, query(False), query(True))
     assert _convert(rule, output_format) == expected[output_format]
+
+
+def test_the_converted_values_survive_saving_and_reloading_the_detection():
+    # `to_dict()` reads the detection items' `original_value`, which the conversion must update with the values.
+    rule = SigmaRule.from_yaml(RULE.format(category="registry_event", value="[CreateKey, SetValue]"))
+    secops_udm_pipeline().apply(rule)
+    saved = rule.detection.to_dict()
+    assert saved == {
+        "selection": {
+            "metadata.event_type": ["REGISTRY_CREATION", "REGISTRY_MODIFICATION"],
+            "target.registry.registry_key": "k",
+        },
+        "condition": "selection",
+    }
+    reloaded = SigmaRule.from_dict(
+        {"title": "t", "logsource": {"category": "registry_event", "product": "windows"}, "detection": saved}
+    )
+    assert reloaded.detection.to_dict() == saved
