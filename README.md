@@ -47,9 +47,10 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
 
 ## 🚀 Quick Start
 
-1. Install sigma-cli and the package.
+1. Install sigma-cli and the package, preferably in a new virtual environment. The package needs Python 3.11 to 3.14
+   and pySigma 2.2 or newer.
 
-   > **Upgrading from `pysigma-backend-secops`?** Uninstall the old package first, before you install the new one:
+   > **Installing into an environment that has `pysigma-backend-secops`?** Uninstall that package first:
    >
    > ```bash
    > pip uninstall pysigma-backend-secops
@@ -64,21 +65,19 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
    > ```
    >
    > The backend is still selected with `-t secops` in sigma-cli.
-   >
-   > This package needs Python 3.11 to 3.14. On Python 3.10, pip refuses to install it, so upgrade Python first.
 
    ```bash
+   python3 -m venv secops-env
+   source secops-env/bin/activate      # on Windows: secops-env\Scripts\activate
    pip install --upgrade sigma-cli pysigma-backend-google-secops
    ```
 
-   This installs sigma-cli, or upgrades an older sigma-cli to one that works with pySigma 2.2 or newer, which this
-   package needs. To use the backend only from Python, in an environment where sigma-cli isn't installed,
-   `pip install pysigma-backend-google-secops` is enough.
-
-   All pySigma backends in one environment share a single pySigma, so run `pip check` afterwards. It lists any other
-   backend that still needs pySigma 1.x. Upgrade such a backend only if it has a release that supports pySigma 2;
-   check its requirements on PyPI first. If it has no such release, keep it in a separate virtual environment.
-   Upgrading it anyway installs pySigma 1.x again, which breaks sigma-cli and this package.
+   The last command installs sigma-cli, or upgrades an older one, to a version that works with pySigma 2.2 or newer.
+   All pySigma backends in one environment share a single pySigma, and some backends still need an older one, so a
+   new environment keeps this upgrade away from them. If you install into an existing environment instead, pip may
+   print a dependency-conflict error, and `pip check` afterwards lists any other pySigma backend that needs an older
+   pySigma. That backend and this one need separate environments.
+   To use the backend only from Python, `pip install pysigma-backend-google-secops` in a new environment is enough.
 
    > **Warning:** Don't manage this backend with sigma-cli's plugin commands. pySigma's plugin directory still points
    > `secops` at the old AttackIQ package, so `sigma plugin install secops` replaces this package with an old release
