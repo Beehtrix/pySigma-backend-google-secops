@@ -90,7 +90,8 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   `YaraLPostprocessingTransformation` wraps the query in the rule template.
 - `sigma/pipelines/secops/`:
   - `transformations.py`: the pipeline's transformations;
-  - `postprocessing.py`: the `metadata.event_type` prefix and the YARA-L rule template, with the rule name built by
+  - `postprocessing.py`: the `metadata.event_type` prefix and the YARA-L rule template, with each line of `events:`
+    (the event type, then the query) written in its own parentheses by `_grouped_predicates`, the rule name built by
     `_rule_name` and each `meta:` line written by `_meta_line`. The `meta:` keys are `rule_name`, `id`,
     `description`, `author`, `reference`, `date`, `tags`, `severity`, `tactic`, `technique` and `false_positives`,
     each left out when the rule has no value, except `rule_name`, which is always written.

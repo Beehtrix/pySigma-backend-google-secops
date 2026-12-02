@@ -34,8 +34,8 @@ detection:
 INJECTION = """'X") OR (principal.hostname = "y'"""
 
 YARA_L_TEMPLATE = (
-    '\nrule sigma_t {{\n  meta:\n    rule_name = "t"\n\n  events:\n    {events}\n'
-    '    $event1.principal.hostname = "x" nocase'
+    '\nrule sigma_t {{\n  meta:\n    rule_name = "t"\n\n  events:\n    ({events})\n'
+    '    ($event1.principal.hostname = "x" nocase)'
     "\n\n  condition:\n    $event1\n}}\n    "
 )
 
@@ -144,8 +144,9 @@ detection:
     second = SecOpsBackend(secops_udm_pipeline()).convert(collection, "yara_l")
     assert first == ['(metadata.event_type = "FILE_ACCESS") AND (metadata.product_event_type = 4663)']
     assert second == [
-        '\nrule sigma_t {\n  meta:\n    rule_name = "t"\n\n  events:\n    $event1.metadata.event_type = "FILE_ACCESS"\n'
-        "    $event1.metadata.product_event_type = 4663\n\n  condition:\n    $event1\n}\n    "
+        '\nrule sigma_t {\n  meta:\n    rule_name = "t"\n\n  events:\n'
+        '    ($event1.metadata.event_type = "FILE_ACCESS")\n'
+        "    ($event1.metadata.product_event_type = 4663)\n\n  condition:\n    $event1\n}\n    "
     ]
 
 
@@ -520,7 +521,8 @@ def test_unmapped_log_source_with_a_top_level_or_writes_no_prefix():
 
 
 YARA_L_NO_TYPE_TEMPLATE = (
-    '\nrule sigma_t {{\n  meta:\n    rule_name = "t"\n\n  events:\n    {events}\n\n  condition:\n    $event1\n}}\n    '
+    '\nrule sigma_t {{\n  meta:\n    rule_name = "t"\n\n  events:\n    ({events})\n\n'
+    "  condition:\n    $event1\n}}\n    "
 )
 
 
@@ -590,7 +592,7 @@ def test_windows_service_with_an_unmapped_event_id_writes_no_prefix(prepend_meta
 def test_unmapped_log_source_yara_l_has_no_event_type_line():
     source = UNMAPPED.format(detection=UNMAPPED_SELECTION)
     assert _convert_source(source, "yara_l", True) == [
-        '\nrule sigma_t {\n  meta:\n    rule_name = "t"\n\n  events:\n    $event1.principal.hostname = "h" nocase'
+        '\nrule sigma_t {\n  meta:\n    rule_name = "t"\n\n  events:\n    ($event1.principal.hostname = "h" nocase)'
         "\n\n  condition:\n    $event1\n}\n    "
     ]
 
@@ -601,7 +603,7 @@ def test_a_typed_rule_still_gets_its_prefix(output_format):
         "default": ['(metadata.event_type = "PROCESS_LAUNCH") AND (principal.hostname = "x" nocase)'],
         "yara_l": [
             '\nrule sigma_t {\n  meta:\n    rule_name = "t"\n\n  events:\n'
-            '    $event1.metadata.event_type = "PROCESS_LAUNCH"\n    $event1.principal.hostname = "x" nocase'
+            '    ($event1.metadata.event_type = "PROCESS_LAUNCH")\n    ($event1.principal.hostname = "x" nocase)'
             "\n\n  condition:\n    $event1\n}\n    "
         ],
     }[output_format]

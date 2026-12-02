@@ -2,12 +2,17 @@ import re
 from collections.abc import Sequence
 
 from sigma.exceptions import SigmaRuleLocation, SigmaTransformationError
-from sigma.pipelines.secops.quoting import quoted_string
+from sigma.pipelines.secops.quoting import LINE_BREAK_CHARS, quoted_string
 from sigma.processing.postprocessing import QueryPostprocessingTransformation
 from sigma.rule import SigmaRule
 
 # UDM event type names are upper-case letters, digits and underscores only.
 _EVENT_TYPE_NAME = re.compile(r"[A-Z0-9_]+")
+
+# The event-type condition that PrependMetadataPostprocessingTransformation writes for YARA-L output.
+_EVENT_TYPE_CONDITION = re.compile(
+    r'\$event1\.metadata\.event_type = "[A-Z0-9_]+"(?: OR \$event1\.metadata\.event_type = "[A-Z0-9_]+")*'
+)
 
 # Characters a YARA-L rule name is built from. Google's YARA-L documentation gives no character
 # set for rule names, only examples such as "rule failed_logins_from_new_location {"
@@ -98,11 +103,7 @@ class YaraLPostprocessingTransformation(QueryPostprocessingTransformation):
     def apply(self, rule: SigmaRule, query: str) -> str:  # type: ignore
         name = self._rule_name(rule.title, rule.source)
 
-        # Split the query into lines and remove any leading/trailing whitespace
-        query_lines = [line.strip() for line in query.split("\n") if line.strip()]
-
-        # Join the lines with proper indentation
-        indented_query = "\n    ".join(query_lines)
+        indented_query = "\n    ".join(self._grouped_predicates(query))
 
         meta: list[tuple[str, object]] = [("rule_name", rule.title)]
         if rule.id:
@@ -144,6 +145,34 @@ rule {name} {{
     $event1
 }}
     """
+
+    @staticmethod
+    def _grouped_predicates(query: str) -> list[str]:
+        """Return the text for the events: section as parenthesised lines: the event type, if any, then the query.
+
+        PrependMetadataPostprocessingTransformation writes the event-type condition, a blank line (two line feeds)
+        and the query. With prepend_metadata=False, or when no event type applies, there is only the query. Each
+        part is written as one line in parentheses, so a top-level OR inside it stays inside the group. Google
+        documents that predicates on separate lines are joined with "and", and that a predicate on either side of
+        an explicit "or" is grouped with it (https://docs.cloud.google.com/chronicle/docs/yara-l/expressions,
+        "Logical expressions"), but not how a line with an OR in the middle groups with the line before it (#40).
+
+        The backend writes the query on one line, because values containing a line break are rejected
+        (quoting.py). So a line break inside a part, or a first part that isn't an event-type condition, means an
+        earlier check failed, and this raises instead of joining lines that could change what the query means.
+        """
+        parts = query.split("\n\n")
+        if len(parts) > 2 or (len(parts) == 2 and not _EVENT_TYPE_CONDITION.fullmatch(parts[0])):
+            raise SigmaTransformationError(
+                "The YARA-L query has a blank line or a line break that the backend doesn't write, so it can't be "
+                "put in the events: section"
+            )
+        for part in parts:
+            if not part.strip() or any(c in LINE_BREAK_CHARS for c in part):
+                raise SigmaTransformationError(
+                    "The YARA-L query has a line break or is empty, so it can't be put in the events: section"
+                )
+        return [f"({part})" for part in parts]
 
     @staticmethod
     def _attack_ids(tags: Sequence[object]) -> tuple[list[str], list[str]]:

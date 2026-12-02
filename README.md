@@ -237,8 +237,8 @@ rule mimikatz_commandline {
     rule_name = "Mimikatz CommandLine"
 
   events:
-    $event1.metadata.event_type = "PROCESS_LAUNCH"
-    $event1.target.process.command_line = /mimikatz\.exe/ nocase
+    ($event1.metadata.event_type = "PROCESS_LAUNCH")
+    ($event1.target.process.command_line = /mimikatz\.exe/ nocase)
 
   condition:
     $event1

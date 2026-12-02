@@ -69,7 +69,7 @@ def test_yara_l_meta_omits_unset_optional_fields():
         '    rule_name = "Meta Omission Test"\n'
         "\n"
         "  events:\n"
-        '    $event1.target.process.command_line = "valueA"\n'
+        '    ($event1.target.process.command_line = "valueA")\n'
         "\n"
         "  condition:\n"
         "    $event1\n"
@@ -132,7 +132,7 @@ def test_yara_l_meta_preserves_set_optional_fields():
         '    false_positives = "Admin activity, Testing"\n'
         "\n"
         "  events:\n"
-        '    $event1.target.process.command_line = "valueA"\n'
+        '    ($event1.target.process.command_line = "valueA")\n'
         "\n"
         "  condition:\n"
         "    $event1\n"
@@ -194,8 +194,8 @@ def test_yara_l_full_output_with_all_meta_fields():
         '    false_positives = "Admin activity, Testing"\n'
         "\n"
         "  events:\n"
-        '    $event1.metadata.event_type = "PROCESS_LAUNCH"\n'
-        "    $event1.target.process.command_line = /mimikatz\\.exe/ nocase\n"
+        '    ($event1.metadata.event_type = "PROCESS_LAUNCH")\n'
+        "    ($event1.target.process.command_line = /mimikatz\\.exe/ nocase)\n"
         "\n"
         "  condition:\n"
         "    $event1\n"
@@ -227,8 +227,8 @@ def test_yara_l_full_output_with_only_a_title():
         '    rule_name = "Bare Rule"\n'
         "\n"
         "  events:\n"
-        '    $event1.metadata.event_type = "PROCESS_LAUNCH"\n'
-        "    $event1.target.process.command_line = /mimikatz\\.exe/ nocase\n"
+        '    ($event1.metadata.event_type = "PROCESS_LAUNCH")\n'
+        "    ($event1.target.process.command_line = /mimikatz\\.exe/ nocase)\n"
         "\n"
         "  condition:\n"
         "    $event1\n"

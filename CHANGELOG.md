@@ -53,6 +53,21 @@ by AttackIQ as `pysigma-backend-secops`.
   as one with an unmapped log source. 1.0.0 did the same. Now the query is written without a prefix, the same as
   with `prepend_metadata=False`
   ([#4](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/4)).
+- YARA-L `events:` wrote the event-type condition and the rule's query on separate lines without parentheses. When
+  the query had a top-level `OR`, Google's documentation doesn't say whether that means
+  `type AND (a OR b)` or `(type AND a) OR b`, which would match every event type for `b`. Google says only that
+  predicates on separate lines are joined with `and` and that an explicit `or` groups the predicates around it
+  ([expressions](https://docs.cloud.google.com/chronicle/docs/yara-l/expressions), "Logical expressions"). Each
+  line is now written in parentheses, so the output means `(type) AND (query)`. For example, the rule
+  `a or b` gives `($event1.metadata.event_type = "PROCESS_LAUNCH")` followed by
+  `($event1.target.process.file.full_path = "x.exe" nocase OR $event1.target.process.command_line = "y" nocase)`.
+  1.0.0 wrote the same unparenthesised lines. All 1,889 YARA-L rules converted from SigmaHQ's rules change, only
+  by the added parentheses; 199 of them have a top-level `OR` in the query. The default format is unchanged.
+  Google's documentation shows parenthesised groups in `events:` (the same page, "Logical expressions" and "Data
+  table lookups in logical expressions", and the "Suspicious process launch" example on the
+  [examples page](https://docs.cloud.google.com/chronicle/docs/yara-l/yara-l-2-0-examples)), but not a line that is
+  a single comparison in parentheses, or `nocase` inside parentheses. Those two haven't been confirmed on a SecOps
+  tenant ([#40](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/40)).
 - YARA-L output used the section keyword `conditions:`; YARA-L 2.0 uses `condition:` (AttackIQ#5, by
   @ryanplasma; fixes AttackIQ#3).
 - Loading the UDM field schema no longer raises a `DeprecationWarning` on Python 3.11 and 3.12.

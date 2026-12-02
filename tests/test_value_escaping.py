@@ -35,8 +35,8 @@ def _expected(output_format: str, query: str) -> str:
     yara_l_query = query.replace("target.", "$event1.target.")
     return (
         '\nrule sigma_test {\n  meta:\n    rule_name = "Test"\n\n  events:\n'
-        f"    $event1.{EVENT_TYPE}\n"
-        f"    {yara_l_query}\n\n"
+        f"    ($event1.{EVENT_TYPE})\n"
+        f"    ({yara_l_query})\n\n"
         "  condition:\n    $event1\n}\n    "
     )
 
@@ -45,8 +45,8 @@ def test_expected_helper_builds_the_yara_l_template():
     """The helper above is checked against a literal, so the other tests can't share its mistakes."""
     assert _expected("yara_l", 'target.process.command_line = "a" nocase') == (
         '\nrule sigma_test {\n  meta:\n    rule_name = "Test"\n\n  events:\n'
-        '    $event1.metadata.event_type = "PROCESS_LAUNCH"\n'
-        '    $event1.target.process.command_line = "a" nocase\n\n'
+        '    ($event1.metadata.event_type = "PROCESS_LAUNCH")\n'
+        '    ($event1.target.process.command_line = "a" nocase)\n\n'
         "  condition:\n    $event1\n}\n    "
     )
 
@@ -553,8 +553,8 @@ def _expected_network(output_format: str, default_query: str, yara_l_query: str)
         return f'(metadata.event_type = "NETWORK_CONNECTION") AND ({default_query})'
     return (
         '\nrule sigma_test {\n  meta:\n    rule_name = "Test"\n\n  events:\n'
-        '    $event1.metadata.event_type = "NETWORK_CONNECTION"\n'
-        f"    {yara_l_query}\n\n"
+        '    ($event1.metadata.event_type = "NETWORK_CONNECTION")\n'
+        f"    ({yara_l_query})\n\n"
         "  condition:\n    $event1\n}\n    "
     )
 
