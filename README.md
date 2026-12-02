@@ -234,7 +234,7 @@ YARA-L 2.0 rule:
 
 rule mimikatz_commandline {
   meta:
-    title = "Mimikatz CommandLine"
+    rule_name = "Mimikatz CommandLine"
 
   events:
     $event1.metadata.event_type = "PROCESS_LAUNCH"

@@ -357,7 +357,7 @@ def test_secops_yara_l_output_format(secops_backend: SecOpsBackend):
         output_format="yara_l",
     )
     assert output == [
-        '\nrule sigma_test {\n  meta:\n    title = "Test"\n\n  events:\n'
+        '\nrule sigma_test {\n  meta:\n    rule_name = "Test"\n\n  events:\n'
         '    $event1.target.process.command_line = "valueA" nocase AND $event1.target.user.userid = "valueB" nocase\n\n'
         "  condition:\n    $event1\n}\n    "
     ]
@@ -793,7 +793,7 @@ def test_backend_rejects_field_reference_to_field_name_with_query_syntax(output_
         ),
         (
             "yara_l",
-            '\nrule sigma_test {\n  meta:\n    title = "Test"\n\n  events:\n'
+            '\nrule sigma_test {\n  meta:\n    rule_name = "Test"\n\n  events:\n'
             '    $event1.metadata.event_type = "PROCESS_LAUNCH"\n'
             "    $event1.principal.process.parent_process.file.full_path = /a\\.exe$/ nocase\n\n"
             "  condition:\n    $event1\n}\n    ",
@@ -818,7 +818,7 @@ def test_deep_field_path_converts(output_format, expected):
         ),
         (
             "yara_l",
-            '\nrule sigma_test {\n  meta:\n    title = "Test"\n\n  events:\n'
+            '\nrule sigma_test {\n  meta:\n    rule_name = "Test"\n\n  events:\n'
             '    $event1.metadata.event_type = "PROCESS_LAUNCH"\n'
             "    $event1.target.process.command_line = /-a/ nocase OR $event1.target.process.command_line = /\\/a/ nocase"
             " OR $event1.target.process.command_line = /–a/ nocase"
@@ -942,7 +942,7 @@ def test_field_name_error_names_the_rule_file(tmp_path, detection, condition, ou
         ("default", '$event1.principal.hostname = "evil" nocase'),
         (
             "yara_l",
-            '\nrule sigma_test {\n  meta:\n    title = "Test"\n\n  events:\n'
+            '\nrule sigma_test {\n  meta:\n    rule_name = "Test"\n\n  events:\n'
             '    $event1.principal.hostname = "evil" nocase\n\n'
             "  condition:\n    $event1\n}\n    ",
         ),

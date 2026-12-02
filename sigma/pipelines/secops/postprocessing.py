@@ -1,9 +1,10 @@
 import re
+from collections.abc import Sequence
 
 from sigma.exceptions import SigmaRuleLocation, SigmaTransformationError
 from sigma.pipelines.secops.quoting import quoted_string
 from sigma.processing.postprocessing import QueryPostprocessingTransformation
-from sigma.rule import SigmaRule
+from sigma.rule import SigmaRule, SigmaRuleTag
 
 # UDM event type names are upper-case letters, digits and underscores only.
 _EVENT_TYPE_NAME = re.compile(r"[A-Z0-9_]+")
@@ -16,6 +17,36 @@ _EVENT_TYPE_NAME = re.compile(r"[A-Z0-9_]+")
 # letter or underscore.
 _RULE_NAME_OTHER_CHARS = re.compile(r"[^a-z0-9_]+")
 _RULE_NAME_PREFIX = "sigma_"
+
+# MITRE ATT&CK enterprise tactic IDs by Sigma tag name, for the meta: "tactic" line.
+# - The first 12 entries are the slugs in the Sigma tags appendix, under "attack":
+#   https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-appendix-tags.md
+# - The other four are the tactics on MITRE's enterprise tactics page that the appendix leaves out, and that
+#   SigmaHQ's rules use: https://attack.mitre.org/tactics/enterprise/. "stealth" is MITRE's current name for
+#   TA0005, which the appendix still calls defense-evasion, so both slugs map to TA0005; "defense-impairment" is
+#   the separate tactic TA0112.
+ATTACK_TACTIC_IDS: dict[str, str] = {
+    "initial-access": "TA0001",
+    "execution": "TA0002",
+    "persistence": "TA0003",
+    "privilege-escalation": "TA0004",
+    "defense-evasion": "TA0005",
+    "credential-access": "TA0006",
+    "discovery": "TA0007",
+    "lateral-movement": "TA0008",
+    "collection": "TA0009",
+    "exfiltration": "TA0010",
+    "command-and-control": "TA0011",
+    "impact": "TA0040",
+    "reconnaissance": "TA0043",
+    "resource-development": "TA0042",
+    "stealth": "TA0005",
+    "defense-impairment": "TA0112",
+}
+
+# A technique or sub-technique ID, such as t1059 or t1059.001. [0-9], not \d, which also matches digits of
+# other scripts.
+_ATTACK_TECHNIQUE = re.compile(r"t[0-9]{4}(\.[0-9]{3})?")
 
 
 class PrependMetadataPostprocessingTransformation(QueryPostprocessingTransformation):
@@ -69,7 +100,7 @@ class YaraLPostprocessingTransformation(QueryPostprocessingTransformation):
         # Join the lines with proper indentation
         indented_query = "\n    ".join(query_lines)
 
-        meta: list[tuple[str, object]] = [("title", rule.title)]
+        meta: list[tuple[str, object]] = [("rule_name", rule.title)]
         if rule.id:
             meta.append(("id", rule.id))
         if rule.description:
@@ -85,10 +116,15 @@ class YaraLPostprocessingTransformation(QueryPostprocessingTransformation):
         if tags:
             meta.append(("tags", ", ".join(str(tag) for tag in tags)))
         if rule.level:
-            meta.append(("severity", rule.level))
-        falsepositives = self._list_field(rule, "falsepositives")
-        if falsepositives:
-            meta.append(("falsepositives", ", ".join(str(item) for item in falsepositives)))
+            meta.append(("severity", str(rule.level).capitalize()))
+        tactics, techniques = self._attack_ids(tags)
+        if tactics:
+            meta.append(("tactic", ", ".join(tactics)))
+        if techniques:
+            meta.append(("technique", ", ".join(techniques)))
+        false_positives = self._list_field(rule, "falsepositives")
+        if false_positives:
+            meta.append(("false_positives", ", ".join(str(item) for item in false_positives)))
 
         meta_block = "\n".join(self._meta_line(key, value, rule.source) for key, value in meta)
 
@@ -104,6 +140,31 @@ rule {name} {{
     $event1
 }}
     """
+
+    @staticmethod
+    def _attack_ids(tags: Sequence[object]) -> tuple[list[str], list[str]]:
+        """Return the ATT&CK tactic IDs and technique IDs named by the rule's tags, each in tag order without repeats.
+
+        Only tags in the "attack" namespace count. A tactic tag's name is lower-cased and has "_" turned into "-"
+        before it is looked up in ATTACK_TACTIC_IDS. A technique tag is a name of the form t1234 or t1234.567,
+        written in upper case. Group, software and data-source tags, unknown names, and tags from other namespaces
+        are in neither list; they remain in the "tags" line.
+        """
+        tactics: list[str] = []
+        techniques: list[str] = []
+        for tag in tags:
+            if not isinstance(tag, SigmaRuleTag) or tag.namespace != "attack":
+                continue
+            name = tag.name.lower().replace("_", "-")
+            tactic = ATTACK_TACTIC_IDS.get(name)
+            if tactic is not None:
+                if tactic not in tactics:
+                    tactics.append(tactic)
+            elif _ATTACK_TECHNIQUE.fullmatch(name):
+                technique = name.upper()
+                if technique not in techniques:
+                    techniques.append(technique)
+        return tactics, techniques
 
     @staticmethod
     def _meta_line(key: str, value: object, source: SigmaRuleLocation | None) -> str:

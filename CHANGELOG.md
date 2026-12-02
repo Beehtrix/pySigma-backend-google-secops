@@ -22,9 +22,25 @@ by AttackIQ as `pysigma-backend-secops`.
 - pySigma 2.x checks rule regular expressions with Google's RE2 engine by default, which rejects some Python regex
   features such as lookarounds and backreferences. Rules using them converted with 1.0.0 (on pySigma 1.x) and now
   fail to convert.
-- YARA-L `meta:` leaves out fields the rule doesn't set, instead of writing them as `"None"` or `""`
-  (AttackIQ#6, by @Anwesh-Mahapatra). `falsepositives = "Unknown"` is no longer added when a rule lists no false
-  positives, and `title` is now written before `id`.
+- YARA-L `meta:` has a new layout ([#22](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/22)).
+  1.0.0 wrote `id`, `title`, `description`, `author`, `reference`, `date`, `tags`, `severity` and `falsepositives`,
+  with `"None"` or `""` for fields the rule doesn't set, and `falsepositives = "Unknown"` when a rule listed none.
+  Now:
+  - the keys, in this order, are `rule_name`, `id`, `description`, `author`, `reference`, `date`, `tags`, `severity`,
+    `tactic`, `technique` and `false_positives`. `title` is now `rule_name`, `falsepositives` is now
+    `false_positives`, and `rule_name` is written first, before `id`;
+  - a key is left out when the rule doesn't set it (AttackIQ#6, by @Anwesh-Mahapatra);
+  - `severity` is capitalized: `High` instead of `high`;
+  - `tactic` lists the MITRE ATT&CK tactic IDs of the rule's `attack.` tags, in tag order and without repeats
+    (`attack.execution` gives `TA0002`, so `attack.persistence` and `attack.execution` give `TA0003, TA0002`);
+  - `technique` lists the technique and sub-technique IDs of the `attack.` tags in upper case (`attack.t1059.001`
+    gives `T1059.001`);
+  - `tags` still lists every tag as written. Group, software and data-source tags, unknown `attack.` names and tags
+    from other namespaces appear only there.
+  The tactic names are the 12 in the Sigma tags appendix, plus `reconnaissance` (TA0043), `resource-development`
+  (TA0042), `stealth` (TA0005, MITRE's current name for what the appendix calls `defense-evasion`) and
+  `defense-impairment` (TA0112), which SigmaHQ's rules use. A tag's name is lower-cased, and `_` is read as `-`,
+  before it is looked up.
 - Removed the unused `importlib-resources` dependency.
 - README: Quick Start installs sigma-cli and this package together in a new virtual environment, which works whatever
   sigma-cli and other pySigma packages are already installed elsewhere. A new section covers installing into an
