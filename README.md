@@ -69,20 +69,19 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
    pip install pysigma-backend-google-secops
    ```
 
-   > **Warning:** don't use sigma-cli's plugin commands for this backend. pySigma's plugin directory still maps
-   > `secops` to the old AttackIQ package, so `sigma plugin install secops` replaces this package's files with an old
-   > release of that package. After that, every `sigma` command fails with
-   > `ImportError: cannot import name 'DetectionItemTransformation'`, including `sigma plugin uninstall secops`.
-   > `sigma plugin upgrade` doesn't break this package, but it doesn't update it either, because the package isn't in
-   > that directory. Install and upgrade this package with pip instead. If `sigma plugin install secops` has already
-   > been run, restore this package with:
+   > **Warning:** Don't manage this backend with sigma-cli's plugin commands. pySigma's plugin directory still points
+   > `secops` at the old AttackIQ package, so `sigma plugin install secops` replaces this package with an old release
+   > of that one. Depending on your pySigma version, sigma-cli then either stops working or quietly runs the old,
+   > unmaintained code. `sigma plugin upgrade` doesn't update this package either. Install and upgrade it with pip.
+   > If `sigma plugin install secops` has already been run, don't undo it with `sigma plugin uninstall secops`, which
+   > also removes this package's files when it runs. Restore this package with:
    >
    > ```bash
    > pip uninstall pysigma-backend-secops
    > pip install --force-reinstall --no-deps pysigma-backend-google-secops
    > ```
-   >
-   > **Note:** This package requires `pySigma` 1.x or 2.x. pySigma 2.x requires Python 3.11 or newer, so on Python 3.10 pip installs pySigma 1.x. pySigma 2.x checks regular expressions with Google's RE2 engine by default, which rejects some Python regex features such as lookaheads (`(?=...)`).
+
+   **Note:** This package requires `pySigma` 1.x or 2.x. pySigma 2.x requires Python 3.11 or newer, so on Python 3.10 pip installs pySigma 1.x. pySigma 2.x checks regular expressions with Google's RE2 engine by default, which rejects some Python regex features such as lookaheads (`(?=...)`).
 
 2. Convert a Sigma rule to Google SecOps UDM query using sigma-cli:
 
