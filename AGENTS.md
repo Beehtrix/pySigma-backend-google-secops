@@ -107,9 +107,6 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   backend returns a bare query for the second call
   ([#5](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/5)). `convert()` rebuilds the pipeline for
   each output format.
-- **The order of `metadata.event_type` alternatives depends on Python's string hashing**
-  ([#3](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/3)). Set `PYTHONHASHSEED` to a fixed integer
-  when comparing output between runs; `utils/compare_conversions.py` does this itself.
 - **Negation is known to be wrong** for several rule shapes. The backend deliberately writes `!=` instead of `NOT`
   (see the class docstring), but it loses the negation entirely in some cases
   ([AttackIQ#7](https://github.com/AttackIQ/pySigma-backend-secops/issues/7)). A rewrite is planned.
@@ -185,8 +182,9 @@ third. Read the detail page, not only an overview, because overviews leave out e
     environment variables that tie git to a particular repository (the ones `git rev-parse --local-env-vars` lists).
   - **Platforms:** the script supports Linux and macOS; CI runs it on Linux.
   - **Fair comparison:** both conversions run with the same Python and dependencies, and the script sets
-    `PYTHONHASHSEED` itself (see #3 above). A conversion refuses to run if any of the package's modules came from the
-    wrong tree. Because both sides share the installed dependencies, a dependency change isn't compared this way.
+    `PYTHONHASHSEED` itself, as a precaution against any other output that depends on hashing. A conversion
+    refuses to run if any of the package's modules came from the wrong tree. Because both sides share the installed
+    dependencies, a dependency change isn't compared this way.
   - **A closer look:** `--report FILE` saves both sets of results as JSON, with the Python and pySigma versions each
     conversion actually used.
 - **Keep comparison environments free of installed copies of this package.** The Poetry environment is fine: it
@@ -419,6 +417,10 @@ These apply to all Python code in the repository, including tests and `utils/`.
     - `convert_condition_as_in_expression` and `convert_condition_as_in_not_expression`, which check the name before
       building a list of values. These checks exist so that an error for a bad name in a list says which rule file
       it came from; the `escape_and_quote_field` override has no way to know that.
+- **Event types:** a rule's own top-level `event_types` value must be a name from the UDM `metadata.event_type` enum
+  (`SetRuleEventTypeFromLogsourceTransformation`), and `PrependMetadataPostprocessingTransformation` checks each name
+  against `[A-Z0-9_]+` again before writing it. Event types the pipeline derives itself aren't checked against the enum
+  ([#31](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/31)).
 - **YARA-L rule names and `meta:` values aren't escaped** (`postprocessing.py`): see the known public issues below.
 
 ### Earlier advisories

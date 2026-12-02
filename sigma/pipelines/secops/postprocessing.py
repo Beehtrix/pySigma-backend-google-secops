@@ -1,10 +1,21 @@
+import re
+
+from sigma.exceptions import SigmaTransformationError
 from sigma.processing.postprocessing import QueryPostprocessingTransformation
 from sigma.rule import SigmaRule
+
+# UDM event type names are upper-case letters, digits and underscores only.
+_EVENT_TYPE_NAME = re.compile(r"[A-Z0-9_]+")
 
 
 class PrependMetadataPostprocessingTransformation(QueryPostprocessingTransformation):
     def apply(self, rule: SigmaRule, query: str) -> str:  # type: ignore
-        event_types = rule.custom_attributes.get("event_types", set())
+        # Sorted, so the output doesn't depend on Python's string hashing (#3).
+        event_types = sorted(rule.custom_attributes.get("event_types", set()))
+        # Second check, after the pipeline's own check against the UDM enum: these names are written between quotes.
+        for event_type in event_types:
+            if not isinstance(event_type, str) or not _EVENT_TYPE_NAME.fullmatch(event_type):
+                raise SigmaTransformationError(f"Invalid UDM event type: {event_type!r}")
         if self._pipeline.state.get("output_format", "default") == "yara_l":
             metadata_eventtype = " OR ".join(
                 [f'$event1.metadata.event_type = "{event_type}"' for event_type in event_types]

@@ -96,6 +96,21 @@ by AttackIQ as `pysigma-backend-secops`.
   These checks don't cover YARA-L rule names and `meta:` values, which are still written unescaped
   ([AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11),
   [AttackIQ#12](https://github.com/AttackIQ/pySigma-backend-secops/issues/12)).
+- A rule's own top-level `event_types` value was written into the query unescaped, so it could close the quotes and
+  add conditions of its own (query injection), in both output formats
+  ([#26](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/26)). For example,
+  `event_types: 'X") OR (principal.hostname = "y'` produced a query that started with
+  `(metadata.event_type = "X") OR (principal.hostname = "y")`. Each value must now be one of the 103 names in the UDM `metadata.event_type` list, and anything else
+  (an unknown name, a number or a mapping) raises `SigmaTransformationError`. The names are also checked against
+  `[A-Z0-9_]+` just before they are written. Event types the pipeline derives from the log source or the Windows
+  event ID are not checked against the list yet, because the event-ID table itself uses six names that the list lacks
+  ([#31](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/31)).
+- A list as a rule's `event_types` value raised `TypeError` in 1.0.0; it now works
+  ([#21](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/21)).
+- The `metadata.event_type` alternatives are written in sorted order. In 1.0.0 their order changed from one Python
+  process to the next, so the same rule could convert to differently ordered text
+  ([#3](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/3)). When a rule has several event types
+  whose field mappings overlap, the mapping used no longer depends on that order either.
 
 ### Added
 

@@ -45,7 +45,7 @@ def _set_event_type_proc_items() -> list:
     return [
         ProcessingItem(
             identifier="secops_set_event_type_from_logsource",
-            transformation=SetRuleEventTypeFromLogsourceTransformation(),
+            transformation=SetRuleEventTypeFromLogsourceTransformation(udm_schema),
         ),
         ProcessingItem(
             identifier="secops_set_event_type_from_event_id",

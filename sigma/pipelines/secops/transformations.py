@@ -3,6 +3,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from sigma.correlations import SigmaCorrelationRule
+from sigma.exceptions import SigmaTransformationError
 from sigma.processing.transformations import (
     FieldMappingTransformation,
     Transformation,
@@ -102,8 +103,35 @@ class SetRuleEventTypeFromLogsourceTransformation(Transformation):
     """Sets the `event_types` custom attribute on a rule for processing pipeline/backend.
 
     `event_types` is a set of event types the rule relates to.
-    If already set from a previous pipeline, we ensure it's converted to a set.
+
+    A rule can set its own `event_types` at the top level of the rule file. The value can be a string or a list of
+    strings, and each one must be a name in the UDM `metadata.event_type` enum (`udm_schema["Enums"]`). Anything else
+    raises `SigmaTransformationError`, because the names are written into the generated query and a value that is not
+    a known UDM event type could change the query's structure. When the rule sets no `event_types`, they come from
+    the log source instead.
+
+    `udm_schema` is the UDM field schema that holds the list of valid event types.
     """
+
+    udm_schema: dict
+
+    def _validated_event_types(self, value: object) -> set[str]:
+        """Return the rule's own `event_types` value as a set, or raise if any part of it is not a UDM event type."""
+        if isinstance(value, str):
+            names: list[object] = [value]
+        elif isinstance(value, list | tuple | set):
+            names = list(value)
+        else:
+            raise SigmaTransformationError(
+                f"event_types must be a string or a list of strings, not {type(value).__name__}: {value!r}"
+            )
+        valid_names = set(self.udm_schema["Enums"]["metadata.event_type"])
+        for name in names:
+            if not isinstance(name, str) or name not in valid_names:
+                raise SigmaTransformationError(
+                    f"event_types has a value that is not a UDM metadata.event_type: {name!r}"
+                )
+        return set(names)  # type: ignore[arg-type]
 
     def apply(
         self,
@@ -111,8 +139,7 @@ class SetRuleEventTypeFromLogsourceTransformation(Transformation):
     ) -> None:
         if rule.custom_attributes.get("event_types", None):
             self.processing_item_applied(rule)
-            if isinstance(rule.custom_attributes["event_types"], list | str):
-                rule.custom_attributes["event_types"] = {rule.custom_attributes["event_types"]}
+            rule.custom_attributes["event_types"] = self._validated_event_types(rule.custom_attributes["event_types"])
         else:
             rule.custom_attributes["event_types"] = set()
             if event_type := determine_event_type_logsource(rule):
@@ -178,9 +205,9 @@ class EventTypeFieldMappingTransformation(FieldMappingTransformation):
         """
         event_types = rule.custom_attributes.get("event_types", set())
         if event_types:
-            # Convert set to list and reverse it
-            event_types_list = list(event_types)
-            event_types_list.reverse()
+            # Sorted, not set order, so the winning mapping doesn't depend on Python's string hashing (#3).
+            # Reversed, so the first name in sorted order is applied last and wins.
+            event_types_list = sorted(event_types, reverse=True)
 
             for event_type in event_types_list:
                 if event_type_mappings := get_field_mappings_by_event_type(event_type):
