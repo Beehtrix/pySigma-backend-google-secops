@@ -29,7 +29,7 @@ kept as a record. Don't open new upstream PRs unless AttackIQ becomes active aga
 ## Supported Python and pySigma versions
 
 - Python 3.11–3.14. Python 3.15 is blocked until `google-re2`, which pySigma requires, ships 3.15 wheels
-  ([#8](https://github.com/seanthegeek/pySigma-backend-secops/issues/8)).
+  ([#8](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/8)).
 - pySigma `>=2.2.0,<3.0.0`. 2.2.0 is what sigma-cli 4.1.0 requires. pySigma 2.0.0 and 2.0.1 depend on `diskcache`,
   which has an unfixed advisory.
 
@@ -105,10 +105,10 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   converted `SigmaRule` or `SigmaCollection`.
 - **`convert_rule()` keeps the pipeline from its first call.** Calling it for `default` and then `yara_l` on one
   backend returns a bare query for the second call
-  ([#5](https://github.com/seanthegeek/pySigma-backend-secops/issues/5)). `convert()` rebuilds the pipeline for
+  ([#5](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/5)). `convert()` rebuilds the pipeline for
   each output format.
 - **The order of `metadata.event_type` alternatives depends on Python's string hashing**
-  ([#3](https://github.com/seanthegeek/pySigma-backend-secops/issues/3)). Set `PYTHONHASHSEED` to a fixed integer
+  ([#3](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/3)). Set `PYTHONHASHSEED` to a fixed integer
   when comparing output between runs; `utils/compare_conversions.py` does this itself.
 - **Negation is known to be wrong** for several rule shapes. The backend deliberately writes `!=` instead of `NOT`
   (see the class docstring), but it loses the negation entirely in some cases
@@ -203,7 +203,7 @@ third. Read the detail page, not only an overview, because overviews leave out e
 These apply to all Python code in the repository, including tests and `utils/`.
 
 - **Supported versions:** support every currently supported Python version. Today that is 3.11–3.14; 3.15 is
-  blocked upstream ([#8](https://github.com/seanthegeek/pySigma-backend-secops/issues/8)).
+  blocked upstream ([#8](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/8)).
 - **Ruff** for formatting and linting, at the version pinned in the dev dependencies. Run CI's literal commands from
   the repository root, `ruff check .` and `ruff format --check .`: ruff also formats Python code blocks in Markdown
   files, so checking only `sigma/` misses them.
@@ -354,4 +354,4 @@ These apply to all Python code in the repository, including tests and `utils/`.
   print(sigma.backends.secops.__file__)  # must be inside the checkout, not site-packages
   ```
 
-- **Advisory fork naming:** GitHub names temporary private forks `pySigma-backend-secops-ghsa-xxxx-xxxx-xxxx`.
+- **Advisory fork naming:** GitHub names temporary private forks `pySigma-backend-google-secops-ghsa-xxxx-xxxx-xxxx`.
