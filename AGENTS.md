@@ -95,8 +95,8 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   - `errors.py`: the package's error type.
 - `udm_field_schema.json`: the UDM field schema. `utils/get_field_schema_from_docs.py` generates it from Google's
   documentation.
-- `utils/convert_corpus.py`: converts a directory of Sigma rules and writes every result to JSON, for before/after
-  comparisons (see below).
+- `utils/compare_conversions.py`: converts a directory of Sigma rules with a base revision and with the working
+  directory, and reports every difference (see "Verifying a change").
 
 ## Behaviour worth knowing before changing anything
 
@@ -108,7 +108,7 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   each output format.
 - **The order of `metadata.event_type` alternatives depends on Python's string hashing**
   ([#3](https://github.com/seanthegeek/pySigma-backend-secops/issues/3)). Set `PYTHONHASHSEED` to a fixed integer
-  when comparing output between runs.
+  when comparing output between runs; `utils/compare_conversions.py` does this itself.
 - **Negation is known to be wrong** for several rule shapes. The backend deliberately writes `!=` instead of `NOT`
   (see the class docstring), but it loses the negation entirely in some cases
   ([AttackIQ#7](https://github.com/AttackIQ/pySigma-backend-secops/issues/7)). A rewrite is planned.
@@ -120,44 +120,28 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
 
 - **Every change ships with a test that fails on the old code.** For output formats, compare whole strings, not
   substrings: a template layout bug once passed every substring test.
-- **Prove that unrelated output didn't change.** Clone [SigmaHQ/sigma](https://github.com/SigmaHQ/sigma) and convert
-  its `rules/` directory before and after the change. Use the Poetry environment, and the same fixed integer
-  `PYTHONHASHSEED` for both runs. Don't add `-I` or `-E` to the Python command: they make Python ignore
-  `PYTHONHASHSEED`, and the script refuses to run with them.
+- **Prove that unrelated output didn't change.** Clone [SigmaHQ/sigma](https://github.com/SigmaHQ/sigma) and run
+  `utils/compare_conversions.py` on its `rules/` directory:
 
   ```bash
-  poetry() { uvx --python 3.14 --from 'poetry==2.5.2' poetry "$@"; }
-  d=$(mktemp -d)                          # a private directory for the script and the results
-  (
-    set -e                                # stop at the first failing step, without closing the terminal
-    git diff --quiet HEAD || { echo "Commit or stash your changes first."; exit 1; }
-    cp utils/convert_corpus.py "$d/"      # so the "before" commit can use it too
-    git switch main
-    poetry install
-    PYTHONHASHSEED=0 poetry run python "$d/convert_corpus.py" /path/to/sigma/rules "$d/before.json"
-    git switch my-branch
-    poetry install
-    PYTHONHASHSEED=0 poetry run python "$d/convert_corpus.py" /path/to/sigma/rules "$d/after.json"
-    cmp "$d/before.json" "$d/after.json"
-  )
+  git fetch origin
+  uvx --python 3.14 --from 'poetry==2.5.2' poetry run python utils/compare_conversions.py --base origin/main /path/to/sigma/rules
   ```
 
-  The block works in bash and zsh. It refuses to start with uncommitted changes, because they would either stop
-  `git switch` or be carried onto `main` and change the "before" result. `poetry install` after each switch keeps the
-  dependencies in step with the checked-out branch. Explain every
-  difference in the PR. Each file records the Python and pySigma versions and where the backend was loaded from.
-  When comparing files made in different environments, compare only the results, and check that `jq` succeeded:
-
-  ```bash
-  jq -eS .results "$d/before.json" > "$d/before.results" && jq -eS .results "$d/after.json" > "$d/after.results" &&
-    cmp "$d/before.results" "$d/after.results"
-  ```
-
+  - **What it compares:** it converts every rule in both output formats twice, once with the code of the `--base`
+    revision and once with your working directory, uncommitted changes included. It lists every conversion that
+    differs and exits 1 if any do. Explain every difference in the PR.
+  - **Base revision:** fetch first, and compare against `origin/main` rather than a local `main`, which may be out of
+    date. The script prints the commit it compared against.
+  - **Your checkout is untouched:** the base revision is checked out into a temporary git worktree.
+  - **Fair comparison:** both conversions run with the same Python and dependencies, and the script sets
+    `PYTHONHASHSEED` itself (see #3 above). It refuses to run if it loads the backend from the wrong tree. Because
+    both sides share the installed dependencies, a dependency change isn't compared this way.
+  - **A closer look:** `--report FILE` saves both sets of results as JSON.
 - **Keep comparison environments free of installed copies of this package.** The Poetry environment is fine: it
   installs this project in editable mode, which points at the working tree. Don't `pip install` a built wheel, or a
   package from PyPI, into an environment used for comparisons. pip then resolves the dependencies again and can
-  silently change the pySigma version; this once turned a 1.x-versus-2.x comparison into 1.x versus 1.x. In a
-  separate virtual environment, load the working tree with `PYTHONPATH=.` and check the recorded versions.
+  silently change the pySigma version; this once turned a 1.x-versus-2.x comparison into 1.x versus 1.x.
 - **Test claims about pip or sigma-cli behaviour in fresh virtual environments, on every supported pySigma version,
   before writing them into the README.** Two versions of the README's plugin warning were wrong because they
   described one pySigma version's behaviour as universal.
@@ -173,7 +157,7 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
     sigma-cli shows a traceback for unknown field names. A planned change will make it a `SigmaTransformationError`.
     Don't copy it as a pattern.
 - Don't catch `Exception` broadly. Where a broad catch is deliberate, mark it with `# noqa: BLE001` and a reason
-  (see `utils/convert_corpus.py`). Ruff doesn't enforce `BLE` rules today, so the marker documents intent.
+  (see `utils/compare_conversions.py`). Ruff doesn't enforce `BLE` rules today, so the marker documents intent.
 - Markdown passes markdownlint's default rules with MD013 (line length) disabled.
 - **Changelog:** a change users would notice (behaviour, output, supported versions, dependencies, documented
   usage) adds an entry to the top section of `CHANGELOG.md` in the same PR, under Added, Changed or Fixed.

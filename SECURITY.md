@@ -33,10 +33,10 @@ These are not treated as vulnerabilities:
 - vulnerabilities in pySigma or sigma-cli themselves. Please report those to the
   [pySigma](https://github.com/SigmaHQ/pySigma) or [sigma-cli](https://github.com/SigmaHQ/sigma-cli) projects.
 
-Two issues of the first kind are already known and public, so there's no need to report them again: YARA-L rule
-names keep the title's punctuation ([AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11)),
-and YARA-L `meta:` values don't escape double quotes
-([AttackIQ#12](https://github.com/AttackIQ/pySigma-backend-secops/issues/12)). They're being fixed in the open.
+Two query-injection issues are already known and tracked in public issues, so there's no need to report them again:
+YARA-L rule names keep the title's punctuation, including quotes and braces
+([AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11)), and YARA-L `meta:` values don't escape
+double quotes ([AttackIQ#12](https://github.com/AttackIQ/pySigma-backend-secops/issues/12)).
 
 ## Supported versions
 

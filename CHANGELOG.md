@@ -39,7 +39,7 @@ by AttackIQ as `pysigma-backend-secops`.
 ### Added
 
 - `SECURITY.md`, `CHANGELOG.md` and `AGENTS.md`.
-- `utils/convert_corpus.py`, for checking that a change doesn't alter the generated queries.
+- `utils/compare_conversions.py`, for checking that a change doesn't alter the generated queries.
 
 ## 1.0.0 (2025-11-28)
 
