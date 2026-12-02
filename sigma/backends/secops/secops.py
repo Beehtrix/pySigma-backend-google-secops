@@ -128,10 +128,6 @@ class SecOpsBackend(TextQueryBackend):
     or_in_operator: ClassVar[str] = "="
     list_separator: ClassVar[str] = "|"
 
-    unbound_value_str_expression: ClassVar[str] = '"{value}"'
-    unbound_value_num_expression: ClassVar[str] = "{value}"
-    unbound_value_re_expression: ClassVar[str] = "{value}"
-
     # String matching operators. if none is appropriate eq_token is used.
     # Since we use regex, we add '.*' where appropriate in convert_value_str.
     startswith_expression: ClassVar[str | None] = "{field} = /^{value}/ nocase"
@@ -474,6 +470,28 @@ class SecOpsBackend(TextQueryBackend):
             raise NotImplementedError(
                 "Field equals string value expressions with strings are not supported by the backend."
             ) from err
+
+    _KEYWORD_ERROR: ClassVar[str] = (
+        "Keyword searches (values without a field name) aren't supported by the SecOps backend"
+    )
+
+    def convert_condition_val_str(
+        self, cond: ConditionValueExpression, state: ConversionState
+    ) -> str | DeferredQueryExpression:
+        """Keywords are rejected: the backend has no way to search every field for a value."""
+        raise NotImplementedError(self._KEYWORD_ERROR)
+
+    def convert_condition_val_num(
+        self, cond: ConditionValueExpression, state: ConversionState
+    ) -> str | DeferredQueryExpression:
+        """Keywords are rejected (see convert_condition_val_str)."""
+        raise NotImplementedError(self._KEYWORD_ERROR)
+
+    def convert_condition_val_re(
+        self, cond: ConditionValueExpression, state: ConversionState
+    ) -> str | DeferredQueryExpression:
+        """Keywords are rejected (see convert_condition_val_str)."""
+        raise NotImplementedError(self._KEYWORD_ERROR)
 
     def convert_condition_field_eq_val_num(
         self, cond: ConditionFieldEqualsValueExpression, state: ConversionState

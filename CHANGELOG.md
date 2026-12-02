@@ -50,6 +50,11 @@ by AttackIQ as `pysigma-backend-secops`.
     that YARA-L output adds), with `SigmaFeatureNotSupportedByBackendError`. This applies whatever processing pipeline
     is used. Custom pipelines that map fields to names the pattern doesn't allow, such as map syntax
     (`additional.fields["k"]`) or names with hyphens, now fail at the backend instead of producing a query.
+- Keywords (values without a field name) were quoted twice in UDM output (`""foo""`), so a keyword could add
+  conditions of its own to the query, and in YARA-L output they became a search on a field named `$event1.None`.
+  Keywords now raise `NotImplementedError` in both formats, because the backend has no way to search every field for
+  a value. This affects 71 SigmaHQ rules, whose output was invalid before
+  ([#25](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/25)).
 
 ### Added
 

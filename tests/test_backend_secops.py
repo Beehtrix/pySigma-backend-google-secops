@@ -678,10 +678,11 @@ def test_secops_case_sensitive_endswith(secops_backend: SecOpsBackend):
 
 
 def test_secops_unbound_keyword_string(secops_backend: SecOpsBackend):
-    """Test unbound/keyword string value (no field specified)."""
-    assert secops_backend.convert_rule(
-        SigmaRule.from_yaml(
-            """
+    """Keywords (values with no field) are rejected; they used to be quoted twice (#25)."""
+    with pytest.raises(NotImplementedError) as excinfo:
+        secops_backend.convert_rule(
+            SigmaRule.from_yaml(
+                """
             title: Test
             status: test
             logsource:
@@ -693,8 +694,12 @@ def test_secops_unbound_keyword_string(secops_backend: SecOpsBackend):
                     - suspicious
                 condition: keywords
         """
+            )
         )
-    ) == ['(""malware"" OR ""suspicious"")']
+    assert str(excinfo.value) == (
+        "Keyword searches (values without a field name) aren't supported by the SecOps backend"
+        " (while converting rule None)"
+    )
 
 
 # A field name that, written into the query unchanged, adds an OR condition of its own.

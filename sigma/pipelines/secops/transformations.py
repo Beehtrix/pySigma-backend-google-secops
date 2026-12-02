@@ -26,7 +26,11 @@ class PrependEventVariableTransformation(FieldMappingTransformation):
 
     mapping = {}
 
-    def apply_field_name(self, field: str) -> None | str | list[str]:
+    def apply_field_name(self, field: str | None) -> None | str | list[str]:
+        # A keyword has no field (None). Returning None leaves it as a keyword, which the
+        # backend rejects, instead of turning it into a search on a field named "$event1.None".
+        if field is None:
+            return None
         return f"$event1.{field}"
 
 
