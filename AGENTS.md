@@ -54,6 +54,8 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
 - **Ruff** is pinned to an exact version in the dev dependencies, because its formatting changes between versions.
   Use the pinned one, through Poetry, not a globally installed ruff.
 - **Pyright** is also pinned. CI doesn't run it yet: see "Python coding standards" for its status.
+- **CodeQL** runs in `.github/workflows/codeql.yml` on pushes and pull requests to `main` and weekly, scanning the
+  Python code and the workflow files. Its results appear as code scanning alerts in the repository's Security tab.
 - **Lock file:** the Poetry lock range is `python = ">=3.11.5,<4.0"` (in `[tool.poetry.dependencies]`), narrower
   than the published `requires-python = ">=3.11"`. That lets the dev-only `soupsieve` resolve to a version with
   its security fixes. A contributor environment therefore needs Python 3.11.5 or newer.
@@ -75,7 +77,9 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
     `secops_udm_pipeline()`, or `-p secops_udm` in sigma-cli.
 - `sigma/pipelines/secops/secops.py`: `secops_udm_pipeline(prepend_metadata=True)`. In order, it:
   1. records the `prepend_metadata` option;
-  2. sets the event type from the log source or the Windows event ID;
+  2. sets the event types, from the log source and, for a Windows service, the event IDs the rule's condition
+     requires, and separately the field-mapping groups, chosen as in 1.0.0 (`SetRuleEventSourceTransformation`,
+     using `resolve_event_types` and `resolve_field_groups` in `event_types.py`);
   3. maps Sigma field names to UDM fields;
   4. checks field names against the UDM schema;
   5. converts enum values;
@@ -100,7 +104,12 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   - `quoting.py`: `quoted_string`, which writes text between double quotes for both the backend and the YARA-L
     `meta:` block, and `LINE_BREAK_CHARS`. It imports nothing from the backend, so the pipeline modules can use it;
   - `mappings.py`: field mappings;
-  - `utils.py`: event-type lookups;
+  - `event_types.py`: two separate decisions. `resolve_event_types` chooses the `metadata.event_type` filter from
+    tables that follow Google's WINDOWS_SYSMON and WINEVTLOG parser pages. `resolve_field_groups` chooses the
+    field-mapping groups from 1.0.0's tables, changed only where #51 and #20 require, so the filter decision never
+    removes field mappings; `tests/test_event_sources_1_0_0.py` enforces that. A rule's own top-level `event_types`
+    value replaces both; `SetRuleEventSourceTransformation` in `transformations.py` handles that value;
+  - `utils.py`: `get_rule_detection_fields`;
   - `validators.py`: UDM field-name checks;
   - `errors.py`: the package's error type.
 - `udm_field_schema.json`: the UDM field schema. `utils/get_field_schema_from_docs.py` generates it from Google's
@@ -469,10 +478,9 @@ These rules come from bugs that reviews found in this package.
     - `convert_condition_as_in_expression` and `convert_condition_as_in_not_expression`, which check the name before
       building a list of values. These checks exist so that an error for a bad name in a list says which rule file
       it came from; the `escape_and_quote_field` override has no way to know that.
-- **Event types:** a rule's own top-level `event_types` value must be a name from the UDM `metadata.event_type` enum
-  (`SetRuleEventTypeFromLogsourceTransformation`), and `PrependMetadataPostprocessingTransformation` checks each name
-  against `[A-Z0-9_]+` again before writing it. Event types the pipeline derives itself aren't checked against the enum
-  ([#31](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/31)).
+- **Event types:** a rule's own top-level `event_types` value, and every event type the pipeline takes from its own
+  tables, must be a name from the UDM `metadata.event_type` enum (`SetRuleEventSourceTransformation`), and
+  `PrependMetadataPostprocessingTransformation` checks each name against `[A-Z0-9_]+` again before writing it.
 - **YARA-L rule names and `meta:` values** (`YaraLPostprocessingTransformation` in `postprocessing.py`):
   - `_meta_line` is the only code that writes a `meta:` value. It writes `str()` of the value through
     `quoted_string`, so `\` and `"` are escaped and a line break raises `SigmaFeatureNotSupportedByBackendError`

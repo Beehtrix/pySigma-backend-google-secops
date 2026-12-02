@@ -1,13 +1,8 @@
 import pytest
 
 from sigma.backends.secops import SecOpsBackend
-from sigma.pipelines.secops.mappings import get_field_mappings_by_event_type
 from sigma.pipelines.secops.secops import secops_udm_pipeline
-from sigma.pipelines.secops.utils import (
-    determine_event_type_event_id,
-    determine_event_type_logsource,
-    get_rule_detection_fields,
-)
+from sigma.pipelines.secops.utils import get_rule_detection_fields
 from sigma.rule import SigmaRule
 from sigma.types import SigmaString
 
@@ -88,31 +83,6 @@ def test_utils_get_rule_detection_fields():
 
     fields = sorted(get_rule_detection_fields(rule))
     assert fields == ["CommandLine", "Image", "ParentProcessImage"]
-
-
-def test_determine_event_type_logsource():
-    logsource = {
-        "category": "process_creation",
-        "product": "windows",
-    }
-    rule = SigmaRule.from_dict(
-        {"title": "Test", "logsource": logsource, "detection": {"sel": {"field": "value"}, "condition": "sel"}}
-    )
-
-    event_type = determine_event_type_logsource(rule)
-    assert event_type == "PROCESS_LAUNCH"
-
-
-def test_determine_event_type_event_id():
-    event_id = "4688"
-    event_type = determine_event_type_event_id(event_id)
-    assert event_type == "PROCESS_LAUNCH"
-
-
-def test_get_field_mappings_by_event_type():
-    mappings = get_field_mappings_by_event_type("PROCESS_LAUNCH")
-    assert "CommandLine" in mappings
-    assert mappings["CommandLine"] == "target.process.command_line"
 
 
 def test_add_metadata_postprocessing(secops_pipeline):
@@ -228,15 +198,15 @@ def test_prepend_metadata_postprocessing(secops_backend_prepend_metadata: SecOps
 
 
 def test_set_event_type_from_event_id_transformation(secops_pipeline):
-    """Tests setting the event_type custom attribute on the rule if the EventID field is present and the event
-    type cannot be determined from the logsource.
+    """Tests setting the event_type custom attribute on the rule from the EventID that a Windows channel's rule
+    requires, when the log source alone gives no event type.
     """
     rule = SigmaRule.from_yaml(
         """
         title: Test Set Event Type From Event ID
         logsource:
-            category: unknown
-            product: unknown
+            product: windows
+            service: security
         detection:
             selection:
                 EventID: 4688

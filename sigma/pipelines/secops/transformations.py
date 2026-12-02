@@ -1,4 +1,3 @@
-import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
@@ -6,18 +5,19 @@ from sigma.correlations import SigmaCorrelationRule
 from sigma.exceptions import SigmaTransformationError
 from sigma.processing.transformations import (
     FieldMappingTransformation,
+    PreprocessingTransformation,
     Transformation,
 )
 from sigma.processing.transformations.base import (
     DetectionItemTransformation,
     ValueTransformation,
 )
-from sigma.rule import SigmaDetection, SigmaDetectionItem, SigmaRule
+from sigma.rule import SigmaDetectionItem, SigmaRule
 from sigma.types import SigmaString, SigmaType
 
 from .errors import InvalidUDMFieldError
-from .mappings import enum_mappings, get_field_mappings_by_event_type
-from .utils import determine_event_type_event_id, determine_event_type_logsource
+from .event_types import EventSource, field_groups_for_event_types, resolve_event_source
+from .mappings import enum_mappings, get_field_mappings
 from .validators import is_valid_udm_field
 
 
@@ -102,6 +102,8 @@ class EnsureValidUDMFieldsTransformation(DetectionItemTransformation):
 # not a custom attribute, because pySigma puts every unknown top-level key of the rule file into `custom_attributes`
 # (and builds sets from `!!set`), so a rule could set a custom attribute of this name itself.
 _OWN_EVENT_TYPES_ATTRIBUTE = "_secops_own_event_types"
+# Name of the plain Python attribute that holds the rule's resolved `EventSource`, for the same reason.
+_EVENT_SOURCE_ATTRIBUTE = "_secops_event_source"
 _NOT_SEEN = object()
 
 
@@ -117,24 +119,27 @@ def _snapshot(value: object) -> object:
 
 
 @dataclass
-class SetRuleEventTypeFromLogsourceTransformation(Transformation):
-    """Sets the `event_types` custom attribute on a rule for processing pipeline/backend.
+class SetRuleEventSourceTransformation(PreprocessingTransformation):
+    """Sets the rule's `event_types` custom attribute, and records its field groups for the field-mapping step.
 
-    `event_types` is a set of event types the rule relates to.
+    `event_types` is the set of UDM event types written in front of the query as `metadata.event_type = ...`. An
+    empty set means no such filter is written.
 
     A rule can set its own `event_types` at the top level of the rule file. The value can be a string or a list of
     strings, and each one must be a name in the UDM `metadata.event_type` enum (`udm_schema["Enums"]`). Anything else
     raises `SigmaTransformationError`, including an empty list, an empty string, `0`, `false` and an empty mapping,
     because the names are written into the generated query and a value that is not a known UDM event type could
     change the query's structure. Only a missing `event_types` key, or one set to `null`, means the rule sets none;
-    then the event types come from the log source instead.
+    then `resolve_event_source` (`event_types.py`) works out the types and field groups from the rule's log source and,
+    for a Windows service, the event IDs its condition pins. Those types are checked against the enum too.
 
     The rule's own value is copied to a plain attribute of the rule object the first time the rule is seen, and
-    every later pass checks that copy, because the pipeline replaces `event_types` with the set of event types it
-    works out, and that set can hold names from the pipeline's own tables that are not in the enum (#31). Changing
-    `custom_attributes["event_types"]` in code after the first conversion therefore has no effect: the first value is
-    kept. A rule can be converted again after a `default` conversion. After a `yara_l` conversion it can't be, on
-    this code or on 1.0.0, because that conversion has already added the `$event1.` prefix to the rule's field names.
+    every later pass checks that copy. Changing `custom_attributes["event_types"]` in code after the first conversion
+    therefore has no effect: the first value is kept. The types and field groups worked out from the tables are also
+    kept on a plain attribute after the first pass, because the event IDs they come from have been renamed by the
+    field mappings by the time of a second pass. A rule can be converted again after a `default` conversion. After a
+    `yara_l` conversion it can't be, on this code or on 1.0.0, because that conversion has already added the
+    `$event1.` prefix to the rule's field names.
 
     `udm_schema` is the UDM field schema that holds the list of valid event types.
     """
@@ -142,7 +147,7 @@ class SetRuleEventTypeFromLogsourceTransformation(Transformation):
     udm_schema: dict
 
     def _validated_event_types(self, value: object) -> set[str]:
-        """Return the rule's own `event_types` value as a set, or raise if any part of it is not a UDM event type."""
+        """Return the `event_types` value as a set, or raise if any part of it is not a UDM event type."""
         names: list[object]
         if isinstance(value, str):
             names = [value]
@@ -173,81 +178,51 @@ class SetRuleEventTypeFromLogsourceTransformation(Transformation):
             own_value = _snapshot(rule.custom_attributes.get("event_types"))
             setattr(rule, _OWN_EVENT_TYPES_ATTRIBUTE, own_value)
         if own_value is not None:
-            self.processing_item_applied(rule)
-            rule.custom_attributes["event_types"] = self._validated_event_types(own_value)
+            event_types = self._validated_event_types(own_value)
+            # The field groups come from the types themselves, the alphabetically first type's winning (#3).
+            setattr(
+                rule,
+                _EVENT_SOURCE_ATTRIBUTE,
+                EventSource(frozenset(event_types), field_groups_for_event_types(event_types)),
+            )
         else:
-            # Keep the set from an earlier pass over this rule: the event types found from its event IDs are only
-            # worked out once, because the detection items they come from stay marked as already handled.
-            if not isinstance(rule.custom_attributes.get("event_types"), set):
-                rule.custom_attributes["event_types"] = set()
-            if event_type := determine_event_type_logsource(rule):
-                rule.custom_attributes["event_types"].add(event_type)
-                self.processing_item_applied(rule)
-
-
-@dataclass
-class SetRuleEventTypeFromEventIDTransformation(DetectionItemTransformation):
-    """Iterates through "selection" sections and sets event_type if EventID is present."""
-
-    def apply_detection_item(self, detection_item: SigmaDetectionItem) -> str | None:
-        """Apply transformation on detection item, returning event_type string if found."""
-        event_types = set()
-        if detection_item.field == "EventID":
-            for value in detection_item.value:
-                if event_type := determine_event_type_event_id(str(value.to_plain())):
-                    event_types.add(event_type)
+            source = getattr(rule, _EVENT_SOURCE_ATTRIBUTE, None)
+            if not isinstance(source, EventSource):
+                source = resolve_event_source(rule) if isinstance(rule, SigmaRule) else EventSource(frozenset(), ())
+                setattr(rule, _EVENT_SOURCE_ATTRIBUTE, source)
+            event_types = self._validated_event_types(source.event_types) if source.event_types else set()
+        rule.custom_attributes["event_types"] = event_types
         if event_types:
-            return event_types
-
-    def apply_detection(self, detection: SigmaDetection) -> str | None:
-        """Apply transformation on detection, returning event_type string if found."""
-        for i, detection_item in enumerate(detection.detection_items):
-            if isinstance(detection_item, SigmaDetection):  # recurse into nested detection items
-                self.apply_detection(detection_item)
-            else:
-                if (self.processing_item is None or self.processing_item.match_detection_item(detection_item)) and (
-                    r := self.apply_detection_item(detection_item)
-                ) is not None:
-                    self.processing_item_applied(detection.detection_items[i])
-                    return r
-
-    def apply(self, rule: SigmaRule | SigmaCorrelationRule) -> None:
-        super().apply(rule)
-        if isinstance(rule, SigmaRule):
-            for section_title, detection in rule.detection.detections.items():
-                if re.match(r"^sel.*", section_title) and (r := self.apply_detection(detection)) is not None:
-                    rule.custom_attributes["event_types"].update(r)
+            self.processing_item_applied(rule)
 
 
 class EventTypeFieldMappingTransformation(FieldMappingTransformation):
-    """
-    Dynamically sets the mapping dictionary based on the Sigma rule's custom attribute 'event_types'.
+    """Maps field names with the field groups that `SetRuleEventSourceTransformation` recorded for the rule.
+
+    The mapping is built fresh for each rule, so one rule's mappings never carry over to the next (#32).
     """
 
     def __init__(self):
-        super().__init__({})  # Initialize parent class with an empty mapping for now
+        super().__init__({})
 
     def apply(
         self,
         rule: SigmaRule | SigmaCorrelationRule,
     ) -> None:
-        """Apply dynamic mapping before the field name transformations."""
-        self.set_event_type_mapping(rule)  # Dynamically update the mapping
-        super().apply(rule)  # Call parent method to continue the transformation process
+        """Build this rule's mapping, then map its field names."""
+        self.mapping = self._mapping_for(rule)
+        super().apply(rule)
 
-    def set_event_type_mapping(self, rule: SigmaRule):
-        """
-        Set the mapping dynamically based on the rule's custom attribute 'event_types'.
-        When the same field is mapped differently for several of the rule's event types, the mapping of the
-        alphabetically first event type wins. The event types are sorted, so the winner doesn't depend on Python's
-        string hashing (#3).
-        """
-        event_types = rule.custom_attributes.get("event_types", set())
-        if event_types:
-            # Sorted, not set order, so the winning mapping doesn't depend on Python's string hashing (#3).
-            # Reversed, so the first name in sorted order is applied last and wins.
-            event_types_list = sorted(event_types, reverse=True)
-
-            for event_type in event_types_list:
-                if event_type_mappings := get_field_mappings_by_event_type(event_type):
-                    self.mapping.update(event_type_mappings)
+    @staticmethod
+    def _mapping_for(rule: SigmaRule | SigmaCorrelationRule) -> dict[str | None, str | list[str]]:
+        """Return the merged field mapping of the rule's field groups. Where two groups map the same field
+        differently, the earlier group in `EventSource.field_groups` wins."""
+        source = getattr(rule, _EVENT_SOURCE_ATTRIBUTE, None)
+        if not isinstance(source, EventSource):
+            return {}
+        all_mappings = get_field_mappings()
+        mapping: dict[str | None, str | list[str]] = {}
+        # Reversed, so the first group is applied last and wins.
+        for field_group in reversed(source.field_groups):
+            mapping.update(all_mappings[field_group])
+        return mapping

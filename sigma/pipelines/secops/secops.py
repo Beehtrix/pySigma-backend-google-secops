@@ -4,7 +4,6 @@ from importlib import resources
 from sigma.processing.conditions import (
     DetectionItemProcessingItemAppliedCondition,
     IncludeFieldCondition,
-    RuleProcessingItemAppliedCondition,
     RuleProcessingStateCondition,
 )
 from sigma.processing.pipeline import ProcessingItem, ProcessingPipeline, QueryPostprocessingItem
@@ -20,8 +19,7 @@ from .transformations import (
     EventTypeFieldMappingTransformation,
     RemoveHashAlgoFromValueTransformation,
     SetPrependMetadataTransformation,
-    SetRuleEventTypeFromEventIDTransformation,
-    SetRuleEventTypeFromLogsourceTransformation,
+    SetRuleEventSourceTransformation,
 )
 
 # LOAD UDM SCHEMA
@@ -41,22 +39,11 @@ def _set_prepend_metadata_proc_item(prepend_metadata: bool = True) -> Processing
     )
 
 
-def _set_event_type_proc_items() -> list:
-    return [
-        ProcessingItem(
-            identifier="secops_set_event_type_from_logsource",
-            transformation=SetRuleEventTypeFromLogsourceTransformation(udm_schema),
-        ),
-        ProcessingItem(
-            identifier="secops_set_event_type_from_event_id",
-            transformation=SetRuleEventTypeFromEventIDTransformation(),
-            field_name_conditions=[
-                IncludeFieldCondition(["EventID"]),
-            ],
-            rule_conditions=[RuleProcessingItemAppliedCondition("secops_set_event_type_from_logsource")],
-            rule_condition_negation=True,
-        ),
-    ]
+def _set_event_source_proc_item() -> ProcessingItem:
+    return ProcessingItem(
+        identifier="secops_set_event_source",
+        transformation=SetRuleEventSourceTransformation(udm_schema),
+    )
 
 
 def _event_type_field_mapping_proc_item() -> ProcessingItem:
@@ -117,7 +104,7 @@ def secops_udm_pipeline(prepend_metadata: bool = True) -> ProcessingPipeline:
         priority=20,
         items=[
             _set_prepend_metadata_proc_item(prepend_metadata),
-            *_set_event_type_proc_items(),
+            _set_event_source_proc_item(),
             _event_type_field_mapping_proc_item(),
             _common_field_mappings_proc_item(),
             _udm_validation_proc_item(),

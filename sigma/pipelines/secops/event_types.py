@@ -1,0 +1,650 @@
+"""Which UDM event types a Sigma rule's query is filtered on, and which groups of field mappings it uses.
+
+These are two separate decisions, made by separate code from separate tables, so that a change to one can't change
+the other:
+
+- **The filter.** The pipeline writes `metadata.event_type = ...` in front of every query and joins it to the rest
+  with AND, so the filter must name the event type that Google's parser stores for the events the rule is about.
+  Otherwise the query matches nothing. `resolve_event_types` decides it from tables that follow Google's parser
+  documentation:
+
+  - Sysmon log sources (the Sigma categories that the taxonomy maps to Sysmon event IDs, and `service: sysmon`) follow
+    the WINDOWS_SYSMON parser, "Field mapping reference: Event Identifier to Event Type":
+    https://docs.cloud.google.com/chronicle/docs/ingestion/default-parsers/windows-sysmon
+  - Built-in Windows channels (for now only `service: security`) follow the WINEVTLOG parser, "Field mapping
+    reference: device event field to UDM field by EventID", by the provider that writes the channel:
+    https://docs.cloud.google.com/chronicle/docs/ingestion/default-parsers/winevtlog
+
+  Both pages were read as last updated on 2026-12-01. The Security table has only the 13 event IDs 1.0.0 knew, so far;
+  Google's page has rows for more (#57). Where these tables give no type for a rule, it gets no filter (an empty set),
+  and the rest of the query selects the events.
+
+- **The field mappings.** A field group is a key of `get_field_mappings()` in `mappings.py`: the Sigma-to-UDM field
+  mappings used for the rule besides the common ones. `resolve_field_groups` chooses them as this fork's `main` did
+  before this module (the same lookup as AttackIQ's 1.0.0, with the groups merged in sorted order, #3), from the
+  `*_FIELD_GROUPS` tables below, which are 1.0.0's tables. It changes that choice only where an issue requires it:
+  #51 (a name is only looked up among names of its own kind, and `firewall`, `proxy` and `webserver` are categories,
+  not services) and #20 (event IDs inside a list of maps are read when the rule has no others). The filter decision
+  never removes field mappings. `tests/test_event_sources_1_0_0.py` checks both against a copy of 1.0.0's tables.
+
+`resolve_event_source` returns both. A rule's own top-level `event_types` value replaces them (see
+`SetRuleEventSourceTransformation` in `transformations.py`).
+"""
+
+from collections.abc import Iterator
+from dataclasses import dataclass
+
+from sigma.conditions import (
+    ConditionAND,
+    ConditionFieldEqualsValueExpression,
+    ConditionNOT,
+    ConditionOR,
+)
+from sigma.rule import SigmaDetection, SigmaDetectionItem, SigmaRule
+from sigma.types import NoPlainConversionMixin, SigmaNumber, SigmaString, SigmaType
+
+
+@dataclass(frozen=True)
+class EventSource:
+    """The UDM event types for a rule's filter and the field groups for its field mappings, decided separately.
+
+    An empty `event_types` means no `metadata.event_type` filter is written. `field_groups` are keys of
+    `get_field_mappings()`, usually one. When there are several, their mappings are merged, and where two map the same
+    field differently, the earlier group in the tuple wins. An empty tuple means only the common mappings apply.
+    """
+
+    event_types: frozenset[str]
+    field_groups: tuple[str, ...]
+
+
+def _types(*event_types: str) -> frozenset[str]:
+    return frozenset(event_types)
+
+
+NO_TYPES: frozenset[str] = frozenset()
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The filter: event types from Google's parser tables.
+# ---------------------------------------------------------------------------------------------------------------------
+
+# Sysmon event IDs, from Google's WINDOWS_SYSMON page, "Field mapping reference: Event Identifier to Event Type"
+# (https://docs.cloud.google.com/chronicle/docs/ingestion/default-parsers/windows-sysmon). Each comment quotes the
+# row as "Event Identifier | Event Type".
+#
+# Row 12 is left out, because it can't be read as written: "If the Message log field value matches the regular
+# expression pattern CreateKey|CreateValue then, the metadata.event_type UDM field is set to REGISTRY_CREATION. Else
+# if the Message log field value matches the regular expression pattern DeleteKey|DeleteValue then, the
+# target.resource.name UDM field is set to REGISTRY_DELETION. Else, the target.resource.name UDM field is set to
+# REGISTRY_MODIFICATION." The last two sentences name `target.resource.name`, not `metadata.event_type`. A rule
+# filtering on Sysmon event ID 12 therefore gets no filter. The registry categories below read the row as meaning
+# `metadata.event_type` throughout.
+SYSMON_EVENT_IDS: dict[str, frozenset[str]] = {
+    "1": _types("PROCESS_LAUNCH"),  # 1 | PROCESS_LAUNCH
+    "2": _types("FILE_MODIFICATION"),  # 2 | FILE_MODIFICATION
+    "3": _types("NETWORK_CONNECTION"),  # 3 | NETWORK_CONNECTION
+    "4": _types("SETTING_MODIFICATION"),  # 4 | SETTING_MODIFICATION
+    "5": _types("PROCESS_TERMINATION"),  # 5 | PROCESS_TERMINATION
+    "6": _types("PROCESS_MODULE_LOAD"),  # 6 | PROCESS_MODULE_LOAD
+    "7": _types("PROCESS_MODULE_LOAD"),  # 7 | PROCESS_MODULE_LOAD
+    "8": _types("PROCESS_MODULE_LOAD"),  # 8 | PROCESS_MODULE_LOAD
+    "9": _types("FILE_READ"),  # 9 | FILE_READ
+    "10": _types("PROCESS_OPEN"),  # 10 | PROCESS_OPEN
+    "11": _types("FILE_CREATION"),  # 11 | FILE_CREATION
+    "13": _types("REGISTRY_MODIFICATION"),  # 13 | REGISTRY_MODIFICATION
+    "14": _types("REGISTRY_MODIFICATION"),  # 14 | REGISTRY_MODIFICATION
+    "15": _types("FILE_CREATION"),  # 15 | FILE_CREATION
+    "16": _types("SETTING_MODIFICATION"),  # 16 | SETTING_MODIFICATION
+    "17": _types("PROCESS_UNCATEGORIZED"),  # 17 | PROCESS_UNCATEGORIZED
+    "18": _types("PROCESS_UNCATEGORIZED"),  # 18 | PROCESS_UNCATEGORIZED
+    "19": _types("USER_RESOURCE_ACCESS"),  # 19 | USER_RESOURCE_ACCESS
+    "20": _types("USER_RESOURCE_ACCESS"),  # 20 | USER_RESOURCE_ACCESS
+    "21": _types("USER_RESOURCE_ACCESS"),  # 21 | USER_RESOURCE_ACCESS
+    "22": _types("NETWORK_DNS"),  # 22 | NETWORK_DNS
+    "23": _types("FILE_DELETION"),  # 23 | FILE_DELETION
+    "24": _types("RESOURCE_READ"),  # 24 | RESOURCE_READ
+    "25": _types("PROCESS_LAUNCH"),  # 25 | PROCESS_LAUNCH
+    "26": _types("FILE_DELETION"),  # 26 | FILE_DELETION
+    "255": _types("SERVICE_UNSPECIFIED"),  # 255 | SERVICE_UNSPECIFIED
+}
+
+# The Sysmon event IDs of each Windows category, from the Sigma taxonomy's Windows "Category" table
+# (https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-appendix-taxonomy.md). `file_access`
+# and `file_rename` have none: the taxonomy gives them to the ETW provider Microsoft-Windows-Kernel-File.
+CATEGORY_SYSMON_EVENT_IDS: dict[str, tuple[str, ...]] = {
+    "process_creation": ("1",),
+    "file_change": ("2",),
+    "network_connection": ("3",),
+    "sysmon_status": ("4", "16"),
+    "process_termination": ("5",),
+    "driver_load": ("6",),
+    "image_load": ("7",),
+    "create_remote_thread": ("8",),
+    "raw_access_thread": ("9",),
+    "process_access": ("10",),
+    "file_event": ("11",),
+    "registry_add": ("12",),
+    "registry_delete": ("12",),
+    "registry_event": ("12", "13", "14"),
+    "registry_set": ("13",),
+    "registry_rename": ("14",),
+    "create_stream_hash": ("15",),
+    "pipe_created": ("17", "18"),
+    "wmi_event": ("19", "20", "21"),
+    "dns_query": ("22",),
+    "file_delete": ("23",),
+    "clipboard_capture": ("24",),
+    "process_tampering": ("25",),
+    "file_delete_detected": ("26",),
+    "sysmon_error": ("255",),
+    "file_access": (),
+    "file_rename": (),
+}
+
+
+def _sysmon(category: str, *extra: str) -> frozenset[str]:
+    """The types of a category's Sysmon event IDs (row 12 has none), plus `extra`."""
+    documented = (SYSMON_EVENT_IDS.get(event_id, NO_TYPES) for event_id in CATEGORY_SYSMON_EVENT_IDS[category])
+    return frozenset().union(*documented) | frozenset(extra)
+
+
+# Windows categories, by the Sysmon event IDs above.
+WINDOWS_CATEGORIES: dict[str, frozenset[str]] = {
+    "process_creation": _sysmon("process_creation"),
+    "file_change": _sysmon("file_change"),
+    "network_connection": _sysmon("network_connection"),
+    "sysmon_status": _sysmon("sysmon_status"),
+    "process_termination": _sysmon("process_termination"),
+    "driver_load": _sysmon("driver_load"),
+    "image_load": _sysmon("image_load"),
+    # Google's row says PROCESS_MODULE_LOAD; PROCESS_INJECTION ("Process injecting into another process" in the UDM
+    # enum) is what a CreateRemoteThread event is, and what this category had before, so both are written. A
+    # `service: sysmon` rule for event ID 8 gets only PROCESS_MODULE_LOAD, because it follows Google's row alone.
+    "create_remote_thread": _sysmon("create_remote_thread", "PROCESS_INJECTION"),
+    "raw_access_thread": _sysmon("raw_access_thread"),
+    "process_access": _sysmon("process_access"),
+    "file_event": _sysmon("file_event"),
+    # Sysmon event ID 12 (row 12 above, read as setting metadata.event_type in all three sentences): CreateKey and
+    # CreateValue give REGISTRY_CREATION, DeleteKey and DeleteValue give REGISTRY_DELETION, anything else
+    # REGISTRY_MODIFICATION.
+    "registry_add": _sysmon("registry_add", "REGISTRY_CREATION"),
+    "registry_delete": _sysmon("registry_delete", "REGISTRY_DELETION"),
+    "registry_event": _sysmon("registry_event", "REGISTRY_CREATION", "REGISTRY_DELETION", "REGISTRY_MODIFICATION"),
+    "registry_set": _sysmon("registry_set"),
+    "registry_rename": _sysmon("registry_rename"),
+    "create_stream_hash": _sysmon("create_stream_hash"),
+    "pipe_created": _sysmon("pipe_created"),
+    "wmi_event": _sysmon("wmi_event"),
+    "dns_query": _sysmon("dns_query"),
+    "file_delete": _sysmon("file_delete"),
+    "clipboard_capture": _sysmon("clipboard_capture"),
+    "process_tampering": _sysmon("process_tampering"),
+    "file_delete_detected": _sysmon("file_delete_detected"),
+    "sysmon_error": _sysmon("sysmon_error"),
+    # Neither parser page covers the ETW provider; these keep 1.0.0's types.
+    "file_access": _types("FILE_READ"),
+    "file_rename": _types("FILE_MOVE"),
+}
+
+# Categories for any product other than Windows (and for a rule with no product), and the four product-independent
+# categories of the taxonomy's "Other" table (dns, firewall, proxy, webserver), which apply to Windows too. No Google
+# parser table covers these; the types are 1.0.0's, except where noted.
+#
+# Windows-only categories (maintainer's decision on #63): Sysmon for Linux (https://github.com/microsoft/SysmonForLinux)
+# exists, but only for the taxonomy's process_creation, network_connection and file_event categories (the taxonomy's
+# Linux "Category" table, Sysmon event IDs 1, 3 and 11). Its source also emits ProcessTerminate (5), ProcessAccess (10)
+# and FileDelete (23), so process_termination, process_access and file_delete keep 1.0.0's types. Every other category
+# here comes only from a Sysmon event that Sysmon for Linux doesn't have: file creation time changes (2), driver loads
+# (6), image loads (7), CreateRemoteThread (8), the registry (12-14), alternate data streams (15), named pipes (17,
+# 18) and DNS queries (22). On any product other than Windows, including none, they get no filter; their field mappings
+# are unchanged.
+GENERIC_CATEGORIES: dict[str, frozenset[str]] = {
+    # Not from a parser table: the type the backend has always used for process creation on other products.
+    "process_creation": _types("PROCESS_LAUNCH"),
+    "process_access": _types("PROCESS_OPEN"),
+    "process_termination": _types("PROCESS_TERMINATION"),
+    "network_connection": _types("NETWORK_CONNECTION"),
+    # Linux and macOS file events: the taxonomy maps Linux file_event to Sysmon for Linux event 11, but no Google page
+    # that was checked documents its type, so no filter is written.
+    "file_event": NO_TYPES,
+    "file_delete": _types("FILE_DELETION"),
+    # The taxonomy gives these to a Windows ETW provider, not Sysmon; they keep 1.0.0's types.
+    "file_access": _types("FILE_READ"),
+    "file_rename": _types("FILE_MOVE"),
+    # Windows-only (see above).
+    "image_load": NO_TYPES,
+    "driver_load": NO_TYPES,
+    "dns_query": NO_TYPES,
+    "file_change": NO_TYPES,
+    "create_stream_hash": NO_TYPES,
+    "registry_add": NO_TYPES,
+    "registry_delete": NO_TYPES,
+    "registry_set": NO_TYPES,
+    "registry_event": NO_TYPES,
+    "create_remote_thread": NO_TYPES,
+    "pipe_created": NO_TYPES,
+    "dns": _types("NETWORK_DNS"),
+    "firewall": _types("NETWORK_CONNECTION"),
+    "proxy": _types("NETWORK_HTTP"),
+    "webserver": _types("NETWORK_HTTP"),
+}
+
+# Services, for any product. A Windows service whose rule pins event IDs that are all in its log's table here uses
+# those instead.
+SERVICES: dict[str, frozenset[str]] = {
+    "dns": _types("NETWORK_DNS"),
+    # The taxonomy's "Product Folder" table lists `service: apache` (Apache error.log). It and `nginx` used to get
+    # NETWORK_HTTP only because the service name was looked up in the product table (#51); kept as they were.
+    "apache": _types("NETWORK_HTTP"),
+    "nginx": _types("NETWORK_HTTP"),
+    # Kept from 1.0.0. Google's WINEVTLOG parser gives PROCESS_LAUNCH to event IDs 4103 and 4104 under "Provider:
+    # Microsoft-Windows-PowerShell", but other types to the provider's other event IDs (#57).
+    "powershell": _types("PROCESS_LAUNCH"),
+    # 1.0.0 gave `wmi` PROCESS_LAUNCH, which Google's parser never gives the WMI-Activity log (#51). Its event IDs
+    # (5857-5861) are left to #57.
+    "wmi": NO_TYPES,
+}
+
+PRODUCTS: dict[str, frozenset[str]] = {
+    "apache": _types("NETWORK_HTTP"),
+    "nginx": _types("NETWORK_HTTP"),
+    "mysql": _types("RESOURCE_READ"),
+    "postgresql": _types("RESOURCE_READ"),
+}
+
+# The provider that writes each built-in Windows channel, by Sigma service name. Only `security` for now.
+CHANNEL_PROVIDERS: dict[str, str] = {
+    "security": "Microsoft-Windows-Security-Auditing",
+}
+
+# Event types by provider and event ID, from Google's WINEVTLOG page, "Field mapping reference: device event field to
+# UDM field by EventID" (https://docs.cloud.google.com/chronicle/docs/ingestion/default-parsers/winevtlog). Each
+# comment quotes the row's metadata.event_type text, all under "Provider: Microsoft-Windows-Security-Auditing". An
+# entry lists every type the row names, including a fallback type the parser uses when fields are missing; none of
+# these rows has one.
+WINEVTLOG_EVENT_TYPES: dict[str, dict[str, frozenset[str]]] = {
+    "Microsoft-Windows-Security-Auditing": {
+        "4624": _types("USER_LOGIN"),  # metadata.event_type = USER_LOGIN
+        "4625": _types("USER_LOGIN"),  # metadata.event_type = USER_LOGIN
+        "4656": _types("USER_RESOURCE_ACCESS"),  # metadata.event_type = USER_RESOURCE_ACCESS
+        "4657": _types("REGISTRY_MODIFICATION"),  # metadata.event_type = REGISTRY_MODIFICATION
+        "4660": _types("USER_RESOURCE_DELETION"),  # metadata.event_type = USER_RESOURCE_DELETION
+        # metadata.event_type = FILE_OPEN (ObjectType = File, SymbolicLink), REGISTRY_UNCATEGORIZED (ObjectType =
+        # Key), PROCESS_OPEN (ObjectType = Process), USER_RESOURCE_ACCESS (ObjectType = Event)
+        "4663": _types("FILE_OPEN", "REGISTRY_UNCATEGORIZED", "PROCESS_OPEN", "USER_RESOURCE_ACCESS"),
+        "4688": _types("PROCESS_LAUNCH"),  # metadata.event_type = PROCESS_LAUNCH
+        "4697": _types("SERVICE_UNSPECIFIED"),  # metadata.event_type = SERVICE_UNSPECIFIED
+        "4720": _types("USER_CREATION"),  # metadata.event_type = USER_CREATION
+        "4728": _types("GROUP_MODIFICATION"),  # metadata.event_type = GROUP_MODIFICATION
+        "4732": _types("GROUP_MODIFICATION"),  # metadata.event_type = GROUP_MODIFICATION
+        "4756": _types("GROUP_MODIFICATION"),  # metadata.event_type = GROUP_MODIFICATION
+        "5156": _types("NETWORK_CONNECTION"),  # metadata.event_type = NETWORK_CONNECTION
+    },
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The field mappings: 1.0.0's choice, with the changes #51 and #20 require.
+# ---------------------------------------------------------------------------------------------------------------------
+
+# The field group of each category, service, product and event ID that 1.0.0 knew: the group of the event type it
+# gave each one (comments). `None` means 1.0.0 knew the name but its type has no group, so only the common mappings
+# apply; a known name still ends the search, as in 1.0.0.
+CATEGORY_FIELD_GROUPS: dict[str, str | None] = {
+    "process_creation": "process",  # PROCESS_LAUNCH
+    "process_access": "process",  # PROCESS_OPEN
+    "process_termination": "process",  # PROCESS_TERMINATION
+    "image_load": "process",  # PROCESS_MODULE_LOAD
+    "file_event": "file",  # FILE_UNCATEGORIZED
+    "file_change": "file",  # FILE_MODIFICATION
+    "file_rename": "file",  # FILE_MOVE
+    "file_delete": "file",  # FILE_DELETION
+    "file_access": "file",  # FILE_READ
+    "registry_add": "registry",  # REGISTRY_CREATION
+    "registry_delete": "registry",  # REGISTRY_DELETION
+    "registry_set": "registry",  # REGISTRY_MODIFICATION
+    "registry_event": "registry",  # REGISTRY_UNCATEGORIZED
+    "network_connection": "network",  # NETWORK_CONNECTION
+    "dns_query": "network",  # NETWORK_DNS
+    "create_remote_thread": "process",  # PROCESS_INJECTION
+    "driver_load": "process",  # PROCESS_MODULE_LOAD
+    "create_stream_hash": "file",  # FILE_CREATION
+    "pipe_created": "file",  # FILE_CREATION
+    # 1.0.0 had these in its service table and found them for categories only through its merged lookup (#51). The
+    # taxonomy has them as categories, so they are categories here, with the same groups.
+    "dns": "network",  # NETWORK_DNS
+    "firewall": "network",  # NETWORK_CONNECTION
+    "proxy": "network",  # NETWORK_HTTP
+    "webserver": "network",  # NETWORK_HTTP
+}
+SERVICE_FIELD_GROUPS: dict[str, str | None] = {
+    "dns": "network",  # NETWORK_DNS
+    "wmi": "process",  # PROCESS_LAUNCH
+    "powershell": "process",  # PROCESS_LAUNCH
+    # 1.0.0 found these for services only in its product table (#51); kept as services, with the same group.
+    "apache": "network",  # NETWORK_HTTP
+    "nginx": "network",  # NETWORK_HTTP
+}
+PRODUCT_FIELD_GROUPS: dict[str, str | None] = {
+    "apache": "network",  # NETWORK_HTTP
+    "nginx": "network",  # NETWORK_HTTP
+    "mysql": None,  # RESOURCE_READ
+    "postgresql": None,  # RESOURCE_READ
+}
+# 1.0.0's one event-ID table, for every log (Sysmon's numbers and the Security log's mixed).
+EVENT_ID_FIELD_GROUPS: dict[str, str | None] = {
+    "1": "process",  # PROCESS_LAUNCH
+    "3": "network",  # NETWORK_CONNECTION
+    "4": "common",  # STATUS_UNCATEGORIZED
+    "5": "process",  # PROCESS_TERMINATION
+    "6": "process",  # PROCESS_MODULE_LOAD
+    "7": "process",  # PROCESS_MODULE_LOAD
+    "8": "process",  # PROCESS_INJECTION
+    "9": "file",  # FILE_READ
+    "10": "process",  # PROCESS_OPEN
+    "11": "file",  # FILE_CREATION
+    "12": "registry",  # REGISTRY_UNCATEGORIZED
+    "13": "registry",  # REGISTRY_UNCATEGORIZED
+    "14": "registry",  # REGISTRY_UNCATEGORIZED
+    "15": "file",  # FILE_CREATION
+    "16": "common",  # STATUS_UPDATE
+    "17": "file",  # FILE_CREATION
+    "18": "file",  # FILE_OPEN
+    "19": "process",  # PROCESS_LAUNCH
+    "20": "process",  # PROCESS_LAUNCH
+    "21": "process",  # PROCESS_LAUNCH
+    "22": "network",  # NETWORK_DNS
+    "23": "file",  # FILE_DELETION
+    "24": "process",  # PROCESS_UNCATEGORIZED
+    "25": "process",  # PROCESS_TAMPERING
+    "26": "file",  # FILE_DELETION
+    "4624": "authentication",  # USER_LOGIN
+    "4625": "authentication",  # USER_LOGIN
+    "4688": "process",  # PROCESS_LAUNCH
+    "4663": None,  # FILE_ACCESS
+    "5156": "network",  # NETWORK_CONNECTION
+    "4656": None,  # FILE_ACCESS
+    "4660": None,  # FILE_DELETE
+    "4657": None,  # REGISTRY_CHANGE
+    "4697": None,  # SERVICE_INSTALL
+    "4720": "authentication",  # USER_CREATION
+    "4728": None,  # GROUP_MEMBER_ADD
+    "4732": None,  # GROUP_MEMBER_ADD
+    "4756": None,  # GROUP_MEMBER_ADD
+}
+
+# The field group for each event type, used for a rule's own `event_types` value, which names types rather than a log
+# source. Types not listed have no group of their own. 1.0.0's table, without its PROCESS_TAMPERING, which isn't a UDM
+# event type (#31).
+EVENT_TYPE_FIELD_GROUPS: dict[str, str] = {
+    "PROCESS_LAUNCH": "process",
+    "PROCESS_TERMINATION": "process",
+    "PROCESS_OPEN": "process",
+    "PROCESS_MODULE_LOAD": "process",
+    "PROCESS_INJECTION": "process",
+    "PROCESS_UNCATEGORIZED": "process",
+    "FILE_CREATION": "file",
+    "FILE_DELETION": "file",
+    "FILE_MODIFICATION": "file",
+    "FILE_READ": "file",
+    "FILE_COPY": "file",
+    "FILE_OPEN": "file",
+    "FILE_MOVE": "file",
+    "FILE_SYNC": "file",
+    "FILE_UNCATEGORIZED": "file",
+    "NETWORK_CONNECTION": "network",
+    "NETWORK_FLOW": "network",
+    "NETWORK_FTP": "network",
+    "NETWORK_DHCP": "network",
+    "NETWORK_DNS": "network",
+    "NETWORK_HTTP": "network",
+    "NETWORK_SMTP": "network",
+    "NETWORK_UNCATEGORIZED": "network",
+    "REGISTRY_CREATION": "registry",
+    "REGISTRY_MODIFICATION": "registry",
+    "REGISTRY_DELETION": "registry",
+    "REGISTRY_UNCATEGORIZED": "registry",
+    "USER_LOGIN": "authentication",
+    "USER_LOGOUT": "authentication",
+    "USER_CREATION": "authentication",
+    "USER_CHANGE_PASSWORD": "authentication",
+    "USER_CHANGE_PERMISSIONS": "authentication",
+    "USER_UNCATEGORIZED": "authentication",
+    "GENERIC_EVENT": "common",
+    "STATUS_UNCATEGORIZED": "common",
+    "STATUS_HEARTBEAT": "common",
+    "STATUS_STARTUP": "common",
+    "STATUS_SHUTDOWN": "common",
+    "STATUS_UPDATE": "common",
+}
+
+# The order in which the field groups of several event IDs win where they map the same field differently. `main`
+# merged them by sorting the IDs' event types by name and letting the first win (#3; 1.0.0 merged them in set order,
+# so its result depended on Python's string hashing). 1.0.0's event-ID types for each group start with the same word
+# (FILE_, NETWORK_, PROCESS_, REGISTRY_, STATUS_ for the common mappings, USER_ for authentication), so sorting the
+# types orders the groups as below.
+FIELD_GROUP_PRECEDENCE: tuple[str, ...] = ("file", "network", "process", "registry", "common", "authentication")
+
+
+def _ordered(field_groups: set[str]) -> tuple[str, ...]:
+    return tuple(sorted(field_groups, key=FIELD_GROUP_PRECEDENCE.index))
+
+
+def field_groups_for_event_types(event_types: frozenset[str] | set[str]) -> tuple[str, ...]:
+    """The field groups for a rule's own `event_types`, in sorted order of the types, so the alphabetically first
+    type's mappings win where two disagree (#3)."""
+    groups = [EVENT_TYPE_FIELD_GROUPS[name] for name in sorted(event_types) if name in EVENT_TYPE_FIELD_GROUPS]
+    return tuple(dict.fromkeys(groups))
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Which event IDs a rule requires, for the filter.
+# ---------------------------------------------------------------------------------------------------------------------
+
+
+def _plain_value(value: object) -> str | None:
+    """The value as text when it is a plain equality match (a number, or a string without wildcards or placeholders),
+    otherwise `None`. Strings are case-folded, because the backend compares strings without regard to case
+    (`nocase`).
+
+    Only the exact classes count, not subclasses: `SigmaTimestampPart` (from `|hour`, `|minute` and the like) is a
+    `SigmaNumber` that compares a part of the timestamp, and `SigmaCasedString` (`|cased`) compares with regard to
+    case."""
+    if type(value) is SigmaNumber:
+        return str(value.number)
+    if type(value) is SigmaString and not value.contains_special() and not value.contains_placeholder():
+        return value.to_plain(regex=True).casefold()
+    return None
+
+
+def _pinned_in(node: object, field: str) -> frozenset[str] | None:
+    """The values `field` must have for the condition tree `node` to match, or `None` if it doesn't pin the field."""
+    if isinstance(node, ConditionOR):
+        branches = [_pinned_in(arg, field) for arg in node.args]
+        if not branches or any(branch is None for branch in branches):
+            return None
+        return frozenset().union(*(branch for branch in branches if branch is not None))
+    if isinstance(node, ConditionAND):
+        branches = [branch for branch in (_pinned_in(arg, field) for arg in node.args) if branch is not None]
+        if not branches:
+            return None
+        return frozenset.intersection(*branches)
+    if isinstance(node, ConditionNOT):
+        return None
+    if isinstance(node, ConditionFieldEqualsValueExpression) and node.field == field:
+        value = _plain_value(node.value)
+        return None if value is None else frozenset({value})
+    return None
+
+
+def pinned_values(rule: SigmaRule, field: str) -> frozenset[str] | None:
+    """Return the values `field` must have for the rule to match, as text, or `None` if the rule doesn't pin them.
+
+    It walks the parsed condition (pySigma's `SigmaCondition.parse()`, which works on a copy of the parse tree and
+    builds new condition objects, so the rule's detections are not changed; it does set each detection item's
+    `parent`, which the backend's own parse sets again when it converts the rule):
+
+    - an OR pins the field only if every branch does, to the union of their values;
+    - an AND pins it to the values all its pinning branches share (an empty set if they share none);
+    - a NOT pins nothing, and neither does anything but a plain equality match: a number, or a string without
+      wildcards or placeholders (compared without regard to case, and returned case-folded). Modifiers such as
+      `|contains` add wildcards, and `|re` or `|cidr` give other types.
+
+    A rule with several conditions pins the field only if each of them does, to the union of their values. Section
+    names don't matter, and a list of maps, `1 of`, `all of` and `|all` are all covered, because pySigma expands
+    them into OR and AND before this walks the tree.
+    """
+    per_condition = [_pinned_in(condition.parse(), field) for condition in rule.detection.parsed_condition]
+    if not per_condition or any(values is None for values in per_condition):
+        return None
+    return frozenset().union(*(values for values in per_condition if values is not None))
+
+
+def _event_types_from_event_ids(rule: SigmaRule, service: str) -> frozenset[str] | None:
+    """The types for a Windows service from the event IDs the rule pins, when its log has a table here and every one
+    of them is in it; otherwise `None`."""
+    if service == "sysmon":
+        table: dict[str, frozenset[str]] | None = SYSMON_EVENT_IDS
+    elif service in CHANNEL_PROVIDERS:
+        table = WINEVTLOG_EVENT_TYPES.get(CHANNEL_PROVIDERS[service])
+    else:
+        table = None
+    if table is None:
+        return None
+    event_ids = pinned_values(rule, "EventID")
+    if event_ids and all(event_id in table for event_id in event_ids):
+        return frozenset().union(*(table[event_id] for event_id in event_ids))
+    return None
+
+
+def resolve_event_types(rule: SigmaRule) -> frozenset[str]:
+    """Return the event types for a rule's `metadata.event_type` filter, or an empty set for no filter.
+
+    The lookups are kept apart by kind (a category name is only looked up among categories, and so on), in this
+    order: a Windows category, a generic category, a Windows service by the event IDs its condition pins, the
+    service, the product.
+
+    Event IDs are read only for `product: windows` with `service: sysmon` (Google's WINDOWS_SYSMON table) or
+    `service: security` (its WINEVTLOG rows). Event IDs on any other log, with `product: windows` and no service, or
+    with `service: sysmon` and no product, give no type, where 1.0.0 looked them up in Sysmon's numbering whatever the
+    log (#46). If a pinned ID has no row in its log's table (#47), or the condition doesn't pin event IDs (#56), the
+    event IDs give nothing, and the service and product are looked up instead.
+    """
+    logsource = rule.logsource
+    category, service, product = logsource.category, logsource.service, logsource.product
+    if product == "windows" and category in WINDOWS_CATEGORIES:
+        return WINDOWS_CATEGORIES[category]
+    if category in GENERIC_CATEGORIES:
+        return GENERIC_CATEGORIES[category]
+    if (
+        product == "windows"
+        and service is not None
+        and (from_event_ids := _event_types_from_event_ids(rule, service)) is not None
+    ):
+        return from_event_ids
+    if service in SERVICES:
+        return SERVICES[service]
+    if product in PRODUCTS:
+        return PRODUCTS[product]
+    return NO_TYPES
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Which event IDs a rule names, for the field mappings: 1.0.0's search.
+# ---------------------------------------------------------------------------------------------------------------------
+
+
+def _known_event_ids(item: SigmaDetectionItem) -> list[str]:
+    """The values of an `EventID` item that are in `EVENT_ID_FIELD_GROUPS`, written as 1.0.0 wrote them
+    (`str(value.to_plain())`). A value with no plain form (1.0.0 raised an error for it) is skipped."""
+    if item.field != "EventID":
+        return []
+    values: list[SigmaType] = list(item.value)
+    return [
+        text
+        for value in values
+        if not isinstance(value, NoPlainConversionMixin) and (text := str(value.to_plain())) in EVENT_ID_FIELD_GROUPS
+    ]
+
+
+def _first_known_event_ids(detection: SigmaDetection) -> list[str]:
+    """1.0.0's search of one section: the known IDs of the first top-level `EventID` item that has any."""
+    for item in detection.detection_items:
+        if isinstance(item, SigmaDetectionItem) and (known := _known_event_ids(item)):
+            return known
+    return []
+
+
+def _nested_known_event_ids(detection: SigmaDetection) -> list[str]:
+    """The same search in every map of a list of maps, at any depth (#20)."""
+    found: list[str] = []
+    for item in detection.detection_items:
+        if isinstance(item, SigmaDetection):
+            found += _first_known_event_ids(item) + _nested_known_event_ids(item)
+    return found
+
+
+def _mapping_event_ids(rule: SigmaRule) -> list[str]:
+    """The event IDs 1.0.0 took field mappings from: in each section whose name starts with `sel`, the first top-level
+    `EventID` item with a known value. 1.0.0 ignored the condition and the other sections, and so does this, so that
+    the field mappings don't change. If that finds none, the `EventID` items inside lists of maps in those sections
+    count (#20), which 1.0.0 skipped."""
+    selections = [detection for name, detection in rule.detection.detections.items() if name.startswith("sel")]
+    found = [event_id for detection in selections for event_id in _first_known_event_ids(detection)]
+    if not found:
+        found = [event_id for detection in selections for event_id in _nested_known_event_ids(detection)]
+    return found
+
+
+def resolve_field_groups(rule: SigmaRule) -> tuple[str, ...]:
+    """Return the field groups for a rule's field mappings, chosen as 1.0.0 chose them except where #51 and #20 require
+    otherwise.
+
+    The log source's category, service and product are looked up in that order, each among names of its own kind
+    (#51). If none is known, the event IDs that `_mapping_event_ids` finds give the groups, merged in
+    `FIELD_GROUP_PRECEDENCE` order. This doesn't depend on the filter: a rule whose event IDs give no filter still gets
+    their field mappings.
+    """
+    logsource = rule.logsource
+    for name, table in (
+        (logsource.category, CATEGORY_FIELD_GROUPS),
+        (logsource.service, SERVICE_FIELD_GROUPS),
+        (logsource.product, PRODUCT_FIELD_GROUPS),
+    ):
+        if name is not None and name in table:
+            field_group = table[name]
+            return (field_group,) if field_group else ()
+    groups = {EVENT_ID_FIELD_GROUPS[event_id] for event_id in _mapping_event_ids(rule)}
+    return _ordered({group for group in groups if group is not None})
+
+
+def resolve_event_source(rule: SigmaRule) -> EventSource:
+    """The rule's filter types and its field groups, each decided on its own."""
+    return EventSource(resolve_event_types(rule), resolve_field_groups(rule))
+
+
+def all_event_type_entries() -> Iterator[tuple[str, frozenset[str]]]:
+    """Yield every entry of the event-type tables with a label naming the table and key."""
+    for name, table in (
+        ("SYSMON_EVENT_IDS", SYSMON_EVENT_IDS),
+        ("WINDOWS_CATEGORIES", WINDOWS_CATEGORIES),
+        ("GENERIC_CATEGORIES", GENERIC_CATEGORIES),
+        ("SERVICES", SERVICES),
+        ("PRODUCTS", PRODUCTS),
+    ):
+        for key, event_types in table.items():
+            yield f"{name}[{key!r}]", event_types
+    for provider, event_ids in WINEVTLOG_EVENT_TYPES.items():
+        for event_id, event_types in event_ids.items():
+            yield f"WINEVTLOG_EVENT_TYPES[{provider!r}][{event_id!r}]", event_types
+
+
+def all_field_group_entries() -> Iterator[tuple[str, str | None]]:
+    """Yield every entry of the field-group tables with a label naming the table and key."""
+    for name, table in (
+        ("CATEGORY_FIELD_GROUPS", CATEGORY_FIELD_GROUPS),
+        ("SERVICE_FIELD_GROUPS", SERVICE_FIELD_GROUPS),
+        ("PRODUCT_FIELD_GROUPS", PRODUCT_FIELD_GROUPS),
+        ("EVENT_ID_FIELD_GROUPS", EVENT_ID_FIELD_GROUPS),
+        ("EVENT_TYPE_FIELD_GROUPS", EVENT_TYPE_FIELD_GROUPS),
+    ):
+        for key, field_group in table.items():
+            yield f"{name}[{key!r}]", field_group
