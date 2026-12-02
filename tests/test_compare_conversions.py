@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import types
+from collections.abc import Iterator
 
 import pytest
 
@@ -203,7 +204,20 @@ def test_remove_worktree_quotes_paths_for_the_shell(
     ]
 
 
-def test_git_environment_drops_the_variables_git_lists(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.fixture
+def fresh_variable_list() -> Iterator[None]:
+    """Clear the cached ``git rev-parse --local-env-vars`` result before and after a test."""
+    cc.git_local_variables.cache_clear()
+    yield
+    cc.git_local_variables.cache_clear()
+
+
+def test_git_environment_drops_the_variables_git_lists(
+    monkeypatch: pytest.MonkeyPatch, fresh_variable_list: None
+) -> None:
+    # Real git runs here (`git rev-parse --local-env-vars`), so keep the host's config out of it.
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     for name in ("GIT_DIR", "GIT_IMPLICIT_WORK_TREE", "GIT_CONFIG_PARAMETERS", "GIT_SHALLOW_FILE", "GIT_COMMON_DIR"):
         monkeypatch.setenv(name, "set-by-a-hook")
     monkeypatch.setenv("GIT_EDITOR", "kept")
@@ -216,6 +230,42 @@ def test_git_environment_drops_the_variables_git_lists(monkeypatch: pytest.Monke
         & env.keys()
     )
     assert (env["GIT_EDITOR"], env["UNRELATED"]) == ("kept", "kept")
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (
+            subprocess.CalledProcessError(128, ["git"], stderr="fatal: simulated\n"),
+            "could not run `git rev-parse --local-env-vars`: fatal: simulated",
+        ),
+        (
+            FileNotFoundError(2, "No such file or directory", "git"),
+            "could not run git: [Errno 2] No such file or directory: 'git'",
+        ),
+    ],
+)
+def test_main_reports_when_git_cannot_list_its_variables(
+    error: Exception,
+    message: str,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def fail() -> frozenset[str]:
+        raise error
+
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    shutil.copy2(RULE, rules / RULE.name)
+    monkeypatch.setattr(cc, "git_local_variables", fail)
+    monkeypatch.setattr(sys, "argv", ["compare_conversions.py", str(rules)])
+
+    with pytest.raises(SystemExit) as exit_info:
+        cc.main()
+
+    assert exit_info.value.code == 2
+    assert capsys.readouterr().err.splitlines()[-1] == f"compare_conversions.py: error: {message}"
 
 
 def test_registered_path_finds_a_worktree_on_the_last_line(tmp_path: pathlib.Path) -> None:

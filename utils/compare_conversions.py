@@ -9,7 +9,7 @@ and lists every rule whose output differs.
     uvx --python 3.14 --from poetry==2.5.2 poetry run python utils/compare_conversions.py path/to/sigma/rules
 
 Use the SigmaHQ rule set (https://github.com/SigmaHQ/sigma, the ``rules/`` directory).
-Exit status: 0 when every result matches, 1 when any differ, 2 on a usage error, and
+Exit status: 0 when every result matches, 1 when any differ, 2 on a usage or setup error, and
 3 when a conversion run failed, so nothing could be compared. ``--report FILE`` saves
 both sets of results, and the environment each was made in, as JSON.
 
@@ -261,8 +261,10 @@ def main() -> int:
     repo = pathlib.Path(__file__).resolve().parent.parent
     try:
         git_local_variables()
-    except (OSError, subprocess.CalledProcessError) as error:
-        parser.error(f"could not run `git rev-parse --local-env-vars`: {error}")
+    except subprocess.CalledProcessError as error:
+        parser.error(f"could not run `git rev-parse --local-env-vars`: {error.stderr.strip() or error}")
+    except OSError as error:
+        parser.error(f"could not run git: {error}")
     try:
         git("rev-parse", "--git-dir", cwd=repo)
     except subprocess.CalledProcessError:

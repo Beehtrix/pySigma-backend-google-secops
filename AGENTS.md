@@ -174,7 +174,8 @@ third. Read the detail page, not only an overview, because overviews leave out e
   - **What it compares:** it converts every rule in both output formats twice, once with the code of the `--base`
     revision and once with your working directory, uncommitted changes included. It lists every conversion that
     differs. Explain every difference in the PR.
-  - **Exit status:** 0 when everything matches, 1 when anything differs, 2 for a usage error, and 3 when a conversion
+  - **Exit status:** 0 when everything matches, 1 when anything differs, 2 for a usage or setup error (for example, git
+    missing), and 3 when a conversion
     run failed, so nothing was compared.
   - **Base revision:** the default is `origin/main`, so fetch first. A local `main` may be out of date. The script
     prints the commit it compared against.
