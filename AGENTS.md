@@ -312,6 +312,13 @@ These apply to all Python code in the repository, including tests and `utils/`.
   - publishes to PyPI through trusted publishing (environment `pypi`);
   - attaches the wheel and sdist to the release.
 - Before tagging, replace `(unreleased)` in the top `CHANGELOG.md` heading with the release date.
+- **Before tagging the first release (2.0.0),** in a PR of its own, remove the pre-release exceptions to the
+  private security process, so vulnerabilities go through security advisories from then on:
+  - in this file, the "What happens next" sub-bullet of step 1 of "Bugs found along the way get their own issue",
+    and the "Public or private" bullet in the security triage profile's "Supported versions";
+  - in `SECURITY.md`, the paragraph of "Disclosure process" that begins "Until the first release";
+  - "No release of this fork has been published yet" in both files, which then names the first release instead;
+  - this bullet.
 - Every release needs the maintainer's explicit permission.
 
 ## Security triage profile
