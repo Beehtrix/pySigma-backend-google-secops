@@ -89,7 +89,10 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   `YaraLPostprocessingTransformation` wraps the query in the rule template.
 - `sigma/pipelines/secops/`:
   - `transformations.py`: the pipeline's transformations;
-  - `postprocessing.py`: the `metadata.event_type` prefix and the YARA-L rule template;
+  - `postprocessing.py`: the `metadata.event_type` prefix and the YARA-L rule template, with the rule name built by
+    `_rule_name` and each `meta:` line written by `_meta_line`;
+  - `quoting.py`: `quoted_string`, which writes text between double quotes for both the backend and the YARA-L
+    `meta:` block, and `LINE_BREAK_CHARS`. It imports nothing from the backend, so the pipeline modules can use it;
   - `mappings.py`: field mappings;
   - `utils.py`: event-type lookups;
   - `validators.py`: UDM field-name checks;
@@ -133,8 +136,11 @@ third. Read the detail page, not only an overview, because overviews leave out e
     [expressions and operators](https://docs.cloud.google.com/chronicle/docs/yara-l/expressions), and the
     [meta section](https://docs.cloud.google.com/chronicle/docs/yara-l/meta-syntax).
   - Where the documentation doesn't answer a question, say so and treat the behaviour as unverified rather than
-    guessing. Two known open questions: whether YARA-L accepts `!=` with a `/regex/` literal, and which characters a
-    rule name may contain. Only a test on a SecOps tenant settles them.
+    guessing. Known open questions: whether YARA-L accepts `!=` with a `/regex/` literal; which characters a rule
+    name may contain and how long it may be (the backend writes only lower-case ASCII letters, digits and `_`,
+    starting with a letter or `_`, and whether SecOps requires or accepts exactly that is untested); whether the
+    `\"` and `\\` escapes work inside `meta:` strings; and whether `//` inside a quoted string is read as a comment.
+    Only a test on a SecOps tenant settles them.
 - **Sigma** (the input format): the [Sigma specification](https://github.com/SigmaHQ/sigma-specification), in
   particular
   [rules](https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md),
@@ -297,7 +303,8 @@ These rules come from bugs that reviews found in this package.
   whether a pattern is valid is a different question from whether it can sit safely between `/` delimiters.
   `_regex_literal`, the only code that writes the `/` delimiters, makes its own checks (listed under "Escaping" in
   the security profile) rather than trusting every caller; add a check there when a new way to break the delimiters
-  is found.
+  is found. `quoted_string` does the same for double quotes: it rejects line breaks itself, so a value pySigma
+  didn't clean, such as an `id` from a rule parsed with `collect_errors=True`, can't start a new line.
 - **Before writing that a code path puts no rule text into the output, trace the value through the parser that
   made it.** CIDR values looked like they wrote no text from the rule, but Python's `ipaddress` keeps an IPv6 scope
   ID (`%...`) of almost any characters in `str(network)` (#38).
@@ -350,8 +357,7 @@ These rules come from bugs that reviews found in this package.
 - **Before tagging the first release (2.0.0):**
   - Fix the known public security issues (the profile's "Known public issues"), or ask the maintainer whether to
     release with any of them unfixed. Then update the "Known public issues" entries in this file and in
-    `SECURITY.md` to match, and the profile's "YARA-L rule names and `meta:` values aren't escaped" bullet once
-    AttackIQ#11 and #12 are fixed.
+    `SECURITY.md` to match.
   - In a PR of its own, merged just before tagging, remove the pre-release exceptions to the private security
     process, so vulnerabilities go through security advisories from then on:
     - in this file, the "What happens next" sub-bullet of step 1 of "Handle bugs found along the way", and the
@@ -413,7 +419,8 @@ These rules come from bugs that reviews found in this package.
   `transformations.py`.
 - **Escaping:** the code that writes text from a rule's values into the query, all in
   `sigma/backends/secops/secops.py` unless noted (the same list is in a comment above the helpers there):
-  - a string value without wildcards: `_string_literal`, a double-quoted string escaping `\` and `"`;
+  - a string value without wildcards: `_string_literal`, a double-quoted string escaping `\` and `"`, written by
+    `quoted_string` (`sigma/pipelines/secops/quoting.py`);
   - a string value with wildcards: `_regex_body`, which escapes regex special characters and `/`, and `_anchored`,
     which adds `^` and `$` where the value has no leading or trailing `*`;
   - one value of a value list: `SecOpsBackend.convert_value_for_in_expression` (wildcard values through
@@ -428,13 +435,13 @@ These rules come from bugs that reviews found in this package.
   pattern and one starting with `*`, which would be written as the comment starts `//` and `/*`, and one ending in an
   odd number of backslashes, whose last backslash would escape the closing `/` (a guard that no current caller needs,
   because every backslash is already doubled; a `/` inside the pattern is still escaped by the caller).
-  `_regex_literal`, `_string_literal` and the CIDR conversion reject values containing a character in
-  `LINE_BREAK_CHARS`: every character Python's `str.splitlines()` treats as a line boundary (U+000A to U+000D, U+001C
-  to U+001E, U+0085, U+2028 and U+2029). `_regex_literal` checks for a line break before the trailing backslash, so a
-  pattern with both reports the line break. Google doesn't document which characters SecOps treats as the end of a
-  line. Keywords (values without a field) raise `NotImplementedError`. Google doesn't document how to write `/` inside
-  a regex; the backend writes
-  `\/`, which only a test on a SecOps tenant can confirm.
+  `_regex_literal`, `quoted_string` and the CIDR conversion reject values containing a character in
+  `LINE_BREAK_CHARS` (in `quoting.py`): every character Python's `str.splitlines()` treats as a line boundary
+  (U+000A to U+000D, U+001C to U+001E, U+0085, U+2028 and U+2029). `_regex_literal` checks for a line break
+  before the trailing backslash, so a pattern with both reports the line break. Google doesn't document which
+  characters SecOps treats as the end of a line. Keywords (values without a field) raise `NotImplementedError`.
+  Google doesn't document how to write `/` inside a regex; the backend writes `\/`, which only a test on a SecOps
+  tenant can confirm.
 - **Field names:** the backend writes field names into the query without quoting or escaping, because Google's
   UDM search and YARA-L documentation describe no way to quote one. Two checks keep a field name from adding query
   structure:
@@ -457,7 +464,17 @@ These rules come from bugs that reviews found in this package.
   (`SetRuleEventTypeFromLogsourceTransformation`), and `PrependMetadataPostprocessingTransformation` checks each name
   against `[A-Z0-9_]+` again before writing it. Event types the pipeline derives itself aren't checked against the enum
   ([#31](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/31)).
-- **YARA-L rule names and `meta:` values aren't escaped** (`postprocessing.py`): see the known public issues below.
+- **YARA-L rule names and `meta:` values** (`YaraLPostprocessingTransformation` in `postprocessing.py`):
+  - `_meta_line` is the only code that writes a `meta:` value. It writes `str()` of the value through
+    `quoted_string`, so `\` and `"` are escaped and a line break raises `SigmaFeatureNotSupportedByBackendError`.
+    List fields (references, tags, false positives) are joined with `", "` first. The keys are fixed names.
+  - `_rule_name` builds the rule name from the title: lower-cased, each run of characters other than ASCII letters,
+    digits and `_` replaced by one `_`, and `_` removed from both ends. It adds `sigma_` in front when the result is
+    empty, starts with a digit or has no `_` (a one-word name could be a YARA-L keyword). The name always matches
+    `[a-z_][a-z0-9_]*`. A title that isn't a string raises `SigmaTransformationError`.
+  - Not yet confirmed on a SecOps tenant: whether `\"` and `\\` work inside `meta:` strings (Google documents them
+    for quoted strings in search and expressions, but the meta section page doesn't mention escapes), whether `//`
+    inside a quoted string is read as a comment, and the characters and length a rule name may have.
 
 ### Earlier advisories
 
@@ -468,11 +485,7 @@ These rules come from bugs that reviews found in this package.
   these follow step 1 of "Handle bugs found along the way".)
   - every issue in this repository labelled
     [`security`](https://github.com/seanthegeek/pySigma-backend-google-secops/issues?q=label%3Asecurity) that is
-    still open or was closed without a fix (a bug that came back after a fix is a new report, as above);
-  - [AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11): YARA-L rule names keep the title's
-    punctuation, including quotes and braces;
-  - [AttackIQ#12](https://github.com/AttackIQ/pySigma-backend-secops/issues/12): YARA-L `meta:` values don't escape
-    double quotes.
+    still open or was closed without a fix (a bug that came back after a fix is a new report, as above).
 
 ### Validation setup
 

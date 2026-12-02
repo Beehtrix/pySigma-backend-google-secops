@@ -34,16 +34,9 @@ These are not treated as vulnerabilities:
   [pySigma](https://github.com/SigmaHQ/pySigma) or [sigma-cli](https://github.com/SigmaHQ/sigma-cli) project, not
   in a public issue.
 
-Some security issues are already known and tracked in public, so there's no need to report them again while
-they're unfixed:
-
-- every issue in this repository labelled
-  [`security`](https://github.com/seanthegeek/pySigma-backend-google-secops/issues?q=label%3Asecurity) that is
-  still open or was closed without a fix;
-- YARA-L rule names keep the title's punctuation, including quotes and braces
-  ([AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11));
-- YARA-L `meta:` values don't escape double quotes
-  ([AttackIQ#12](https://github.com/AttackIQ/pySigma-backend-secops/issues/12)).
+Some security issues are already known and tracked in public: every issue in this repository labelled
+[`security`](https://github.com/seanthegeek/pySigma-backend-google-secops/issues?q=label%3Asecurity) that is still
+open or was closed without a fix. There's no need to report them again while they're unfixed.
 
 A new way to trigger one of these, or one that comes back after a fix, is new information, so please report it
 privately.

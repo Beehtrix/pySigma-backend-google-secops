@@ -1,11 +1,19 @@
 import re
 
-from sigma.exceptions import SigmaTransformationError
+from sigma.exceptions import SigmaRuleLocation, SigmaTransformationError
+from sigma.pipelines.secops.quoting import quoted_string
 from sigma.processing.postprocessing import QueryPostprocessingTransformation
 from sigma.rule import SigmaRule
 
 # UDM event type names are upper-case letters, digits and underscores only.
 _EVENT_TYPE_NAME = re.compile(r"[A-Z0-9_]+")
+
+# Characters a YARA-L rule name is built from. Google's YARA-L documentation gives no character
+# set for rule names, only examples such as "rule DailyFailedLoginAttempts"
+# (https://docs.cloud.google.com/chronicle/docs/yara-l/getting-started), so the name is limited
+# to lower-case ASCII letters, digits and underscores, starting with a letter or underscore.
+_RULE_NAME_OTHER_CHARS = re.compile(r"[^a-z0-9_]+")
+_RULE_NAME_PREFIX = "sigma_"
 
 
 class PrependMetadataPostprocessingTransformation(QueryPostprocessingTransformation):
@@ -43,36 +51,44 @@ class PrependMetadataPostprocessingTransformation(QueryPostprocessingTransformat
 
 
 class YaraLPostprocessingTransformation(QueryPostprocessingTransformation):
+    """Wrap a query in a YARA-L 2.0 rule: the rule name, a meta: block, events: and condition:.
+
+    Apart from the query, which the backend has already written, text from the rule reaches the
+    output in two places only: the rule name, built by _rule_name, and the meta values, each
+    written by _meta_line.
+    """
+
     def apply(self, rule: SigmaRule, query: str) -> str:  # type: ignore
+        name = self._rule_name(rule.title, rule.source)
+
         # Split the query into lines and remove any leading/trailing whitespace
         query_lines = [line.strip() for line in query.split("\n") if line.strip()]
 
         # Join the lines with proper indentation
         indented_query = "\n    ".join(query_lines)
 
-        meta_lines = [f'    title = "{rule.title}"']
-
+        meta: list[tuple[str, object]] = [("title", rule.title)]
         if rule.id:
-            meta_lines.append(f'    id = "{rule.id}"')
+            meta.append(("id", rule.id))
         if rule.description:
-            meta_lines.append(f'    description = "{rule.description}"')
+            meta.append(("description", rule.description))
         if rule.author:
-            meta_lines.append(f'    author = "{rule.author}"')
+            meta.append(("author", rule.author))
         if rule.references:
-            meta_lines.append(f'    reference = "{", ".join(rule.references)}"')
+            meta.append(("reference", ", ".join(str(item) for item in rule.references)))
         if rule.date:
-            meta_lines.append(f'    date = "{rule.date}"')
+            meta.append(("date", rule.date))
         if rule.tags:
-            meta_lines.append(f'    tags = "{", ".join(str(tag) for tag in rule.tags)}"')
+            meta.append(("tags", ", ".join(str(tag) for tag in rule.tags)))
         if rule.level:
-            meta_lines.append(f'    severity = "{rule.level}"')
+            meta.append(("severity", rule.level))
         if rule.falsepositives:
-            meta_lines.append(f'    falsepositives = "{", ".join(rule.falsepositives)}"')
+            meta.append(("falsepositives", ", ".join(str(item) for item in rule.falsepositives)))
 
-        meta_block = "\n".join(meta_lines)
+        meta_block = "\n".join(self._meta_line(key, value, rule.source) for key, value in meta)
 
         return f"""
-rule {rule.title.lower().replace(" ", "_")} {{
+rule {name} {{
   meta:
 {meta_block}
 
@@ -83,3 +99,32 @@ rule {rule.title.lower().replace(" ", "_")} {{
     $event1
 }}
     """
+
+    @staticmethod
+    def _meta_line(key: str, value: object, source: SigmaRuleLocation | None) -> str:
+        """Write one line of the meta: block. This is the only code that writes a meta value.
+
+        Google's meta section documentation says each line defines a key-value pair
+        (https://docs.cloud.google.com/chronicle/docs/yara-l/meta-syntax), so the value is
+        written with str() as one double-quoted string, escaped by quoted_string, which also
+        rejects line breaks. The keys are fixed names chosen by this class.
+        """
+        return f"    {key} = {quoted_string(str(value), source)}"
+
+    @staticmethod
+    def _rule_name(title: object, source: SigmaRuleLocation | None) -> str:
+        """Build the YARA-L rule name from the rule title.
+
+        The title is lower-cased, every run of characters other than ASCII letters, digits and
+        "_" becomes one "_", and "_" is removed from both ends. "sigma_" is put in front if
+        the result is empty, starts with a digit, or has no "_": a one-word name could be a
+        YARA-L keyword, which "cannot be used as identifiers for queries", and Google's keyword
+        list "is not exhaustive" (https://docs.cloud.google.com/chronicle/docs/yara-l/expressions).
+        The result always matches [a-z_][a-z0-9_]*.
+        """
+        if not isinstance(title, str):
+            raise SigmaTransformationError(f"Rule title {title!r} isn't a string", source=source)
+        name = _RULE_NAME_OTHER_CHARS.sub("_", title.lower()).strip("_")
+        if not name or name[0].isdigit() or "_" not in name:
+            name = _RULE_NAME_PREFIX + name
+        return name
