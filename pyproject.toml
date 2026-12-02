@@ -1,10 +1,10 @@
 [tool.poetry]
-name = "pySigma-backend-secops"
-version = "1.0.1"
+name = "pySigma-backend-google-secops"
+version = "1.1.0"
 description = "pySigma Google SecOps Backend"
-authors = ["Stephen Lincoln <stephen@detections.ai>"]
+authors = ["Stephen Lincoln <stephen@detections.ai>", "Sean Whalen"]
 license = "LGPL-3.0-only"
-repository = "https://github.com/AttackIQ/pySigma-backend-secops"
+repository = "https://github.com/seanthegeek/pySigma-backend-secops"
 packages = [
     { include = "sigma" }
 ]
