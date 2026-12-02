@@ -487,3 +487,122 @@ def test_changing_the_callers_object_after_the_first_conversion_has_no_effect(co
         own_value.clear()
         own_value.add("NETWORK_CONNECTION")
     assert SecOpsBackend(secops_udm_pipeline()).convert_rule(rule) == [expected]
+
+
+# A rule with no event type (a log source the pipeline doesn't map) gets no metadata.event_type prefix: #4. An empty
+# prefix used to be written as "() AND (...)", which is not valid UDM search.
+UNMAPPED = """
+title: t
+status: test
+logsource: {{category: nothing_mapped, product: nothing_mapped}}
+detection:
+    {detection}
+"""
+UNMAPPED_SELECTION = "sel: {principal.hostname: h}\n    condition: sel"
+UNMAPPED_OR = "sel1: {principal.hostname: a}\n    sel2: {principal.ip: 1.2.3.4}\n    condition: sel1 or sel2"
+
+
+def _convert_source(source: str, output_format: str, prepend_metadata: bool) -> list[str]:
+    backend = SecOpsBackend(secops_udm_pipeline(prepend_metadata=prepend_metadata))
+    return backend.convert(SigmaCollection.from_yaml(source), output_format)
+
+
+def test_unmapped_log_source_writes_no_prefix_in_the_default_format():
+    source = UNMAPPED.format(detection=UNMAPPED_SELECTION)
+    assert _convert_source(source, "default", True) == ['principal.hostname = "h" nocase']
+
+
+def test_unmapped_log_source_with_a_top_level_or_writes_no_prefix():
+    source = UNMAPPED.format(detection=UNMAPPED_OR)
+    assert _convert_source(source, "default", True) == [
+        'principal.hostname = "a" nocase OR principal.ip = "1.2.3.4" nocase'
+    ]
+
+
+YARA_L_NO_TYPE_TEMPLATE = (
+    '\nrule sigma_t {{\n  meta:\n    rule_name = "t"\n\n  events:\n    {events}\n\n  condition:\n    $event1\n}}\n    '
+)
+
+
+@pytest.mark.parametrize(
+    ("detection", "output_format", "expected"),
+    [
+        pytest.param(
+            UNMAPPED_SELECTION,
+            "default",
+            ['principal.hostname = "h" nocase'],
+            id="selection-default",
+        ),
+        pytest.param(
+            UNMAPPED_SELECTION,
+            "yara_l",
+            [YARA_L_NO_TYPE_TEMPLATE.format(events='$event1.principal.hostname = "h" nocase')],
+            id="selection-yara_l",
+        ),
+        pytest.param(
+            UNMAPPED_OR,
+            "default",
+            ['principal.hostname = "a" nocase OR principal.ip = "1.2.3.4" nocase'],
+            id="or-default",
+        ),
+        pytest.param(
+            UNMAPPED_OR,
+            "yara_l",
+            [
+                YARA_L_NO_TYPE_TEMPLATE.format(
+                    events='$event1.principal.hostname = "a" nocase OR $event1.principal.ip = "1.2.3.4" nocase'
+                )
+            ],
+            id="or-yara_l",
+        ),
+    ],
+)
+def test_no_event_types_gives_the_same_output_as_prepend_metadata_false(detection, output_format, expected):
+    source = UNMAPPED.format(detection=detection)
+    assert _convert_source(source, output_format, False) == expected
+    assert _convert_source(source, output_format, True) == expected
+
+
+# The shape behind the 63 SigmaHQ rules that used to get "() AND": a Windows service log source with an EventID
+# that the pipeline maps to no event type.
+UNMAPPED_EVENT_ID = """
+title: t
+status: test
+logsource: {product: windows, service: application}
+detection:
+    sel: {EventID: 99999, principal.hostname: h}
+    condition: sel
+"""
+
+
+@pytest.mark.parametrize("prepend_metadata", [True, False])
+def test_windows_service_with_an_unmapped_event_id_writes_no_prefix(prepend_metadata):
+    assert _convert_source(UNMAPPED_EVENT_ID, "default", prepend_metadata) == [
+        'metadata.product_event_type = 99999 AND principal.hostname = "h" nocase'
+    ]
+    assert _convert_source(UNMAPPED_EVENT_ID, "yara_l", prepend_metadata) == [
+        YARA_L_NO_TYPE_TEMPLATE.format(
+            events='$event1.metadata.product_event_type = 99999 AND $event1.principal.hostname = "h" nocase'
+        )
+    ]
+
+
+def test_unmapped_log_source_yara_l_has_no_event_type_line():
+    source = UNMAPPED.format(detection=UNMAPPED_SELECTION)
+    assert _convert_source(source, "yara_l", True) == [
+        '\nrule sigma_t {\n  meta:\n    rule_name = "t"\n\n  events:\n    $event1.principal.hostname = "h" nocase'
+        "\n\n  condition:\n    $event1\n}\n    "
+    ]
+
+
+@pytest.mark.parametrize("output_format", ["default", "yara_l"])
+def test_a_typed_rule_still_gets_its_prefix(output_format):
+    expected = {
+        "default": ['(metadata.event_type = "PROCESS_LAUNCH") AND (principal.hostname = "x" nocase)'],
+        "yara_l": [
+            '\nrule sigma_t {\n  meta:\n    rule_name = "t"\n\n  events:\n'
+            '    $event1.metadata.event_type = "PROCESS_LAUNCH"\n    $event1.principal.hostname = "x" nocase'
+            "\n\n  condition:\n    $event1\n}\n    "
+        ],
+    }[output_format]
+    assert _convert("PROCESS_LAUNCH", output_format) == expected
