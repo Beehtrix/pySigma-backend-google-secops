@@ -343,8 +343,8 @@ These apply to all Python code in the repository, including tests and `utils/`.
     - the start of `convert_condition_field_eq_val`, because pySigma's `convert_condition_field_eq_val_cidr` writes
       the field name without calling `escape_and_quote_field`;
     - `convert_condition_as_in_expression` and `convert_condition_as_in_not_expression`, which check the name before
-      building a list of values. They exist so that an error for a bad name in a list says which rule file it came
-      from; the `escape_and_quote_field` override has no way to know that.
+      building a list of values. These checks exist so that an error for a bad name in a list says which rule file
+      it came from; the `escape_and_quote_field` override has no way to know that.
 - **YARA-L rule names and `meta:` values aren't escaped** (`postprocessing.py`): see the known public issues below.
 
 ### Earlier advisories
