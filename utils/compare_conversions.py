@@ -1,23 +1,27 @@
 """Check that a change doesn't alter the queries this backend generates.
 
 Converts every Sigma rule under a directory twice, in both output formats: once with
-the code of a base git revision (default ``main``) and once with the code in your
-working directory, uncommitted changes included. Then it compares the results and
-lists every rule whose output differs.
+the code of a base git revision (default ``origin/main``) and once with the code in
+your working directory, uncommitted changes included. Then it compares the results
+and lists every rule whose output differs.
 
+    git fetch origin
     uvx --python 3.14 --from poetry==2.5.2 poetry run python utils/compare_conversions.py path/to/sigma/rules
 
 Use the SigmaHQ rule set (https://github.com/SigmaHQ/sigma, the ``rules/`` directory).
-The script exits 0 when every result matches, 1 when any differ, and 2 on a usage
-error. ``--report FILE`` saves both sets of results as JSON for a closer look.
+Exit status: 0 when every result matches, 1 when any differ, 2 on a usage error, and
+3 when a conversion run failed, so nothing could be compared. ``--report FILE`` saves
+both sets of results, and the environment each was made in, as JSON.
 
 How it keeps the comparison fair:
 
 - The base revision is checked out into a temporary git worktree, so your own
-  checkout is never switched or modified.
+  checkout is never switched or modified. The worktree is removed afterwards, also
+  on Ctrl-C, SIGTERM or SIGHUP.
 - Both conversions run in child processes of the same Python, with the same
-  installed dependencies, each loading the backend from its own tree. A child
-  refuses to run if the backend it loaded comes from anywhere else.
+  installed dependencies, each loading the package from its own tree. A child
+  refuses to run if any of the package's modules came from anywhere else, and
+  records the Python and pySigma versions it actually used.
 - The script sets PYTHONHASHSEED for the children itself, because the order of
   ``metadata.event_type`` alternatives depends on string hashing
   (https://github.com/seanthegeek/pySigma-backend-secops/issues/3).
@@ -27,35 +31,53 @@ change to dependency versions is not compared by this script.
 """
 
 import argparse
-import importlib.metadata
 import json
 import os
 import pathlib
-import platform
+import signal
 import subprocess
 import sys
 import tempfile
+from types import FrameType
 
 HASH_SEED = "0"
 OUTPUT_FORMATS = ("default", "yara_l")
+PACKAGE_PREFIXES = ("sigma.backends.secops", "sigma.pipelines.secops")
+
+EXIT_MATCH = 0
+EXIT_DIFFERENT = 1
+EXIT_USAGE = 2  # argparse's own exit status for usage errors
+EXIT_FAILED = 3
 
 
-def convert_tree(code_root: pathlib.Path, rules_dir: pathlib.Path) -> dict[str, list[str] | str]:
-    """Convert every ``*.yml`` rule file under ``rules_dir`` with the backend in ``code_root``.
+def check_loaded_from(code_root: pathlib.Path) -> str:
+    """Make sure every loaded module of this package comes from ``code_root``; return the backend's location."""
+    root = code_root.resolve()
+    for name, module in list(sys.modules.items()):
+        if not name.startswith(PACKAGE_PREFIXES):
+            continue
+        location = getattr(module, "__file__", None)
+        if location is None or root not in pathlib.Path(location).resolve().parents:
+            raise SystemExit(f"{name} was loaded from {location}, not from {code_root}")
+    return str(pathlib.Path(sys.modules["sigma.backends.secops"].__file__ or "").resolve().parent)
 
-    Runs inside a child process whose PYTHONPATH starts with ``code_root``. Keys are
-    ``"<path relative to rules_dir>:<format>"``; a value is the list of generated
+
+def convert_tree(code_root: pathlib.Path, rules_dir: pathlib.Path) -> dict[str, object]:
+    """Convert every ``*.yml`` rule file under ``rules_dir`` with the package in ``code_root``.
+
+    Runs inside a child process whose PYTHONPATH starts with ``code_root``. Returns the
+    environment the conversions ran in and the results, keyed by
+    ``"<path relative to rules_dir>:<format>"``. A result is the list of generated
     queries, or a string starting with ``"ERROR "`` when reading or converting failed.
     """
-    import sigma.backends.secops
+    import importlib.metadata
+    import platform
+
     from sigma.backends.secops import SecOpsBackend
     from sigma.collection import SigmaCollection
     from sigma.pipelines.secops import secops_udm_pipeline
 
-    loaded_from = pathlib.Path(sigma.backends.secops.__file__).resolve()
-    if code_root.resolve() not in loaded_from.parents:
-        raise SystemExit(f"loaded the backend from {loaded_from}, not from {code_root}")
-
+    check_loaded_from(code_root)
     results: dict[str, list[str] | str] = {}
     for path in sorted(p for p in rules_dir.rglob("*.yml") if p.is_file()):
         name = path.relative_to(rules_dir).as_posix()
@@ -71,17 +93,23 @@ def convert_tree(code_root: pathlib.Path, rules_dir: pathlib.Path) -> dict[str, 
                 )
             except Exception as error:  # noqa: BLE001 - deliberate: record every failure and keep going
                 results[f"{name}:{output_format}"] = f"ERROR {type(error).__name__}: {error}"
-    return results
+    environment = {
+        "python": platform.python_version(),
+        "pysigma": importlib.metadata.version("pysigma"),
+        # Checked again after converting, so modules imported during conversion count too.
+        "package_loaded_from": check_loaded_from(code_root),
+    }
+    return {"environment": environment, "results": results}
 
 
-def run_child(code_root: pathlib.Path, rules_dir: pathlib.Path, output: pathlib.Path) -> None:
-    """Convert the rules with the backend in ``code_root`` in a fresh Python process."""
+def run_child(code_root: pathlib.Path, rules_dir: pathlib.Path, output: pathlib.Path) -> dict[str, object]:
+    """Convert the rules with the package in ``code_root`` in a fresh Python process."""
     env = dict(os.environ)
     env["PYTHONHASHSEED"] = HASH_SEED
     env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(code_root), env.get("PYTHONPATH")]))
-    # -s keeps user site-packages out; the environment's own site-packages stay available.
-    command = [sys.executable, "-s", __file__, "--child", str(code_root), str(rules_dir), str(output)]
+    command = [sys.executable, __file__, "--child", str(code_root), str(rules_dir), str(output)]
     subprocess.run(command, env=env, check=True)
+    return json.loads(output.read_text(encoding="utf-8"))
 
 
 def git(*args: str, cwd: pathlib.Path) -> str:
@@ -89,15 +117,20 @@ def git(*args: str, cwd: pathlib.Path) -> str:
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
+def raise_on_signal(signum: int, frame: FrameType | None) -> None:
+    """Turn SIGTERM and SIGHUP into an exception, so the worktree cleanup still runs."""
+    raise SystemExit(128 + signum)
+
+
 def main() -> int:
     if len(sys.argv) == 5 and sys.argv[1] == "--child":
         code_root, rules_dir, output = (pathlib.Path(arg) for arg in sys.argv[2:])
         output.write_text(json.dumps(convert_tree(code_root, rules_dir), sort_keys=True), encoding="utf-8")
-        return 0
+        return EXIT_MATCH
 
     parser = argparse.ArgumentParser(description="Check that a change doesn't alter the generated queries.")
     parser.add_argument("rules_dir", type=pathlib.Path, help="directory of Sigma rules (searched recursively)")
-    parser.add_argument("--base", default="main", help="git revision to compare against (default: main)")
+    parser.add_argument("--base", default="origin/main", help="git revision to compare against (default: origin/main)")
     parser.add_argument("--report", type=pathlib.Path, help="also save both sets of results to this JSON file")
     args = parser.parse_args()
 
@@ -106,14 +139,22 @@ def main() -> int:
         parser.error(f"{args.rules_dir} is not a directory")
     if not any(p.is_file() for p in rules_dir.rglob("*.yml")):
         parser.error(f"no *.yml files found under {args.rules_dir}")
-    if args.report is not None and not args.report.parent.is_dir():
-        parser.error(f"the directory for {args.report} doesn't exist")
+    if args.report is not None and (args.report.is_dir() or not args.report.parent.is_dir()):
+        parser.error(f"{args.report} must be a file name in an existing directory")
 
     repo = pathlib.Path(__file__).resolve().parent.parent
     try:
+        git("rev-parse", "--git-dir", cwd=repo)
+    except subprocess.CalledProcessError:
+        parser.error(f"{repo} is not a git repository")
+    try:
         base_commit = git("rev-parse", "--verify", "--quiet", f"{args.base}^{{commit}}", cwd=repo)
     except subprocess.CalledProcessError:
-        parser.error(f"{args.base!r} is not a git revision in {repo}")
+        parser.error(f"{args.base!r} is not a git revision here; run `git fetch origin`, or pass --base")
+
+    signal.signal(signal.SIGTERM, raise_on_signal)
+    if hasattr(signal, "SIGHUP"):  # not available on Windows
+        signal.signal(signal.SIGHUP, raise_on_signal)
 
     with tempfile.TemporaryDirectory() as scratch_name:
         scratch = pathlib.Path(scratch_name)
@@ -121,30 +162,34 @@ def main() -> int:
         git("worktree", "add", "--detach", str(base_tree), base_commit, cwd=repo)
         try:
             print(f"Converting with {args.base} ({base_commit[:12]})...", file=sys.stderr)
-            run_child(base_tree, rules_dir, scratch / "base.json")
+            base = run_child(base_tree, rules_dir, scratch / "base.json")
             print("Converting with the working directory...", file=sys.stderr)
-            run_child(repo, rules_dir, scratch / "head.json")
+            head = run_child(repo, rules_dir, scratch / "head.json")
+        except subprocess.CalledProcessError as error:
+            tree = "the working directory" if str(repo) in error.cmd else args.base
+            print(f"The conversion with {tree} failed (see above), so nothing was compared.", file=sys.stderr)
+            return EXIT_FAILED
         finally:
             git("worktree", "remove", "--force", str(base_tree), cwd=repo)
-        base = json.loads((scratch / "base.json").read_text(encoding="utf-8"))
-        head = json.loads((scratch / "head.json").read_text(encoding="utf-8"))
 
     if args.report is not None:
         report = {
-            "environment": {"python": platform.python_version(), "pysigma": importlib.metadata.version("pysigma")},
-            "base": {"revision": args.base, "commit": base_commit, "results": base},
-            "working_directory": {"results": head},
+            "base": {"revision": args.base, "commit": base_commit, **base},
+            "working_directory": head,
         }
         args.report.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
-    changed = sorted(key for key in base.keys() | head.keys() if base.get(key) != head.get(key))
+    base_results: dict[str, object] = base["results"]  # type: ignore[assignment]
+    head_results: dict[str, object] = head["results"]  # type: ignore[assignment]
+    keys = base_results.keys() | head_results.keys()
+    changed = sorted(key for key in keys if base_results.get(key) != head_results.get(key))
     for key in changed:
         print(f"differs: {key}")
     if changed:
-        print(f"{len(changed)} of {len(base.keys() | head.keys())} conversions differ from {args.base}.")
-        return 1
-    print(f"All {len(base)} conversions match {args.base}.")
-    return 0
+        print(f"{len(changed)} of {len(keys)} conversions differ from {args.base}.")
+        return EXIT_DIFFERENT
+    print(f"All {len(keys)} conversions match {args.base}.")
+    return EXIT_MATCH
 
 
 if __name__ == "__main__":

@@ -125,19 +125,24 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
 
   ```bash
   git fetch origin
-  uvx --python 3.14 --from 'poetry==2.5.2' poetry run python utils/compare_conversions.py --base origin/main /path/to/sigma/rules
+  uvx --python 3.14 --from 'poetry==2.5.2' poetry run python utils/compare_conversions.py /path/to/sigma/rules
   ```
 
   - **What it compares:** it converts every rule in both output formats twice, once with the code of the `--base`
     revision and once with your working directory, uncommitted changes included. It lists every conversion that
-    differs and exits 1 if any do. Explain every difference in the PR.
-  - **Base revision:** fetch first, and compare against `origin/main` rather than a local `main`, which may be out of
-    date. The script prints the commit it compared against.
-  - **Your checkout is untouched:** the base revision is checked out into a temporary git worktree.
+    differs. Explain every difference in the PR.
+  - **Exit status:** 0 when everything matches, 1 when anything differs, 2 for a usage error, and 3 when a conversion
+    run failed, so nothing was compared.
+  - **Base revision:** the default is `origin/main`, so fetch first. A local `main` may be out of date. The script
+    prints the commit it compared against.
+  - **Your checkout is untouched:** the base revision is checked out into a temporary git worktree, which is removed
+    afterwards, also on Ctrl-C, SIGTERM or SIGHUP. If the script is killed outright, remove a leftover with
+    `git worktree list` and `git worktree remove --force <path>`.
   - **Fair comparison:** both conversions run with the same Python and dependencies, and the script sets
-    `PYTHONHASHSEED` itself (see #3 above). It refuses to run if it loads the backend from the wrong tree. Because
-    both sides share the installed dependencies, a dependency change isn't compared this way.
-  - **A closer look:** `--report FILE` saves both sets of results as JSON.
+    `PYTHONHASHSEED` itself (see #3 above). A conversion refuses to run if any of the package's modules came from the
+    wrong tree. Because both sides share the installed dependencies, a dependency change isn't compared this way.
+  - **A closer look:** `--report FILE` saves both sets of results as JSON, with the Python and pySigma versions each
+    conversion actually used.
 - **Keep comparison environments free of installed copies of this package.** The Poetry environment is fine: it
   installs this project in editable mode, which points at the working tree. Don't `pip install` a built wheel, or a
   package from PyPI, into an environment used for comparisons. pip then resolves the dependencies again and can
