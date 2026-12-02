@@ -354,4 +354,4 @@ These apply to all Python code in the repository, including tests and `utils/`.
   print(sigma.backends.secops.__file__)  # must be inside the checkout, not site-packages
   ```
 
-- **Advisory fork naming:** GitHub names temporary private forks `pySigma-backend-secops-ghsa-xxxx-xxxx-xxxx`.
+- **Advisory fork naming:** GitHub names temporary private forks `pySigma-backend-google-secops-ghsa-xxxx-xxxx-xxxx`.
