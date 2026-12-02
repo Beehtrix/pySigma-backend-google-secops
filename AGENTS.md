@@ -201,12 +201,18 @@ third. Read the detail page, not only an overview, because overviews leave out e
   while planning, or a type-checker error that turns out to be a real bug), reproduce it on the current `main`, then
   file a separate issue on this repository with the steps, the actual and expected output, the cause if known, where
   it was found, and the commit you reproduced it on. Don't fix it silently inside an unrelated PR, and don't leave it
-  only in a review comment or a PR description.
-  - **Except a possible vulnerability.** If the bug could be one under the
+  only in a review comment or a PR description. A bug in the code the PR is already changing can be fixed in that PR,
+  with its own test.
+  - **Except a possible vulnerability.** If the bug could be a vulnerability under the
     [Security triage profile](#security-triage-profile) (for example, a rule that escapes the generated query's
-    quoting or structure), don't open a public issue or put the details in a PR: tell the maintainer, who decides how
-    to handle it. The profile's out-of-scope list says which security-looking bugs are regular bugs and can be filed
-    publicly.
+    quoting or structure), report it privately instead: in an agent session the maintainer runs, tell them in the
+    session; otherwise use GitHub's private vulnerability reporting, as `SECURITY.md` describes. Keep the details out
+    of issues, PRs, review comments and commit messages, and keep any reproduction outside the repository (see
+    "Validation setup" in the profile). The maintainer decides how to handle it. This doesn't apply to the profile's
+    out-of-scope list (regular bugs, which can be filed publicly) or to the known public issues it lists under
+    "Earlier advisories".
+  - **An already filed bug that turns out to be security-relevant** is reported the same private way, mentioning the
+    issue number; the maintainer decides what happens to the public issue.
   - **Upstream bugs** in pySigma, sigma-cli or another project belong in that project's tracker, and an upstream
     vulnerability in its private reporting channel. Check with the maintainer before filing either.
 
