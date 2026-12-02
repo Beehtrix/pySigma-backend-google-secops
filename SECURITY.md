@@ -27,16 +27,19 @@ untrusted input when an application converts rules it didn't write. Examples of 
 These are not treated as vulnerabilities:
 
 - an error raised while converting a rule, even an unexpected one. Please report it as a regular bug;
-- a generated query that matches different events than the rule intended, without any escape from quoting. Please
-  report that as a regular bug;
+- a generated query that matches different events than the rule intended, without any escape from quoting or
+  structure. Please report that as a regular bug;
 - slow regular expressions when Google SecOps runs a query. The query runs in Google's service, not in this package;
-- vulnerabilities in pySigma or sigma-cli themselves. Please report those to the
-  [pySigma](https://github.com/SigmaHQ/pySigma) or [sigma-cli](https://github.com/SigmaHQ/sigma-cli) projects.
+- vulnerabilities in pySigma or sigma-cli themselves. Please report those privately to the
+  [pySigma](https://github.com/SigmaHQ/pySigma) or [sigma-cli](https://github.com/SigmaHQ/sigma-cli) project, not
+  in a public issue.
 
-Two query-injection issues are already known and tracked in public issues, so there's no need to report them again:
-YARA-L rule names keep the title's punctuation, including quotes and braces
-([AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11)), and YARA-L `meta:` values don't escape
-double quotes ([AttackIQ#12](https://github.com/AttackIQ/pySigma-backend-secops/issues/12)).
+Some security issues are already known and tracked in public: every issue in this repository labelled
+[`security`](https://github.com/seanthegeek/pySigma-backend-google-secops/issues?q=label%3Asecurity) that is still
+open or was closed without a fix. There's no need to report them again while they're unfixed.
+
+A new way to trigger one of these, or one that comes back after a fix, is new information, so please report it
+privately.
 
 ## Supported versions
 
@@ -49,5 +52,10 @@ switch to `pysigma-backend-google-secops`.
 ## Disclosure process
 
 After a report arrives, the maintainer confirms the issue, assesses its impact, and prepares a fix in a private
-fork. The fix and a security advisory are published together. Please don't publish details or a proof of concept
-until a fix or mitigation is released, or until the maintainer agrees.
+fork. The fix and a security advisory are published together.
+
+Until the first release of this fork is published, no released version is affected, so once the maintainer agrees,
+a confirmed vulnerability is normally fixed in a public issue and pull request instead.
+
+Please don't publish details or a proof of concept until a fix or mitigation is released, or until the maintainer
+agrees.

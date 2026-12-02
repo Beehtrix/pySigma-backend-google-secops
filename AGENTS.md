@@ -24,7 +24,7 @@ over this one. The README's Quick Start and "Installing into an existing environ
 users. Keep them accurate.
 
 Work lands on this fork's `main` through pull requests. Issues and PRs already filed on the AttackIQ repository are
-kept as a record. Don't open new upstream PRs unless AttackIQ becomes active again.
+kept as a record. Don't open new PRs on AttackIQ's repository unless AttackIQ becomes active again.
 
 ## Supported Python and pySigma versions
 
@@ -84,12 +84,21 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
      are left as they are.
 
   When `prepend_metadata` is true (the default), a postprocessing step adds `metadata.event_type = ...` in front of
-  each query.
+  each query. When a rule has no event types (for example, an unmapped log source), it adds nothing, so the output
+  equals the `prepend_metadata=False` output.
 - `sigma/pipelines/secops/yara_l.py`: the YARA-L output pipeline. It prefixes fields with `$event1.`, and
   `YaraLPostprocessingTransformation` wraps the query in the rule template.
 - `sigma/pipelines/secops/`:
   - `transformations.py`: the pipeline's transformations;
-  - `postprocessing.py`: the `metadata.event_type` prefix and the YARA-L rule template;
+  - `postprocessing.py`: the `metadata.event_type` prefix and the YARA-L rule template, with each line of `events:`
+    (the event type, then the query) written in its own parentheses by `_grouped_predicates`, the rule name built by
+    `_rule_name` and each `meta:` line written by `_meta_line`. The `meta:` keys are `rule_name`, `id`,
+    `description`, `author`, `reference`, `date`, `tags`, `severity`, `tactic`, `technique` and `false_positives`,
+    each left out when the rule has no value, except `rule_name`, which is always written.
+    `ATTACK_TACTIC_IDS` maps the `attack.` tactic tags to MITRE tactic IDs for `tactic`,
+    and `_attack_ids` also finds the `technique` IDs;
+  - `quoting.py`: `quoted_string`, which writes text between double quotes for both the backend and the YARA-L
+    `meta:` block, and `LINE_BREAK_CHARS`. It imports nothing from the backend, so the pipeline modules can use it;
   - `mappings.py`: field mappings;
   - `utils.py`: event-type lookups;
   - `validators.py`: UDM field-name checks;
@@ -107,9 +116,6 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   backend returns a bare query for the second call
   ([#5](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/5)). `convert()` rebuilds the pipeline for
   each output format.
-- **The order of `metadata.event_type` alternatives depends on Python's string hashing**
-  ([#3](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/3)). Set `PYTHONHASHSEED` to a fixed integer
-  when comparing output between runs; `utils/compare_conversions.py` does this itself.
 - **Negation is known to be wrong** for several rule shapes. The backend deliberately writes `!=` instead of `NOT`
   (see the class docstring), but it loses the negation entirely in some cases
   ([AttackIQ#7](https://github.com/AttackIQ/pySigma-backend-secops/issues/7)). A rewrite is planned.
@@ -136,8 +142,13 @@ third. Read the detail page, not only an overview, because overviews leave out e
     [expressions and operators](https://docs.cloud.google.com/chronicle/docs/yara-l/expressions), and the
     [meta section](https://docs.cloud.google.com/chronicle/docs/yara-l/meta-syntax).
   - Where the documentation doesn't answer a question, say so and treat the behaviour as unverified rather than
-    guessing. Two known open questions: whether YARA-L accepts `!=` with a `/regex/` literal, and which characters a
-    rule name may contain. Only a test on a SecOps tenant settles them.
+    guessing. Known open questions: whether YARA-L accepts `!=` with a `/regex/` literal; which characters a rule
+    name may contain and how long it may be (Google's examples are `rule failed_logins_from_new_location {` on the
+    meta section page and `rule DailyFailedLoginAttempts` on the getting-started page; the backend writes only
+    lower-case ASCII letters, digits and `_`, starting with a letter or `_`, and whether SecOps requires or accepts
+    exactly that is untested); what SecOps does with two rules of the same name; whether the
+    `\"` and `\\` escapes work inside `meta:` strings; and whether `//` inside a quoted string is read as a comment.
+    Only a test on a SecOps tenant settles them.
 - **Sigma** (the input format): the [Sigma specification](https://github.com/SigmaHQ/sigma-specification), in
   particular
   [rules](https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md),
@@ -175,8 +186,7 @@ third. Read the detail page, not only an overview, because overviews leave out e
     revision and once with your working directory, uncommitted changes included. It lists every conversion that
     differs. Explain every difference in the PR.
   - **Exit status:** 0 when everything matches, 1 when anything differs, 2 for a usage or setup error (for example, git
-    missing), and 3 when a conversion
-    run failed, so nothing was compared.
+    missing), and 3 when a conversion run failed, so nothing was compared.
   - **Base revision:** the default is `origin/main`, so fetch first. A local `main` may be out of date. The script
     prints the commit it compared against.
   - **Your checkout is untouched:** the base revision is checked out into a temporary git worktree, which is removed
@@ -186,8 +196,9 @@ third. Read the detail page, not only an overview, because overviews leave out e
     environment variables that tie git to a particular repository (the ones `git rev-parse --local-env-vars` lists).
   - **Platforms:** the script supports Linux and macOS; CI runs it on Linux.
   - **Fair comparison:** both conversions run with the same Python and dependencies, and the script sets
-    `PYTHONHASHSEED` itself (see #3 above). A conversion refuses to run if any of the package's modules came from the
-    wrong tree. Because both sides share the installed dependencies, a dependency change isn't compared this way.
+    `PYTHONHASHSEED` itself, as a precaution against any other output that depends on hashing. A conversion
+    refuses to run if any of the package's modules came from the wrong tree. Because both sides share the installed
+    dependencies, a dependency change isn't compared this way.
   - **A closer look:** `--report FILE` saves both sets of results as JSON, with the Python and pySigma versions each
     conversion actually used.
 - **Keep comparison environments free of installed copies of this package.** The Poetry environment is fine: it
@@ -197,6 +208,47 @@ third. Read the detail page, not only an overview, because overviews leave out e
 - **Test claims about pip or sigma-cli behaviour in fresh virtual environments, on every supported pySigma version,
   before writing them into the README.** Two versions of the README's plugin warning were wrong because they
   described one pySigma version's behaviour as universal.
+- **Give every issue its own closing keyword, and check after merging.** GitHub's
+  [linking documentation](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
+  asks for the full syntax for each issue (`Fixes #1, fixes #2`); `Fixes #1, #2` isn't the documented form. GitHub
+  closes linked issues a few seconds after the merge, so check again after that before closing any by hand.
+- **Handle bugs found along the way.** When work on one thing turns up a different bug (in a review, while
+  planning, or a type-checker error that turns out to be a real bug), handle it by the first of these that applies:
+  1. **Anything security-related goes to the maintainer privately.** That covers a possible vulnerability in this
+     package or in a dependency such as pySigma or sigma-cli (see the
+     [Security triage profile](#security-triage-profile): for example, a rule that escapes the generated query's
+     quoting or structure, or a hang while converting one rule), and anything that restates, adds to or reopens a
+     known security issue. Report it and stop there: the maintainer decides what is filed, where, and how it is
+     fixed.
+     - **How to report it:** in an agent session the maintainer runs, tell them in the session (a subagent tells
+       the agent that started it, which relays it). Otherwise use GitHub's private vulnerability reporting, as
+       `SECURITY.md` describes.
+     - **Until the maintainer decides,** keep the details out of issues, PRs, review comments, commit messages,
+       code, tests, changelog entries and branch names, in this repository, in AttackIQ's repository and in
+       dependencies' repositories, and don't fix it in the PR that turned it up. Keep any reproduction outside the
+       repository ("Validation setup" in the profile).
+     - **What happens next:** before the first release, a confirmed vulnerability is normally filed and fixed in
+       public once the maintainer agrees (see "Until the first release" in the profile's "Supported versions").
+  2. **A bug in a dependency** such as pySigma or sigma-cli (not AttackIQ's repository, which this fork replaces):
+     search that project's issues, then check with the maintainer before filing there or adding to an issue there.
+  3. **A bug that a PR you are reviewing adds** (in that PR's diff): report it as a finding in that review. A bug
+     the review turns up that is already on `main` goes on to the next items.
+  4. **A bug already filed or being fixed here:** search this repository's issues (open and closed) and open PRs, and
+     follow an issue closed as a duplicate to the one it points to. Then take the first of these that applies:
+     - if an open PR already fixes it, add what you found to that PR;
+     - otherwise, if an open issue covers it, add what you found there. If it's in code your own PR already changes, you
+       may also fix it there and reference the issue ("Fixes #N");
+     - otherwise, if the issue was closed because the bug was fixed and it has come back, file a new issue that links
+       the old one. If it's in code your own PR already changes, you may also fix it there and reference the new issue;
+     - otherwise, if the issue was closed for another reason (for example as not planned), add what you found there and
+       tell the maintainer. Don't fix it unless the maintainer agrees.
+  5. **A bug in code your own PR already changes:** fix it in that PR, with its own test and, where the changelog
+     rule applies, a changelog entry.
+  6. **Otherwise file it here,** after reproducing it on the current `main`, with the steps, the actual and expected
+     output, the cause if known, where it was found, and the commit and pySigma version you reproduced it with. If
+     AttackIQ's issues already have it, link to theirs; don't comment on AttackIQ's repository without checking
+     with the maintainer. Don't fix it silently inside an unrelated PR, and don't leave it only in a review comment
+     or a PR description.
 
 ## Python coding standards
 
@@ -242,12 +294,41 @@ These apply to all Python code in the repository, including tests and `utils/`.
   usage) adds an entry to the top section of `CHANGELOG.md` in the same PR, under Added, Changed or Fixed.
   The top section stays marked `(unreleased)` until the release.
 
+### Handling rule input safely
+
+These rules come from bugs that reviews found in this package.
+
+- **Keep the backend's own state where a rule can't reach it.** pySigma puts every unknown top-level YAML key into
+  `rule.custom_attributes`, so a rule can set any key there. Don't store bookkeeping in `custom_attributes`, in
+  detection items, or in any other map a rule's YAML fills, unless the code checks or replaces the value on every
+  pass (as it does for `event_types`). Use a plain Python attribute on the object (as
+  `_secops_own_event_types` in `transformations.py` does) or a separate store.
+- **Save a snapshot, not a reference.** A value kept for a later conversion is stored as an immutable copy (a tuple
+  or a `frozenset`; a shallow copy is enough while the items are strings), so a caller changing the original object
+  can't change later output.
+- **The code that writes quotes or delimiters enforces its own rules.** Don't rely on pySigma, the regex engine or
+  any other dependency having rejected an input: the regex engine is chosen by the caller's `SigmaPolicy`, and
+  whether a pattern is valid is a different question from whether it can sit safely between `/` delimiters.
+  `_regex_literal`, the only code that writes the `/` delimiters, makes its own checks (listed under "Escaping" in
+  the security profile) rather than trusting every caller; add a check there when a new way to break the delimiters
+  is found. `quoted_string` does the same for double quotes: it rejects line breaks itself, so a value pySigma
+  didn't clean, such as an `id` from a rule parsed with `collect_errors=True`, can't start a new line.
+- **Before writing that a code path puts no rule text into the output, trace the value through the parser that
+  made it.** CIDR values looked like they wrote no text from the rule, but Python's `ipaddress` keeps an IPv6 scope
+  ID (`%...`) of almost any characters in `str(network)` (#38).
+
 ## Testing standards
 
 - **Every change ships with the test that proves it.** A bug fix comes with a test that fails on the old code and
   passes on the new.
 - **Prove a regression test against the unfixed code:** revert the fix, watch the test fail, restore it, watch it
   pass. Confirm the revert actually happened; a stash with nothing to stash succeeds quietly and proves nothing.
+  Revert the whole fix, and check that the test fails for the bug's reason, not a side effect such as a
+  `TypeError` from a constructor whose arguments the fix changed.
+- **A test that sets the environment of a child process proves the child saw it.** The child prints what depends
+  on the setting (for example a probe value of `hash()`, compared across two runs with the same seed) and its module
+  path, and the test asserts both. Don't run
+  the child Python with `-I` or `-E`, which ignore `PYTHONHASHSEED` and `PYTHONPATH`; use `-s` and `-P` instead.
 - **Assert on observable behaviour,** not on whether a mock was called. Mock only at the boundary where the code
   hands off to an external system (for example `git` in `tests/test_compare_conversions.py`), then assert on what was
   sent or returned. For this backend that means the generated query or YARA-L text: compare whole strings, not
@@ -281,6 +362,19 @@ These apply to all Python code in the repository, including tests and `utils/`.
   - publishes to PyPI through trusted publishing (environment `pypi`);
   - attaches the wheel and sdist to the release.
 - Before tagging, replace `(unreleased)` in the top `CHANGELOG.md` heading with the release date.
+- **Before tagging the first release (2.0.0):**
+  - Fix the known public security issues (the profile's "Known public issues"), or ask the maintainer whether to
+    release with any of them unfixed. Then update the "Known public issues" entries in this file and in
+    `SECURITY.md` to match.
+  - In a PR of its own, merged just before tagging, remove the pre-release exceptions to the private security
+    process, so vulnerabilities go through security advisories from then on:
+    - in this file, the "What happens next" sub-bullet of step 1 of "Handle bugs found along the way", and the
+      "Until the first release" bullet in the security triage profile's "Supported versions";
+    - in `SECURITY.md`, the paragraph of "Disclosure process" that begins "Until the first release";
+    - in both files, the sentences that begin "No release of this fork has been published yet. Once one is", which
+      become "Only the latest release and `main` receive security fixes." in this file and "Security fixes go into
+      the latest release and the `main` branch." in `SECURITY.md`;
+    - this whole "Before tagging the first release" bullet, both sub-bullets included.
 - Every release needs the maintainer's explicit permission.
 
 ## Security triage profile
@@ -304,7 +398,8 @@ These apply to all Python code in the repository, including tests and `utils/`.
   - a query that matches different events than the rule intended, with no escape from quoting or structure:
     report it as a regular bug, like the negation issue;
   - slow regular expressions when Google SecOps runs a query: the query runs in Google's service, not here;
-  - pySigma or sigma-cli vulnerabilities: report those upstream.
+  - pySigma or sigma-cli vulnerabilities: they aren't this package's to fix, but an agent still tells the maintainer
+    privately, and the maintainer decides whether to report them through that project's private channel.
 
 ### Public entry points
 
@@ -317,6 +412,10 @@ These apply to all Python code in the repository, including tests and `utils/`.
 - No release of this fork has been published yet. Once one is, only the latest release and `main` receive
   security fixes. AttackIQ's `pysigma-backend-secops` releases (1.0.0 and earlier) aren't maintained. See
   `SECURITY.md`, which also tells reporters to use GitHub's private vulnerability reporting.
+- **Advisories:** vulnerabilities go through a GitHub security advisory and a temporary private fork. An agent
+  reports a possible vulnerability privately first, and the maintainer decides for each report.
+- **Until the first release:** no released version is affected, so once the maintainer agrees, a confirmed
+  vulnerability is normally filed and fixed in a public issue and PR instead of an advisory.
 
 ### Limits and guards worth knowing
 
@@ -326,24 +425,80 @@ These apply to all Python code in the repository, including tests and `utils/`.
   would backtrack heavily in other engines; those pass through to the query unchanged. This package never runs a
   regex taken from a rule. Its own regexes have fixed patterns, such as the detection-name check in
   `transformations.py`.
-- **Escaping:** string and regex escaping is set by the backend's class attributes (`escape_char`, `add_escaped`,
-  `re_escape_char`, `re_escape`, `re_escape_escape_char`, `add_escaped_re`). `|re` values are escaped in
-  `convert_value_re` so existing backslash escapes are kept and only bare `/` and `"` are escaped for the UDM
-  `/regex/` delimiters; other string escaping is done in `convert_value_str`
-  (`sigma/backends/secops/secops.py`).
-- **Field names:** `EnsureValidUDMFieldsTransformation` (`transformations.py`) checks field names with
-  `is_valid_udm_field` (`validators.py`). Read `is_valid_udm_field` to see exactly how much of a name it checks
-  before relying on it.
-- **YARA-L rule names and `meta:` values aren't escaped** (`postprocessing.py`): see the known public issues below.
+- **Escaping:** the code that writes text from a rule's values into the query, all in
+  `sigma/backends/secops/secops.py` unless noted (the same list is in a comment above the helpers there):
+  - a string value without wildcards: `_string_literal`, a double-quoted string escaping `\` and `"`, written by
+    `quoted_string` (`sigma/pipelines/secops/quoting.py`);
+  - a string value with wildcards: `_regex_body`, which escapes regex special characters and `/`, and `_anchored`,
+    which adds `^` and `$` where the value has no leading or trailing `*`;
+  - one value of a value list: `SecOpsBackend.convert_value_for_in_expression` (wildcard values through
+    `_regex_body`, others with `\` before `\`, `"`, `*`, `?` and `/`);
+  - a `|re` pattern: `SecOpsBackend.convert_value_re`, which keeps each existing backslash pair as written and puts a
+    backslash before a `"` or `/` that isn't already escaped; it rejects `\Q...\E`;
+  - a number: `str()` of the number;
+  - a `|cidr` value: `SecOpsBackend.convert_condition_field_eq_val_cidr`, which writes the network in Python's
+    notation and rejects an IPv6 scope ID.
+
+  Every pattern goes through `_regex_literal`, the only code that adds the `/` delimiters. It rejects an empty
+  pattern and one starting with `*`, which would be written as the comment starts `//` and `/*`, and one ending in an
+  odd number of backslashes, whose last backslash would escape the closing `/` (the other helpers double every
+  backslash, but a `|re` pattern keeps its own, so this check is what rejects a trailing backslash with no partner; a
+  `/` inside the pattern is still escaped by the caller).
+  `_regex_literal`, `quoted_string` and the CIDR conversion reject values containing a character in
+  `LINE_BREAK_CHARS` (in `quoting.py`): every character Python's `str.splitlines()` treats as a line boundary
+  (U+000A to U+000D, U+001C to U+001E, U+0085, U+2028 and U+2029). `_regex_literal` checks for a line break
+  before the trailing backslash, so a pattern with both reports the line break. Google doesn't document which
+  characters SecOps treats as the end of a line. Keywords (values without a field) raise `NotImplementedError`.
+  Google doesn't document how to write `/` inside a regex; the backend writes `\/`, which only a test on a SecOps
+  tenant can confirm.
+- **Field names:** the backend writes field names into the query without quoting or escaping, because Google's
+  UDM search and YARA-L documentation describe no way to quote one. Two checks keep a field name from adding query
+  structure:
+  - **Pipeline:** `EnsureValidUDMFieldsTransformation` (`transformations.py`) checks every field name with
+    `is_valid_udm_field` (`validators.py`), which requires each dot-separated part to name a field at its level of
+    `udm_field_schema.json`. A field whose type has no fields of its own (a string, number, enum or timestamp) ends
+    the name. A failure raises `InvalidUDMFieldError`. This check runs only when `secops_udm_pipeline()` is applied.
+  - **Backend:** `SecOpsBackend._check_field_name` (`sigma/backends/secops/secops.py`) raises
+    `SigmaFeatureNotSupportedByBackendError` unless the whole name matches `FIELD_NAME_PATTERN`: dot-separated parts
+    of ASCII letters, digits and underscores, each starting with a letter or underscore, optionally after one `$name.`
+    event variable (the yara_l pipeline adds `$event1.`). It runs whatever pipeline is used, from four places:
+    - the `escape_and_quote_field` override, which pySigma 2.2.0 calls for every condition type except CIDR (field
+      references included);
+    - the start of `convert_condition_field_eq_val`, because pySigma's `convert_condition_field_eq_val_cidr` writes
+      the field name without calling `escape_and_quote_field`;
+    - `convert_condition_as_in_expression` and `convert_condition_as_in_not_expression`, which check the name before
+      building a list of values. These checks exist so that an error for a bad name in a list says which rule file
+      it came from; the `escape_and_quote_field` override has no way to know that.
+- **Event types:** a rule's own top-level `event_types` value must be a name from the UDM `metadata.event_type` enum
+  (`SetRuleEventTypeFromLogsourceTransformation`), and `PrependMetadataPostprocessingTransformation` checks each name
+  against `[A-Z0-9_]+` again before writing it. Event types the pipeline derives itself aren't checked against the enum
+  ([#31](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/31)).
+- **YARA-L rule names and `meta:` values** (`YaraLPostprocessingTransformation` in `postprocessing.py`):
+  - `_meta_line` is the only code that writes a `meta:` value. It writes `str()` of the value through
+    `quoted_string`, so `\` and `"` are escaped and a line break raises `SigmaFeatureNotSupportedByBackendError`
+    naming the meta key. List fields (references, tags, false positives) are joined with `", "` first. `None` counts as
+    empty and leaves the line out; any other value that isn't a list or tuple (a set included, since its order
+    depends on string hashing) raises `SigmaTransformationError`. The keys are fixed names.
+  - `_rule_name` builds the rule name from the title: lower-cased, each run of characters other than ASCII letters,
+    digits and `_` replaced by one `_`, and `_` removed from both ends. It adds `sigma_` in front when the result is
+    empty, starts with a digit or has no `_` (a one-word name could be a YARA-L keyword). The name always matches
+    `[a-z_][a-z0-9_]*`. A title that isn't a string raises `SigmaTransformationError`. Different titles can give the
+    same name (`a/b`, `a b` and `A-B` all give `a_b`); nothing makes names unique.
+  - Not yet confirmed on a SecOps tenant: whether `\"` and `\\` work inside `meta:` strings (Google documents them
+    for quoted strings in search and expressions, but the meta section page doesn't mention escapes), whether `//`
+    inside a quoted string is read as a comment, the characters and length a rule name may have, and what SecOps
+    does with two rules of the same name.
 
 ### Earlier advisories
 
 - No security advisories have been published.
-- **Known public issues, to be treated as duplicates rather than new reports:**
-  - [AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11): YARA-L rule names keep the title's
-    punctuation, including quotes and braces;
-  - [AttackIQ#12](https://github.com/AttackIQ/pySigma-backend-secops/issues/12): YARA-L `meta:` values don't escape
-    double quotes.
+- **Known public issues:** these are already public. The intake stage treats an outside report that only
+  restates one of them, while it is still unfixed on `main`, as a duplicate. A new way to trigger one, or one that
+  comes back after a fix, is a new report. (Agents that find something that restates, adds to or reopens one of
+  these follow step 1 of "Handle bugs found along the way".)
+  - every issue in this repository labelled
+    [`security`](https://github.com/seanthegeek/pySigma-backend-google-secops/issues?q=label%3Asecurity) that is
+    still open or was closed without a fix (a bug that came back after a fix is a new report, as above).
 
 ### Validation setup
 

@@ -234,11 +234,11 @@ YARA-L 2.0 rule:
 
 rule mimikatz_commandline {
   meta:
-    title = "Mimikatz CommandLine"
+    rule_name = "Mimikatz CommandLine"
 
   events:
-    $event1.metadata.event_type = "PROCESS_LAUNCH"
-    $event1.target.process.command_line = /mimikatz\.exe/ nocase
+    ($event1.metadata.event_type = "PROCESS_LAUNCH")
+    ($event1.target.process.command_line = /mimikatz\.exe/ nocase)
 
   condition:
     $event1
@@ -252,6 +252,8 @@ rule mimikatz_commandline {
 - `prepend_metadata`: Prepends `(metadata.event_type = <event_type>) AND` to the query
   - Defaults to `True`
   - When `True` will prepend `(metadata.event_type = <event_type>) AND` to the query
+  - When `True` and no event type applies to a rule (for example, its log source isn't mapped), no prefix is written
+    and the query is the same as with `False`
   - When False, the `metadata.event_type` field/values will be excluded from the query
 
 ### Event Type and Field Mapping Determination (New in 0.2.0)
@@ -328,7 +330,7 @@ This pipeline performs the following transformations:
 2. Maps Sigma field names to their UDM equivalents
 3. Validates mapped fields against the UDM schema
 4. Applies necessary transformations for UDM compatibility
-5. Prepends `(metadata.event_type = <event_type>) AND` to the query if `prepend_metadata` is `True`
+5. Prepends `(metadata.event_type = <event_type>) AND` to the query if `prepend_metadata` is `True` and an event type applies
 
 ## 📤 Output Formats
 
