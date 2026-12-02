@@ -34,10 +34,11 @@ packages = [
 include = ["sigma/pipelines/secops/udm_field_schema.json"]
 
 # Poetry needs an upper Python bound to lock, but the published metadata
-# (project.requires-python) keeps no upper bound. The 3.11.5 floor here only
-# affects the lock: it lets the dev-only soupsieve resolve to a release that
-# fixes known vulnerabilities, which need Python 3.11.5 or newer. The published
-# package still supports Python 3.11.0 and newer.
+# (project.requires-python) keeps no upper bound. The 3.11.5 floor here lets the
+# dev-only soupsieve resolve to a release that fixes known vulnerabilities, which
+# needs Python 3.11.5 or newer. It applies to the lock and to Poetry-managed
+# development environments, so contributors need Python 3.11.5 or newer. The
+# published package still supports Python 3.11.0 and newer.
 [tool.poetry.dependencies]
 python = ">=3.11.5,<4.0"
 

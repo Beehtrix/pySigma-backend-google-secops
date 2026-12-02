@@ -65,8 +65,9 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
    >
    > The backend is still selected with `-t secops` in sigma-cli.
    >
-   > This package needs Python 3.11 or newer and pySigma 2.2 or newer. On Python 3.10, pip refuses to install it. If
-   > you are on Python 3.10 or pySigma 1.x, upgrade Python (and sigma-cli and pySigma) first.
+   > This package needs Python 3.11 to 3.14 and pySigma 2.2 or newer. On Python 3.10, pip refuses to install it, so
+   > upgrade Python first. If you use sigma-cli with pySigma 1.x, also run `pip install --upgrade sigma-cli`, which
+   > brings pySigma 2.x.
 
    ```bash
    pip install pysigma-backend-google-secops
@@ -76,8 +77,7 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
    > `secops` at the old AttackIQ package, so `sigma plugin install secops` replaces this package with an old release
    > of that one. With pySigma 2.x, sigma-cli then fails with an `ImportError` on every command, including
    > `sigma plugin uninstall`. `sigma plugin upgrade` doesn't update this package either. Install and upgrade it with pip.
-   > If `sigma plugin install secops` has already been run, don't undo it with `sigma plugin uninstall secops`, which
-   > also removes this package's files when it runs. Restore this package with:
+   > If `sigma plugin install secops` has already been run, restore this package with:
    >
    > ```bash
    > pip uninstall pysigma-backend-secops
