@@ -3,6 +3,7 @@
 The tests compare whole outputs or whole error messages, in both output formats.
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -88,8 +89,84 @@ def test_event_types_list_with_a_bad_item_is_rejected(output_format):
 
 
 def test_event_types_name_is_case_sensitive():
-    with pytest.raises(SigmaTransformationError):
+    with pytest.raises(SigmaTransformationError) as excinfo:
         _convert("process_launch", "default")
+    assert str(excinfo.value) == "event_types has a value that is not a UDM metadata.event_type: 'process_launch'"
+
+
+@pytest.mark.parametrize("output_format", ["default", "yara_l"])
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("0", "event_types must be a string or a list of strings, not int: 0"),
+        ("false", "event_types must be a string or a list of strings, not bool: False"),
+        ("''", "event_types has a value that is not a UDM metadata.event_type: ''"),
+        ("[]", "event_types must not be an empty list"),
+        ("{}", "event_types must be a string or a list of strings, not dict: {}"),
+    ],
+)
+def test_event_types_falsy_values_are_rejected(value, message, output_format):
+    with pytest.raises(SigmaTransformationError) as excinfo:
+        _convert(value, output_format)
+    assert str(excinfo.value) == message
+
+
+@pytest.mark.parametrize("value", ["null", "~"])
+def test_event_types_null_means_not_set(value):
+    assert _convert(value, "default") == [
+        '(metadata.event_type = "PROCESS_LAUNCH") AND (principal.hostname = "x" nocase)'
+    ]
+
+
+def test_event_types_missing_key_means_not_set():
+    rule = RULE.replace("event_types: {event_types}\n", "").format()
+    assert SecOpsBackend(secops_udm_pipeline()).convert(SigmaCollection.from_yaml(rule)) == [
+        '(metadata.event_type = "PROCESS_LAUNCH") AND (principal.hostname = "x" nocase)'
+    ]
+
+
+def test_one_parsed_collection_converts_in_both_formats():
+    # The six names from #31 (here FILE_ACCESS for EventID 4663) come from the pipeline's own table, not from the rule.
+    # They must not be checked against the enum on a second pass over the same parsed rule.
+    collection = SigmaCollection.from_yaml(
+        """
+title: t
+status: test
+logsource: {product: windows, service: security}
+detection:
+    sel:
+        EventID: 4663
+    condition: sel
+"""
+    )
+    first = SecOpsBackend(secops_udm_pipeline()).convert(collection, "default")
+    second = SecOpsBackend(secops_udm_pipeline()).convert(collection, "yara_l")
+    assert first == ['(metadata.event_type = "FILE_ACCESS") AND (metadata.product_event_type = 4663)']
+    assert second == [
+        '\nrule t {\n  meta:\n    title = "t"\n\n  events:\n    $event1.metadata.event_type = "FILE_ACCESS"\n'
+        "    $event1.metadata.product_event_type = 4663\n\n  condition:\n    $event1\n}\n    "
+    ]
+
+
+def test_one_parsed_collection_with_its_own_event_types_converts_twice():
+    collection = SigmaCollection.from_yaml(RULE.format(event_types="[PROCESS_LAUNCH, NETWORK_CONNECTION]"))
+    first = SecOpsBackend(secops_udm_pipeline()).convert(collection, "default")
+    second = SecOpsBackend(secops_udm_pipeline()).convert(collection, "default")
+    assert (
+        first
+        == second
+        == [
+            '(metadata.event_type = "NETWORK_CONNECTION" OR metadata.event_type = "PROCESS_LAUNCH")'
+            ' AND (principal.hostname = "x" nocase)'
+        ]
+    )
+
+
+def test_second_pass_still_rejects_a_bad_own_value():
+    collection = SigmaCollection.from_yaml(RULE.format(event_types="NOT_A_REAL_EVENT_TYPE"))
+    for _ in range(2):
+        with pytest.raises(SigmaTransformationError):
+            SecOpsBackend(secops_udm_pipeline()).convert(collection, "default")
 
 
 def test_event_types_single_value_default():
@@ -136,6 +213,30 @@ def _postprocess(event_types: object, output_format: str) -> str:
     return transform.apply(rule, "q")
 
 
+def test_postprocessing_accepts_a_bare_string_and_drops_repeats():
+    assert _postprocess("A_TYPE", "default") == '(metadata.event_type = "A_TYPE") AND (q)'
+    assert _postprocess(["B_TYPE", "A_TYPE", "B_TYPE"], "default") == (
+        '(metadata.event_type = "A_TYPE" OR metadata.event_type = "B_TYPE") AND (q)'
+    )
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        (5, "Invalid UDM event types: 5"),
+        (None, "Invalid UDM event types: None"),
+        ({"A_TYPE": 1}, "Invalid UDM event types: {'A_TYPE': 1}"),
+        ({"A_TYPE", 5}, "Invalid UDM event type: 5"),
+        (["A_TYPE", None], "Invalid UDM event type: None"),
+        ([["A_TYPE"]], "Invalid UDM event type: ['A_TYPE']"),
+    ],
+)
+def test_postprocessing_rejects_values_that_are_not_strings(value, message):
+    with pytest.raises(SigmaTransformationError) as excinfo:
+        _postprocess(value, "default")
+    assert str(excinfo.value) == message
+
+
 @pytest.mark.parametrize("output_format", ["default", "yara_l"])
 @pytest.mark.parametrize("bad", ['X") OR (a = "b', "lower", "A B", "", "A-B", "A\nB"])
 def test_postprocessing_rejects_a_name_with_other_characters(bad, output_format):
@@ -155,14 +256,18 @@ def test_postprocessing_sorts_event_types():
     )
 
 
-# A Windows rule whose event IDs map to several event types, so the order depends on hashing without the fix.
+# Two Windows rules whose event IDs map to several event types. Without sorting, the order of the event types in the
+# query (rule 1) and which field mapping wins (rule 2) both depend on Python's string hashing.
 HASH_ORDER_SCRIPT = """
+import json
 import sys
+
+import sigma.backends.secops
 from sigma.backends.secops import SecOpsBackend
 from sigma.collection import SigmaCollection
 from sigma.pipelines.secops import secops_udm_pipeline
 
-rule = '''
+ORDER_RULE = '''
 title: t
 status: test
 logsource: {product: windows, service: system}
@@ -171,32 +276,83 @@ detection:
         EventID: [16, 20, 24, 213, 217]
     condition: sel
 '''
-sys.stdout.write(SecOpsBackend(secops_udm_pipeline()).convert(SigmaCollection.from_yaml(rule))[0])
+MAPPING_RULE = '''
+title: t
+status: test
+logsource: {product: windows, service: security}
+detection:
+    sel:
+        EventID: [1, 3, 11, 12, 4624]
+        Image: a.exe
+        User: u
+    condition: sel
+'''
+outputs = [
+    SecOpsBackend(secops_udm_pipeline()).convert(SigmaCollection.from_yaml(rule))[0]
+    for rule in (ORDER_RULE, MAPPING_RULE)
+]
+print(
+    json.dumps(
+        {
+            "module": sigma.backends.secops.__file__,
+            "hash_randomization": sys.flags.hash_randomization,
+            "probe": hash("probe"),
+            "outputs": outputs,
+        }
+    )
+)
 """
 
-
-EXPECTED_HASH_ORDER_OUTPUT = (
+EXPECTED_ORDER_OUTPUT = (
     '(metadata.event_type = "PROCESS_LAUNCH" OR metadata.event_type = "PROCESS_UNCATEGORIZED"'
     ' OR metadata.event_type = "STATUS_UPDATE") AND (metadata.product_event_type = /16|20|24|213|217/ nocase)'
 )
+# FILE_CREATION is the alphabetically first of the five event types, so its mappings win: Image becomes
+# target.process.file.full_path (PROCESS_LAUNCH would give principal.process.file.full_path) and User becomes
+# principal.user.userid (USER_LOGIN would give target.user.userid).
+EXPECTED_MAPPING_OUTPUT = (
+    '(metadata.event_type = "FILE_CREATION" OR metadata.event_type = "NETWORK_CONNECTION"'
+    ' OR metadata.event_type = "PROCESS_LAUNCH" OR metadata.event_type = "REGISTRY_UNCATEGORIZED"'
+    ' OR metadata.event_type = "USER_LOGIN") AND (metadata.product_event_type = /1|3|11|12|4624/ nocase'
+    ' AND target.process.file.full_path = "a.exe" nocase AND principal.user.userid = "u" nocase)'
+)
+
+PACKAGE_ROOT = Path(__file__).resolve().parent.parent
+# Seeds for which the unsorted code from before the fix gives a different query for at least one of the two rules.
+HASH_SEEDS = ["0", "1", "2", "3"]
 
 
-def _hash_order_output(seed: str) -> str:
-    # Keep the child hermetic: drop everything git-related and set only the hash seed.
+def _run_with_hash_seed(seed: str) -> dict:
+    """Convert both rules in a fresh Python process whose string hashing is set by `seed`."""
+    # Hermetic: nothing git-related, and PYTHONHASHSEED is always set. No `-I` or `-E`, which would make the child
+    # ignore PYTHONHASHSEED and PYTHONPATH. `-s` and `-P` keep user site-packages and the current directory off the
+    # import path.
     env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     env["PYTHONHASHSEED"] = seed
-    env["PYTHONPATH"] = str(Path(__file__).resolve().parent.parent)
+    env["PYTHONPATH"] = str(PACKAGE_ROOT)
     result = subprocess.run(
-        [sys.executable, "-I", "-c", HASH_ORDER_SCRIPT],
+        [sys.executable, "-s", "-P", "-c", HASH_ORDER_SCRIPT],
         capture_output=True,
         text=True,
         check=True,
         env=env,
-        cwd=Path(__file__).resolve().parent,
+        cwd=PACKAGE_ROOT.parent,
     )
-    return result.stdout
+    return json.loads(result.stdout)
 
 
-@pytest.mark.parametrize("seed", ["0", "1", "2", "3", "4", "5", "6", "7", "1234", "4294967295"])
-def test_event_type_order_does_not_depend_on_hashing(seed):
-    assert _hash_order_output(seed) == EXPECTED_HASH_ORDER_OUTPUT
+@pytest.mark.parametrize("seed", HASH_SEEDS)
+def test_event_type_order_and_mapping_do_not_depend_on_hashing(seed):
+    result = _run_with_hash_seed(seed)
+    # The child really ran this checkout, with the seed applied: seed 0 turns hash randomisation off.
+    assert Path(result["module"]).is_relative_to(PACKAGE_ROOT)
+    assert result["hash_randomization"] == (0 if seed == "0" else 1)
+    assert result["outputs"] == [EXPECTED_ORDER_OUTPUT, EXPECTED_MAPPING_OUTPUT]
+
+
+def test_hash_seed_reaches_the_child_process():
+    # The same seed gives the same string hash in two processes, and another seed gives another one. This would fail
+    # if the child ignored PYTHONHASHSEED (for example under `python -I`).
+    first = _run_with_hash_seed("1")["probe"]
+    assert _run_with_hash_seed("1")["probe"] == first
+    assert _run_with_hash_seed("2")["probe"] != first
