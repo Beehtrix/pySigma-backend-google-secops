@@ -246,17 +246,17 @@ def test_event_type_field_mappings_validity(event_type, udm_schema):
     mappings = get_field_mappings().get(event_type)
 
     for sigma_field, udm_field in mappings.items():
-        assert is_valid_udm_field(
-            udm_field, udm_schema
-        ), f"Invalid UDM field '{udm_field}' for Sigma field '{sigma_field}' in event type '{event_type}'"
+        assert is_valid_udm_field(udm_field, udm_schema), (
+            f"Invalid UDM field '{udm_field}' for Sigma field '{sigma_field}' in event type '{event_type}'"
+        )
 
 
 def test_common_field_mappings_validity(udm_schema):
     mappings = get_field_mappings().get("common")
     for sigma_field, udm_field in mappings.items():
-        assert is_valid_udm_field(
-            udm_field, udm_schema
-        ), f"Invalid UDM field '{udm_field}' for Sigma field '{sigma_field}' in event type 'common'"
+        assert is_valid_udm_field(udm_field, udm_schema), (
+            f"Invalid UDM field '{udm_field}' for Sigma field '{sigma_field}' in event type 'common'"
+        )
 
 
 def test_field_validation_edge_cases(udm_schema):
