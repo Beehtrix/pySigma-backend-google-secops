@@ -10,7 +10,7 @@ import pytest
 
 from sigma.backends.secops import SecOpsBackend
 from sigma.collection import SigmaCollection
-from sigma.exceptions import SigmaFeatureNotSupportedByBackendError, SigmaPlaceholderError
+from sigma.exceptions import SigmaFeatureNotSupportedByBackendError, SigmaPlaceholderError, SigmaRuleLocation
 from sigma.pipelines.secops import secops_udm_pipeline
 
 EVENT_TYPE = 'metadata.event_type = "PROCESS_LAUNCH"'
@@ -435,14 +435,16 @@ SHAPES = ["", "|contains", "|startswith", "|endswith", "|contains|cased", "|star
 @FORMATS
 @pytest.mark.parametrize("condition", ["sel", "not sel"])
 @pytest.mark.parametrize("value", HOSTILE_VALUES)
-@pytest.mark.parametrize("shape", [*SHAPES, "list"])
+@pytest.mark.parametrize("shape", [*SHAPES, "list", "list_last"])
 def test_hostile_value_adds_no_query_structure(shape, value, condition, output_format):
     """Each hostile value converts, in every string shape, and its output has the same
     structure as a plain value's: the same operators and fields, the same number of literals,
     on the same number of lines. (A value with wildcards is a regex where the plain value is a
     quoted string, so the kind of literal isn't compared.)"""
-    sel = {"CommandLine": [value, "x"]} if shape == "list" else {"CommandLine" + shape: value}
-    baseline_sel = {"CommandLine": ["y", "x"]} if shape == "list" else {"CommandLine" + shape: "y"}
+    # "list" puts the value first in the joined pattern, "list_last" puts it last.
+    lists = {"list": ([value, "x"], ["y", "x"]), "list_last": (["x", value], ["x", "y"])}
+    sel = {"CommandLine": lists[shape][0]} if shape in lists else {"CommandLine" + shape: value}
+    baseline_sel = {"CommandLine": lists[shape][1]} if shape in lists else {"CommandLine" + shape: "y"}
     output = _convert({"sel": sel}, condition, output_format)
     baseline = _convert({"sel": baseline_sel}, condition, output_format)
     assert len(output) == 1
@@ -480,6 +482,49 @@ def test_regex_starting_with_star_is_rejected():
     assert (
         str(excinfo.value) == "Regular expression '*a' can't be written in a SecOps query, because /* starts a comment"
     )
+
+
+@pytest.mark.parametrize("pattern", ["a\\", "a\\\\\\", "\\"])
+def test_regex_ending_in_unpaired_backslash_is_rejected(pattern):
+    """An odd number of trailing backslashes would escape the closing "/". No conversion path
+    produces such a pattern (every backslash is doubled), so the guard is checked directly."""
+    from sigma.backends.secops.secops import _regex_literal
+
+    with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
+        _regex_literal(pattern)
+    assert str(excinfo.value) == (
+        f"Regular expression {pattern!r} can't end in an unpaired backslash, because it would escape the closing /"
+    )
+
+
+def test_unpaired_backslash_error_names_the_source_location(tmp_path):
+    from sigma.backends.secops.secops import _regex_literal
+
+    source = SigmaRuleLocation(tmp_path / "example.yml")
+    with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
+        _regex_literal("a\\", source)
+    assert str(excinfo.value) == (
+        "Regular expression 'a\\\\' can't end in an unpaired backslash, because it would escape the closing /"
+        f" in {tmp_path / 'example.yml'}"
+    )
+
+
+def test_line_break_is_reported_before_an_unpaired_backslash():
+    from sigma.backends.secops.secops import _regex_literal
+
+    with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
+        _regex_literal("a\n\\")
+    assert str(excinfo.value) == (
+        "Value 'a\\n\\\\' contains the line break character U+000A, which the SecOps backend can't write into a query"
+    )
+
+
+@pytest.mark.parametrize("pattern", ["a\\\\", "a\\\\\\\\", "\\\\", "a\\b"])
+def test_regex_ending_in_paired_backslashes_is_written(pattern):
+    """An even number of trailing backslashes (or none at the end) is written between the delimiters."""
+    from sigma.backends.secops.secops import _regex_literal
+
+    assert _regex_literal(pattern) == f"/{pattern}/"
 
 
 @FORMATS
