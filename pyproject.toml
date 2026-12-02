@@ -1,10 +1,10 @@
 [project]
 name = "pySigma-backend-google-secops"
-version = "1.1.0"
+version = "2.0.0"
 description = "pySigma Google SecOps Backend"
 readme = "README.md"
 license = "LGPL-3.0-only"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [
     { name = "Stephen Lincoln", email = "stephen@detections.ai" },
 ]
@@ -14,14 +14,13 @@ maintainers = [
 classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
-    "pysigma>=1.0.0,<3.0.0",
-    "importlib-resources",
+    "pysigma>=2.2.0,<3.0.0",
 ]
 
 [project.urls]
@@ -35,20 +34,25 @@ packages = [
 include = ["sigma/pipelines/secops/udm_field_schema.json"]
 
 # Poetry needs an upper Python bound to lock, but the published metadata
-# (project.requires-python) keeps no upper bound.
+# (project.requires-python) keeps no upper bound. The 3.11.5 floor here only
+# affects the lock: it lets the dev-only soupsieve resolve to a release that
+# fixes known vulnerabilities, which need Python 3.11.5 or newer. The published
+# package still supports Python 3.11.0 and newer.
 [tool.poetry.dependencies]
-python = ">=3.10,<4.0"
+python = ">=3.11.5,<4.0"
 
 [tool.poetry.group.dev.dependencies]
-pytest = "^9.0.0"
-pytest-cov = "^7.0.0"
-coverage = "^7.2.1"
-ruff = "^0.6.9"
-beautifulsoup4 = "^4.12.3"
-requests = "^2.32.3"
+pytest = "^9.2"
+pytest-cov = "^7.1"
+coverage = "^7.18"
+# Exact pins: lint and type-check output changes between releases.
+ruff = "0.17.6"
+pyright = "1.1.414"
+beautifulsoup4 = "^4.15"
+requests = "^2.34.2"
 
 [build-system]
-requires = ["poetry-core>=2.0.0,<3.0.0"]
+requires = ["poetry-core>=2.5.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
 
 
@@ -95,7 +99,7 @@ exclude = [
 # Same as Black.
 line-length = 120
 
-# Assume Python 3.11
+# Target Python 3.11, the oldest supported version.
 target-version = "py311"
 
 [tool.ruff.lint]
