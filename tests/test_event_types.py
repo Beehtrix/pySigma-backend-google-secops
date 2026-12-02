@@ -127,8 +127,8 @@ def test_event_types_missing_key_means_not_set():
 
 
 def test_one_parsed_collection_converts_in_both_formats():
-    # The six names from #31 (here FILE_ACCESS for EventID 4663) come from the pipeline's own table, not from the rule.
-    # They must not be checked against the enum on a second pass over the same parsed rule.
+    # The event types for EventID 4663 come from the pipeline's own table, not from the rule, and are worked out from
+    # the EventID on the first pass. The second pass, after the field mappings renamed EventID, must give the same.
     collection = SigmaCollection.from_yaml(
         """
 title: t
@@ -142,10 +142,16 @@ detection:
     )
     first = SecOpsBackend(secops_udm_pipeline()).convert(collection, "default")
     second = SecOpsBackend(secops_udm_pipeline()).convert(collection, "yara_l")
-    assert first == ['(metadata.event_type = "FILE_ACCESS") AND (metadata.product_event_type = 4663)']
+    assert first == [
+        '(metadata.event_type = "FILE_OPEN" OR metadata.event_type = "PROCESS_OPEN"'
+        ' OR metadata.event_type = "REGISTRY_UNCATEGORIZED" OR metadata.event_type = "USER_RESOURCE_ACCESS")'
+        " AND (metadata.product_event_type = 4663)"
+    ]
     assert second == [
         '\nrule sigma_t {\n  meta:\n    rule_name = "t"\n\n  events:\n'
-        '    ($event1.metadata.event_type = "FILE_ACCESS")\n'
+        '    ($event1.metadata.event_type = "FILE_OPEN" OR $event1.metadata.event_type = "PROCESS_OPEN"'
+        ' OR $event1.metadata.event_type = "REGISTRY_UNCATEGORIZED"'
+        ' OR $event1.metadata.event_type = "USER_RESOURCE_ACCESS")\n'
         "    ($event1.metadata.product_event_type = 4663)\n\n  condition:\n    $event1\n}\n    "
     ]
 
@@ -261,8 +267,9 @@ def test_postprocessing_sorts_event_types():
     )
 
 
-# Two Windows rules whose event IDs map to several event types. Without sorting, the order of the event types in the
-# query (rule 1) and which field mapping wins (rule 2) both depend on Python's string hashing.
+# Two rules with several event types: one from the pipeline's table (Security event 4663) and one from the rule's own
+# `event_types`. Without sorting, the order of the event types in the query (both rules) and which field mapping wins
+# (rule 2) depend on Python's string hashing.
 HASH_ORDER_SCRIPT = """
 import json
 import sys
@@ -275,19 +282,19 @@ from sigma.pipelines.secops import secops_udm_pipeline
 ORDER_RULE = '''
 title: t
 status: test
-logsource: {product: windows, service: system}
+logsource: {product: windows, service: security}
 detection:
     sel:
-        EventID: [16, 20, 24, 213, 217]
+        EventID: 4663
     condition: sel
 '''
 MAPPING_RULE = '''
 title: t
 status: test
+event_types: [USER_LOGIN, REGISTRY_UNCATEGORIZED, PROCESS_LAUNCH, NETWORK_CONNECTION, FILE_CREATION]
 logsource: {product: windows, service: security}
 detection:
     sel:
-        EventID: [1, 3, 11, 12, 4624]
         Image: a.exe
         User: u
     condition: sel
@@ -309,17 +316,19 @@ print(
 """
 
 EXPECTED_ORDER_OUTPUT = (
-    '(metadata.event_type = "PROCESS_LAUNCH" OR metadata.event_type = "PROCESS_UNCATEGORIZED"'
-    ' OR metadata.event_type = "STATUS_UPDATE") AND (metadata.product_event_type = /16|20|24|213|217/ nocase)'
+    '(metadata.event_type = "FILE_OPEN" OR metadata.event_type = "PROCESS_OPEN"'
+    ' OR metadata.event_type = "REGISTRY_UNCATEGORIZED" OR metadata.event_type = "USER_RESOURCE_ACCESS")'
+    " AND (metadata.product_event_type = 4663)"
 )
 # FILE_CREATION is the alphabetically first of the five event types, so its mappings win: Image becomes
-# target.process.file.full_path (PROCESS_LAUNCH would give principal.process.file.full_path) and User becomes
-# principal.user.userid (USER_LOGIN would give target.user.userid).
+# target.process.file.full_path (PROCESS_LAUNCH would give principal.process.file.full_path). The file mappings have
+# no User, so the next type that maps it, NETWORK_CONNECTION, wins for User: principal.user.userid (PROCESS_LAUNCH
+# would give target.user.userid).
 EXPECTED_MAPPING_OUTPUT = (
     '(metadata.event_type = "FILE_CREATION" OR metadata.event_type = "NETWORK_CONNECTION"'
     ' OR metadata.event_type = "PROCESS_LAUNCH" OR metadata.event_type = "REGISTRY_UNCATEGORIZED"'
-    ' OR metadata.event_type = "USER_LOGIN") AND (metadata.product_event_type = /1|3|11|12|4624/ nocase'
-    ' AND target.process.file.full_path = "a.exe" nocase AND principal.user.userid = "u" nocase)'
+    ' OR metadata.event_type = "USER_LOGIN") AND (target.process.file.full_path = "a.exe" nocase'
+    ' AND principal.user.userid = "u" nocase)'
 )
 
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent

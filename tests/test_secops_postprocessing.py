@@ -23,20 +23,24 @@ def test_prepend_metadata_postprocessing():
         """
     )
 
-    rule.custom_attributes["event_types"] = {"PROCESS_LAUNCH", "PROCESS_TERMINATE"}
+    rule.custom_attributes["event_types"] = {"PROCESS_LAUNCH", "PROCESS_TERMINATION"}
 
     pipeline = ProcessingPipeline()
     transform = PrependMetadataPostprocessingTransformation()
     transform._pipeline = pipeline
 
     result = transform.apply(rule, "target.process.command_line = mimikatz.exe")
-    assert "metadata.event_type =" in result
-    assert "AND" in result
+    assert result == (
+        '(metadata.event_type = "PROCESS_LAUNCH" OR metadata.event_type = "PROCESS_TERMINATION")'
+        " AND (target.process.command_line = mimikatz.exe)"
+    )
 
     pipeline.state["output_format"] = "yara_l"
     result = transform.apply(rule, "target.process.command_line = mimikatz.exe")
-    assert "$event1.metadata.event_type =" in result
-    assert "OR" in result
+    assert result == (
+        '$event1.metadata.event_type = "PROCESS_LAUNCH" OR $event1.metadata.event_type = "PROCESS_TERMINATION"'
+        "\n\ntarget.process.command_line = mimikatz.exe"
+    )
 
 
 def test_yara_l_meta_omits_unset_optional_fields():

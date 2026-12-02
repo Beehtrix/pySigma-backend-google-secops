@@ -1,0 +1,309 @@
+"""Regression tests for the event types chosen from Google's parser tables: #20, #31, #32, #46, #47, #48, #51, #56.
+
+Every test compares whole outputs in both output formats.
+"""
+
+import pytest
+
+from sigma.backends.secops import SecOpsBackend
+from sigma.collection import SigmaCollection
+from sigma.exceptions import SigmaTransformationError
+from sigma.pipelines.secops import event_types, secops_udm_pipeline
+from sigma.pipelines.secops.errors import InvalidUDMFieldError
+from sigma.pipelines.secops.event_types import EventSource
+from sigma.pipelines.secops.transformations import EventTypeFieldMappingTransformation
+from sigma.processing.pipeline import ProcessingItem, ProcessingPipeline
+from sigma.rule import SigmaRule
+
+HOST = "        principal.hostname: h"
+
+
+def _rule(logsource: str, detection: str, condition: str = "selection") -> str:
+    return f"title: t\nstatus: test\nlogsource: {logsource}\ndetection:\n{detection}\n    condition: {condition}\n"
+
+
+def _windows_service(service: str) -> str:
+    return f"{{product: windows, service: {service}}}"
+
+
+def _category(category: str, product: str = "windows") -> str:
+    return f"{{product: {product}, category: {category}}}"
+
+
+def _event_id(event_ids: str) -> str:
+    return f"    selection:\n        EventID: {event_ids}\n{HOST}"
+
+
+def _expected(event_types: list[str], query: str, yara_l_query: str) -> dict[str, list[str]]:
+    """The whole output in both formats: `query` with the given event types in front, or alone when there are none."""
+    default = " OR ".join(f'metadata.event_type = "{name}"' for name in event_types)
+    yara_l = " OR ".join(f'$event1.metadata.event_type = "{name}"' for name in event_types)
+    events = (f"    ({yara_l})\n" if event_types else "") + f"    ({yara_l_query})"
+    return {
+        "default": [f"({default}) AND ({query})" if event_types else query],
+        "yara_l": [
+            f'\nrule sigma_t {{\n  meta:\n    rule_name = "t"\n\n  events:\n{events}'
+            "\n\n  condition:\n    $event1\n}\n    "
+        ],
+    }
+
+
+def _convert(rule: str, output_format: str) -> list[str]:
+    return SecOpsBackend(secops_udm_pipeline()).convert(SigmaCollection.from_yaml(rule), output_format)
+
+
+def _host_query(event_id: str) -> tuple[str, str]:
+    return (
+        f'metadata.product_event_type = {event_id} AND principal.hostname = "h" nocase',
+        f'$event1.metadata.product_event_type = {event_id} AND $event1.principal.hostname = "h" nocase',
+    )
+
+
+CASES = {
+    # #20: an EventID inside a list of maps counts, so the process field mappings apply.
+    "20-list-of-maps": (
+        _rule(
+            _windows_service("security"),
+            "    selection:\n        - EventID: 4688\n          CommandLine: a.exe\n"
+            "        - EventID: 4688\n          CommandLine: b.exe",
+        ),
+        _expected(
+            ["PROCESS_LAUNCH"],
+            '((metadata.product_event_type = 4688 AND target.process.command_line = "a.exe" nocase)'
+            ' OR (metadata.product_event_type = 4688 AND target.process.command_line = "b.exe" nocase))',
+            '(($event1.metadata.product_event_type = 4688 AND $event1.target.process.command_line = "a.exe" nocase)'
+            " OR ($event1.metadata.product_event_type = 4688"
+            ' AND $event1.target.process.command_line = "b.exe" nocase))',
+        ),
+    ),
+    # #31: the names Google's WINEVTLOG parser stores, not names outside the UDM enum.
+    "31-4697": (
+        _rule(_windows_service("security"), _event_id("4697")),
+        _expected(["SERVICE_UNSPECIFIED"], *_host_query("4697")),
+    ),
+    "31-4728": (
+        _rule(_windows_service("security"), _event_id("4728")),
+        _expected(["GROUP_MODIFICATION"], *_host_query("4728")),
+    ),
+    "31-4657": (
+        _rule(_windows_service("security"), _event_id("4657")),
+        _expected(["REGISTRY_MODIFICATION"], *_host_query("4657")),
+    ),
+    "31-4656": (
+        _rule(_windows_service("security"), _event_id("4656")),
+        _expected(["USER_RESOURCE_ACCESS"], *_host_query("4656")),
+    ),
+    "31-4660": (
+        _rule(_windows_service("security"), _event_id("4660")),
+        _expected(["USER_RESOURCE_DELETION"], *_host_query("4660")),
+    ),
+    "31-4663": (
+        _rule(_windows_service("security"), _event_id("4663")),
+        _expected(
+            ["FILE_OPEN", "PROCESS_OPEN", "REGISTRY_UNCATEGORIZED", "USER_RESOURCE_ACCESS"], *_host_query("4663")
+        ),
+    ),
+    # #46: event IDs of other logs aren't looked up in Sysmon's numbering.
+    "46-application-1": (_rule(_windows_service("application"), _event_id("1")), _expected([], *_host_query("1"))),
+    "46-system-16": (_rule(_windows_service("system"), _event_id("16")), _expected([], *_host_query("16"))),
+    "46-rpc-firewall-3": (
+        _rule("{product: rpc_firewall, category: application}", _event_id("3")),
+        _expected([], *_host_query("3")),
+    ),
+    # #47: one undocumented ID means no filter; all documented means their types.
+    "47-partly-documented": (
+        _rule(_windows_service("security"), _event_id("[4624, 4672]")),
+        _expected([], *_host_query("/4624|4672/ nocase")),
+    ),
+    "47-all-documented": (
+        _rule(_windows_service("security"), _event_id("[4624, 4625]")),
+        _expected(["USER_LOGIN"], *_host_query("/4624|4625/ nocase")),
+    ),
+    # #48: Sysmon log sources get the types Google's WINDOWS_SYSMON parser stores.
+    "48-file_event": (
+        _rule(_category("file_event"), "    selection:\n        TargetFilename: a.txt"),
+        _expected(
+            ["FILE_CREATION"], 'target.file.names = "a.txt" nocase', '$event1.target.file.names = "a.txt" nocase'
+        ),
+    ),
+    "48-registry_event": (
+        _rule(_category("registry_event"), "    selection:\n        TargetObject: k"),
+        _expected(
+            ["REGISTRY_CREATION", "REGISTRY_DELETION", "REGISTRY_MODIFICATION"],
+            'target.registry.registry_key = "k" nocase',
+            '$event1.target.registry.registry_key = "k" nocase',
+        ),
+    ),
+    "48-pipe_created": (
+        _rule(_category("pipe_created"), "    selection:\n        Image: a.exe"),
+        _expected(
+            ["PROCESS_UNCATEGORIZED"],
+            'target.process.file.full_path = "a.exe" nocase',
+            '$event1.target.process.file.full_path = "a.exe" nocase',
+        ),
+    ),
+    "48-create_remote_thread": (
+        _rule(_category("create_remote_thread"), "    selection:\n        Image: a.exe"),
+        _expected(
+            ["PROCESS_INJECTION", "PROCESS_MODULE_LOAD"],
+            'target.process.file.full_path = "a.exe" nocase',
+            '$event1.target.process.file.full_path = "a.exe" nocase',
+        ),
+    ),
+    "48-wmi_event-19": (
+        _rule(_category("wmi_event"), _event_id("19")),
+        _expected(["USER_RESOURCE_ACCESS"], *_host_query("19")),
+    ),
+    "48-sysmon-16": (
+        _rule(_windows_service("sysmon"), _event_id("16")),
+        _expected(["SETTING_MODIFICATION"], *_host_query("16")),
+    ),
+    "48-linux-file_event": (
+        _rule(_category("file_event", "linux"), "    selection:\n        TargetFilename: a.txt"),
+        _expected([], 'target.file.names = "a.txt" nocase', '$event1.target.file.names = "a.txt" nocase'),
+    ),
+    # #51: wmi isn't PROCESS_LAUNCH, and category, service and product names are looked up separately.
+    "51-wmi-5861": (_rule(_windows_service("wmi"), _event_id("5861")), _expected([], *_host_query("5861"))),
+    "51-service-named-like-a-category": (
+        _rule("{product: x, service: process_creation}", f"    selection:\n{HOST}"),
+        _expected([], 'principal.hostname = "h" nocase', '$event1.principal.hostname = "h" nocase'),
+    ),
+    "51-product-named-like-a-service": (
+        _rule("{product: dns}", f"    selection:\n{HOST}"),
+        _expected([], 'principal.hostname = "h" nocase', '$event1.principal.hostname = "h" nocase'),
+    ),
+    "51-category-dns": (
+        _rule("{category: dns}", f"    selection:\n{HOST}"),
+        _expected(["NETWORK_DNS"], 'principal.hostname = "h" nocase', '$event1.principal.hostname = "h" nocase'),
+    ),
+    # #56: an OR branch without the event ID, or a negated section, gives no filter.
+    "56-or-branch": (
+        _rule(
+            _windows_service("security"),
+            f"    selection:\n        EventID: 4624\n    other:\n{HOST}",
+            "selection or other",
+        ),
+        _expected(
+            [],
+            'metadata.product_event_type = 4624 OR principal.hostname = "h" nocase',
+            '$event1.metadata.product_event_type = 4624 OR $event1.principal.hostname = "h" nocase',
+        ),
+    ),
+    "56-negated-sel-section": (
+        _rule(
+            _windows_service("security"),
+            f"    selection:\n{HOST}\n    selfilter:\n        EventID: 4624",
+            "selection and not selfilter",
+        ),
+        # The missing != is a separate, known bug (#30).
+        _expected(
+            [],
+            'principal.hostname = "h" nocase AND metadata.product_event_type = 4624',
+            '$event1.principal.hostname = "h" nocase AND $event1.metadata.product_event_type = 4624',
+        ),
+    ),
+    # The type of an event ID the condition requires is used whatever the section is called.
+    "56-pinned-in-a-section-not-named-sel": (
+        _rule(
+            _windows_service("security"),
+            f"    event_id:\n        EventID: 4697\n    selection:\n{HOST}",
+            "event_id and selection",
+        ),
+        _expected(["SERVICE_UNSPECIFIED"], *_host_query("4697")),
+    ),
+    # The same event ID on four logs: only Sysmon documents event ID 1.
+    "same-id-sysmon": (
+        _rule(_windows_service("sysmon"), _event_id("1")),
+        _expected(["PROCESS_LAUNCH"], *_host_query("1")),
+    ),
+    "same-id-security": (_rule(_windows_service("security"), _event_id("1")), _expected([], *_host_query("1"))),
+    "same-id-system": (_rule(_windows_service("system"), _event_id("1")), _expected([], *_host_query("1"))),
+    "same-id-application": (_rule(_windows_service("application"), _event_id("1")), _expected([], *_host_query("1"))),
+    # A changed type keeps its field group: pipe_created's type is now PROCESS_UNCATEGORIZED, but TargetFilename is
+    # still mapped with the file mappings (the process mappings have no TargetFilename).
+    "group-kept-pipe_created": (
+        _rule(_category("pipe_created"), "    selection:\n        TargetFilename: a.txt"),
+        _expected(
+            ["PROCESS_UNCATEGORIZED"],
+            'target.file.names = "a.txt" nocase',
+            '$event1.target.file.names = "a.txt" nocase',
+        ),
+    ),
+}
+
+
+@pytest.mark.parametrize("output_format", ["default", "yara_l"])
+@pytest.mark.parametrize("name", list(CASES))
+def test_event_types_follow_the_parser_tables(name, output_format):
+    rule, expected = CASES[name]
+    assert _convert(rule, output_format) == expected[output_format]
+
+
+@pytest.mark.parametrize("name", list(CASES))
+def test_converting_one_parsed_rule_again_gives_the_same_output(name):
+    # The event IDs are renamed by the field mappings on the first pass, so the second pass must use what the first
+    # one worked out. `yara_l` is last: it adds the `$event1.` prefix to the rule's field names.
+    rule, expected = CASES[name]
+    collection = SigmaCollection.from_yaml(rule)
+    for output_format in ("default", "default", "yara_l"):
+        assert SecOpsBackend(secops_udm_pipeline()).convert(collection, output_format) == expected[output_format]
+
+
+# #32: the field mappings of one rule must not carry over to the next.
+RULE_A = _rule(_category("process_creation"), "    selection:\n        CommandLine|contains: x")
+RULE_B = _rule("{product: windows}", "    selection:\n        Image: foo.exe")
+RULE_FILE = _rule(_category("file_event"), "    selection:\n        CommandLine: foo.exe")
+EXPECTED_A = _expected(
+    ["PROCESS_LAUNCH"], "target.process.command_line = /x/ nocase", "$event1.target.process.command_line = /x/ nocase"
+)
+EXPECTED_B = _expected([], 'file_path = "foo.exe" nocase', '$event1.file_path = "foo.exe" nocase')
+
+
+@pytest.mark.parametrize("output_format", ["default", "yara_l"])
+def test_field_mappings_do_not_leak_between_rules_in_one_collection(output_format):
+    a_then_b = SigmaCollection.from_yaml(RULE_A + "---\n" + RULE_B)
+    b_then_a = SigmaCollection.from_yaml(RULE_B + "---\n" + RULE_A)
+    backend = SecOpsBackend(secops_udm_pipeline())
+    assert backend.convert(a_then_b, output_format) == EXPECTED_A[output_format] + EXPECTED_B[output_format]
+    assert backend.convert(b_then_a, output_format) == EXPECTED_B[output_format] + EXPECTED_A[output_format]
+
+
+@pytest.mark.parametrize("output_format", ["default", "yara_l"])
+def test_field_mappings_do_not_leak_between_convert_calls(output_format):
+    backend = SecOpsBackend(secops_udm_pipeline())
+    assert backend.convert(SigmaCollection.from_yaml(RULE_B), output_format) == EXPECTED_B[output_format]
+    assert backend.convert(SigmaCollection.from_yaml(RULE_A), output_format) == EXPECTED_A[output_format]
+    assert backend.convert(SigmaCollection.from_yaml(RULE_B), output_format) == EXPECTED_B[output_format]
+
+
+@pytest.mark.parametrize("output_format", ["default", "yara_l"])
+def test_an_invalid_field_is_still_rejected_after_another_rule(output_format):
+    # CommandLine has no mapping for file events; a process_creation rule converted before it must not supply one.
+    with pytest.raises(InvalidUDMFieldError) as excinfo:
+        SecOpsBackend(secops_udm_pipeline()).convert(
+            SigmaCollection.from_yaml(RULE_A + "---\n" + RULE_FILE), output_format
+        )
+    assert str(excinfo.value) == (
+        "Invalid UDM field: Field CommandLine is not a valid UDM field"
+        " (while applying processing pipeline on rule None)"
+    )
+
+
+@pytest.mark.parametrize("output_format", ["default", "yara_l"])
+def test_a_table_type_outside_the_enum_is_rejected(monkeypatch, output_format):
+    # #31's cause: types from the pipeline's own tables used to be written without a check against the UDM enum.
+    monkeypatch.setitem(
+        event_types.WINDOWS_CATEGORIES, "process_creation", EventSource(frozenset({"NOT_A_UDM_TYPE"}), "process")
+    )
+    with pytest.raises(SigmaTransformationError) as excinfo:
+        _convert(RULE_A, output_format)
+    assert str(excinfo.value) == "event_types has a value that is not a UDM metadata.event_type: 'NOT_A_UDM_TYPE'"
+
+
+def test_field_mapping_without_a_recorded_event_source_maps_nothing():
+    # Used on its own, without SetRuleEventSourceTransformation before it, the field-mapping step has no field group
+    # for the rule, so it leaves the field names as they are instead of using a mapping from another rule.
+    pipeline = ProcessingPipeline(items=[ProcessingItem(EventTypeFieldMappingTransformation())])
+    rule = SigmaRule.from_yaml(RULE_A)
+    pipeline.apply(rule)
+    assert rule.to_dict()["detection"] == {"selection": {"CommandLine|contains": "x"}, "condition": "selection"}

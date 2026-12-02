@@ -173,19 +173,81 @@ by AttackIQ as `pysigma-backend-secops`.
   kept on the rule object, where rule files can't set it, so the check holds on every conversion of a parsed rule.
   Only a missing `event_types` key, or one set to `null`, means the rule sets none. The names are also checked against
   `[A-Z0-9_]+` just before they are written.
-  Event types the pipeline works out from the log source or the Windows event ID are not checked against the list
-  yet, because the event-ID table itself uses six names that the list lacks
-  ([#31](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/31)). The internal class
-  `SetRuleEventTypeFromLogsourceTransformation` (not exported by the package) now needs the UDM schema as its
-  `udm_schema` argument.
+  Event types the pipeline works out itself are checked against the list too (see the entry on Google's parser
+  tables). The internal class `SetRuleEventSourceTransformation` (not exported by the package), which replaces
+  1.0.0's `SetRuleEventTypeFromLogsourceTransformation` and `SetRuleEventTypeFromEventIDTransformation`, needs the
+  UDM schema as its `udm_schema` argument.
 - A list as a rule's `event_types` value raised `TypeError` in 1.0.0; it now works
   ([#21](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/21)).
 - The `metadata.event_type` alternatives are written in sorted order. In 1.0.0 their order changed from one Python
   process to the next, so the same rule could convert to differently ordered text
-  ([#3](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/3)). When a rule has several event types
-  and the same field is mapped differently for them (for example `Image` for a file event and for a process event),
-  the mapping of the alphabetically first event type now always wins. In 1.0.0 the winner depended on the same
-  process-to-process ordering.
+  ([#3](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/3)). When a rule's own `event_types` lists
+  several types and the same field is mapped differently for them (for example `Image` for a file event and for a
+  process event), the mapping of the alphabetically first event type now always wins. In 1.0.0 the winner depended on
+  the same process-to-process ordering, for event types from the log source or event IDs as well.
+
+- The `metadata.event_type` filter now names the types that Google's parsers store, so queries no longer ask for a
+  type the events don't have. The filter is joined to the query with AND, so a wrong type made the query match
+  nothing (judging by Google's parser documentation; not yet tested on a SecOps tenant). Sysmon log sources follow
+  Google's WINDOWS_SYSMON parser
+  ([table](https://docs.cloud.google.com/chronicle/docs/ingestion/default-parsers/windows-sysmon), "Field mapping
+  reference: Event Identifier to Event Type"), and the Windows Security log follows the WINEVTLOG parser
+  ([table](https://docs.cloud.google.com/chronicle/docs/ingestion/default-parsers/winevtlog), "Field mapping
+  reference: device event field to UDM field by EventID", provider Microsoft-Windows-Security-Auditing). Where no
+  single documented type fits, no filter is written and the rest of the query selects the events. Compared with
+  1.0.0 ([#48](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/48),
+  [#31](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/31)):
+  - Windows `file_event`: `FILE_UNCATEGORIZED` is now `FILE_CREATION`. `registry_event`: `REGISTRY_UNCATEGORIZED` is
+    now `REGISTRY_CREATION`, `REGISTRY_DELETION` and `REGISTRY_MODIFICATION`. `pipe_created`: `FILE_CREATION` is now
+    `PROCESS_UNCATEGORIZED`. `create_remote_thread`: `PROCESS_INJECTION` and Google's `PROCESS_MODULE_LOAD`.
+  - `wmi_event`, `sysmon_status`, `raw_access_thread`, `registry_rename`, `clipboard_capture`, `process_tampering`,
+    `file_delete_detected` and `sysmon_error` now get the types of their Sysmon event IDs.
+  - No filter for Windows `file_access` and `file_rename` (1.0.0: `FILE_READ` and `FILE_MOVE`), whose events come
+    from a source neither parser page covers, and for Linux and macOS `file_event` (1.0.0: `FILE_UNCATEGORIZED`).
+  - Security event IDs that 1.0.0 gave names outside the UDM list: 4697 is `SERVICE_UNSPECIFIED` (was
+    `SERVICE_INSTALL`); 4663 is `FILE_OPEN`, `PROCESS_OPEN`, `REGISTRY_UNCATEGORIZED` and `USER_RESOURCE_ACCESS`,
+    because Google's type depends on the object type (was `FILE_ACCESS`); 4656 is `USER_RESOURCE_ACCESS` (was
+    `FILE_ACCESS`); 4660 is `USER_RESOURCE_DELETION` (was `FILE_DELETE`); 4657 is `REGISTRY_MODIFICATION` (was
+    `REGISTRY_CHANGE`); 4728, 4732 and 4756 are `GROUP_MODIFICATION` (was `GROUP_MEMBER_ADD`). Sysmon event 25 is
+    `PROCESS_LAUNCH` (was `PROCESS_TAMPERING`). Every type from the pipeline's tables is now checked against the UDM
+    list, like a rule's own `event_types`.
+  - Every category and product keeps the field mappings it had in 1.0.0, even where its type changed (`pipe_created`
+    still maps fields as a file event). A rule that no longer gets a type (from another log's event-ID numbering,
+    partly documented IDs, IDs with different field mappings, which 1.0.0 merged, or a service name that 1.0.0 matched
+    against the wrong table, see #51 below) uses only the common mappings, as any rule without a type does.
+
+  In SigmaHQ's rules (commit 9688134), 231 rules change in each output format, all only in the event-type filter:
+  163 `file_event` rules, 32 `registry_event` rules, 18 Security 4697 rules, 10 Linux and macOS `file_event` rules,
+  4 rules whose event IDs are on another log or only partly documented (now no filter), and 4 others
+  (`pipe_created`, `wmi_event` and `sysmon` rules, and a Security 4697 rule whose event ID is in a section not named
+  `sel...`, which now gets `SERVICE_UNSPECIFIED`).
+- Windows event IDs were looked up by number alone, whatever log the rule was for, so Sysmon's numbering was applied
+  to every log: an Application, System or RPC Firewall rule for event 1, 3 or 16 got a Sysmon type
+  ([#46](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/46)). Now an event ID gives a type only
+  for `service: sysmon` (Google's WINDOWS_SYSMON table) and `service: security` (the WINEVTLOG rows for the provider
+  Microsoft-Windows-Security-Auditing). Other logs, including System and Application, get no filter for now.
+- When only some of a rule's event IDs had a known type, the filter listed only those types, so events with the
+  other IDs were excluded ([#47](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/47)). Now any
+  event ID without a documented type means no filter.
+- Event types from event IDs ignored the rule's condition
+  ([#56](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/56)). In `selection or other`, the type
+  of `selection`'s event ID also filtered `other`'s events, and in `selection and not selfilter` the excluded event
+  ID's type was required. 1.0.0 also read event IDs only from sections whose names start with `sel`, and ignored an
+  `EventID` inside a list of maps, so such a rule lost its field mappings and failed with `InvalidUDMFieldError`
+  ([#20](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/20)). Now the event IDs come from the
+  parsed condition: only IDs that every event the rule matches must have count (an `or` counts only if every branch
+  names event IDs, and `not` counts for nothing), whatever the sections are called and however they are written.
+- The `wmi` service got `PROCESS_LAUNCH`, a type Google's parser never gives WMI-Activity events, and category,
+  service and product names were looked up in one merged table, so a product named `dns` or a service named
+  `process_creation` got a type ([#51](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/51)).
+  Now the three are looked up separately. `dns`, `firewall`, `proxy` and `webserver` are categories, as in the Sigma
+  taxonomy's "Other" table; `firewall`, `proxy` and `webserver` no longer give a type as services, and `dns` still
+  does (for example Zeek's `service: dns`). The Windows services `wmi` and `powershell` (whose log Google gives
+  several types) get no filter, and keep their 1.0.0 field mappings.
+- Field mappings from one rule carried over to the next rule converted by the same pipeline, so a rule's output
+  depended on what was converted before it, and a field with no mapping for a rule could be accepted
+  ([#32](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/32)). Each rule now gets only its own
+  field mappings.
 
 ### Added
 

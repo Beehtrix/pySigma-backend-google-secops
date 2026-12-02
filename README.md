@@ -256,12 +256,19 @@ rule mimikatz_commandline {
     and the query is the same as with `False`
   - When False, the `metadata.event_type` field/values will be excluded from the query
 
-### Event Type and Field Mapping Determination (New in 0.2.0)
+### Event Type and Field Mapping Determination
 
-- Improved event type determination logic in `determine_event_type` function
-- Now considers logsource category, product, and service values to determine the event type
-- If no event type can be determined via logsource, the EventID field (if present in a selection) will be used to determine the event type
-- Field mappings are determined based on the event type discovered for the rule.
+- `resolve_event_source` in `sigma/pipelines/secops/event_types.py` chooses each rule's event types and field
+  mappings. The types follow Google's
+  [WINDOWS_SYSMON parser](https://docs.cloud.google.com/chronicle/docs/ingestion/default-parsers/windows-sysmon) for
+  Sysmon log sources and its
+  [WINEVTLOG parser](https://docs.cloud.google.com/chronicle/docs/ingestion/default-parsers/winevtlog) for the
+  Windows Security log.
+- The log source's category, service and product are each looked up in a table of their own.
+- For `product: windows` with `service: sysmon` or `service: security`, the types come from the event IDs that the
+  rule's condition requires. If any of them has no documented type, no `metadata.event_type` filter is written.
+- A rule's own top-level `event_types` value replaces the types from the log source.
+- Field mappings are determined by the rule's log source, or by its own `event_types`.
 - Common field mappings are applied automatically after event type mappings
 
 ## Development Status

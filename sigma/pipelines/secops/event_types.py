@@ -15,8 +15,10 @@ Both pages were read as last updated on 2026-12-01. Where no single documented t
 (an empty `event_types`), and the rest of the query selects the events.
 
 A field group is a key of `get_field_mappings()` in `mappings.py`: the Sigma-to-UDM field mappings used for the rule
-besides the common ones. Every entry that existed before these tables keeps the field group it had, even where its
-event type changed (`pipe_created` keeps `file`), so the change of type doesn't also change how fields are mapped.
+besides the common ones. Every category, product and Windows event ID that had a type before these tables keeps the
+field group it had, even where its event type changed (`pipe_created` keeps `file`), so the change of type doesn't
+also change how fields are mapped. The exceptions are lookups #51 removed: `dns`, `firewall`, `proxy` and `webserver`
+as Windows services, and `firewall`, `proxy` and `webserver` as other services, no longer get a type or a field group.
 
 `resolve_event_source` is the only code that decides a rule's types and field group from these tables.
 """
