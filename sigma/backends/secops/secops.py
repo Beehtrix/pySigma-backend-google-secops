@@ -98,6 +98,10 @@ class SecOpsBackend(TextQueryBackend):
     re_expression: ClassVar[str] = "{field} = /{regex}/ nocase"
     re_escape_char: ClassVar[str] = "\\"
     re_escape: ClassVar[tuple[str]] = ('"', "/")
+    # pySigma defaults this to True, which doubles every backslash in |re values
+    # (\\d+ becomes /\\\\d+/). Keep Sigma's escapes as written; only escape / and "
+    # for the UDM /regex/ delimiters (see convert_value_re).
+    re_escape_escape_char: ClassVar[bool] = False
     add_escaped_re: ClassVar[str] = "/"
 
     compare_op_expression: ClassVar[str] = "{field} {operator} {value}"
@@ -144,6 +148,41 @@ class SecOpsBackend(TextQueryBackend):
 
     def __init__(self, processing_pipeline=None, **kwargs):
         super().__init__(processing_pipeline, **kwargs)
+
+    def convert_value_re(self, r: SigmaRegularExpression, state: ConversionState) -> str | DeferredQueryExpression:
+        """Escape / and " for UDM /regex/ delimiters without doubling existing escapes.
+
+        pySigma's SigmaRegularExpression.escape() inserts the escape character before
+        every listed character, including those that are already escaped (so a\\/b
+        becomes a\\\\/b and a trailing backslash can swallow the closing /). Walk the
+        pattern instead: keep each existing backslash escape as written, and only
+        escape bare / and " from re_escape.
+        """
+        pattern = str(r.regexp)
+        escape_char = self.re_escape_char
+        escape_targets = set(self.re_escape)
+        out: list[str] = []
+        i = 0
+        while i < len(pattern):
+            c = pattern[i]
+            if c == escape_char and i + 1 < len(pattern):
+                # Keep a complete escape sequence (\\d, \\/, \\\\) as written.
+                # A lone trailing backslash never appears: pySigma's RE2 check rejects it.
+                out.append(c)
+                out.append(pattern[i + 1])
+                i += 2
+            elif c in escape_targets:
+                out.append(escape_char)
+                out.append(c)
+                i += 1
+            else:
+                out.append(c)
+                i += 1
+        result = "".join(out)
+        if self.re_flag_prefix and r.flags:
+            flag_chars = "".join(sorted(SigmaRegularExpression.sigma_to_re_flag[flag] for flag in r.flags))
+            return f"(?{flag_chars}){result}"
+        return result
 
     def decide_string_quoting(self, s: SigmaString) -> bool:
         """

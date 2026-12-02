@@ -1,6 +1,7 @@
 import pytest
 
 from sigma.backends.secops import SecOpsBackend
+from sigma.collection import SigmaCollection
 from sigma.pipelines.secops import secops_udm_pipeline
 from sigma.rule import SigmaRule
 
@@ -157,6 +158,84 @@ def test_secops_regex_query(secops_backend: SecOpsBackend):
         """
         )
     ) == ['target.process.command_line = /foo.*bar/ nocase AND target.process.pid = "pid:1234" nocase']
+
+
+def test_secops_regex_backslash_not_doubled():
+    """|re values keep Sigma's backslash escapes; \\d+ must not become \\\\d+.
+
+    Regression for https://github.com/seanthegeek/pySigma-backend-google-secops/issues/27
+    """
+    rule = """
+title: t
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        CommandLine|re: '\\d+'
+    condition: selection
+"""
+    backend = SecOpsBackend(processing_pipeline=secops_udm_pipeline())
+    assert backend.convert(SigmaCollection.from_yaml(rule)) == [
+        '(metadata.event_type = "PROCESS_LAUNCH") AND (target.process.command_line = /\\d+/ nocase)'
+    ]
+
+
+def test_secops_regex_escapes_slash_and_quote(secops_backend: SecOpsBackend):
+    """Bare / and \" in |re values are escaped for the UDM /regex/ delimiters."""
+    assert secops_backend.convert_rule(
+        SigmaRule.from_yaml(
+            r"""
+            title: Test
+            status: test
+            logsource:
+                category: process_creation
+                product: windows
+            detection:
+                sel:
+                    CommandLine|re: 'foo/bar"baz'
+                condition: sel
+        """
+        )
+    ) == [r"target.process.command_line = /foo\/bar\"baz/ nocase"]
+
+
+def test_secops_regex_preserves_existing_escapes(secops_backend: SecOpsBackend):
+    """Already-escaped characters in |re values are left as written, not re-escaped."""
+    assert secops_backend.convert_rule(
+        SigmaRule.from_yaml(
+            r"""
+            title: Test
+            status: test
+            logsource:
+                category: process_creation
+                product: windows
+            detection:
+                sel:
+                    CommandLine|re: 'a\/b\\c'
+                condition: sel
+        """
+        )
+    ) == [r"target.process.command_line = /a\/b\\c/ nocase"]
+
+
+def test_secops_regex_flag_prefix(secops_backend: SecOpsBackend):
+    """|re|i still gets pySigma's (?i) prefix inside the UDM /regex/ literal."""
+    assert secops_backend.convert_rule(
+        SigmaRule.from_yaml(
+            """
+            title: Test
+            status: test
+            logsource:
+                category: process_creation
+                product: windows
+            detection:
+                sel:
+                    CommandLine|re|i: foo
+                condition: sel
+        """
+        )
+    ) == ["target.process.command_line = /(?i)foo/ nocase"]
 
 
 def test_secops_cidr_query(secops_backend: SecOpsBackend):

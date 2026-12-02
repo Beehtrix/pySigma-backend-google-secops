@@ -32,6 +32,9 @@ by AttackIQ as `pysigma-backend-secops`.
 
 ### Fixed
 
+- `|re` values no longer double every backslash, so `\d+` becomes `/\d+/` instead of `/\\d+/`
+  ([#27](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/27)). Bare `/` and `"` are still
+  escaped for the UDM `/regex/` delimiters; escapes already present in the Sigma pattern are left as written.
 - YARA-L output used the section keyword `conditions:`; YARA-L 2.0 uses `condition:` (AttackIQ#5, by
   @ryanplasma; fixes AttackIQ#3).
 - Loading the UDM field schema no longer raises a `DeprecationWarning` on Python 3.11 and 3.12.

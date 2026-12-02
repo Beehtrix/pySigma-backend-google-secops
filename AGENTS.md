@@ -327,7 +327,10 @@ These apply to all Python code in the repository, including tests and `utils/`.
   regex taken from a rule. Its own regexes have fixed patterns, such as the detection-name check in
   `transformations.py`.
 - **Escaping:** string and regex escaping is set by the backend's class attributes (`escape_char`, `add_escaped`,
-  `re_escape_char`, `re_escape`, `add_escaped_re`) and done in `convert_value_str` in `sigma/backends/secops/secops.py`.
+  `re_escape_char`, `re_escape`, `re_escape_escape_char`, `add_escaped_re`). `|re` values are escaped in
+  `convert_value_re` so existing backslash escapes are kept and only bare `/` and `"` are escaped for the UDM
+  `/regex/` delimiters; other string escaping is done in `convert_value_str`
+  (`sigma/backends/secops/secops.py`).
 - **Field names:** `EnsureValidUDMFieldsTransformation` (`transformations.py`) checks field names with
   `is_valid_udm_field` (`validators.py`). Read `is_valid_udm_field` to see exactly how much of a name it checks
   before relying on it.
