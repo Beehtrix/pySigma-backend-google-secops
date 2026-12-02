@@ -1,0 +1,357 @@
+# AGENTS.md
+
+This file gives AI agents and other contributors the project facts and rules for working in this repository.
+
+## Project overview
+
+A [pySigma](https://github.com/SigmaHQ/pySigma) backend that converts Sigma detection rules into queries for Google
+SecOps (formerly Chronicle). It has two output formats: UDM search queries (`default`) and YARA-L 2.0 rules (`yara_l`).
+
+This repository is the maintained fork of
+[AttackIQ/pySigma-backend-secops](https://github.com/AttackIQ/pySigma-backend-secops), which has had no commits
+since 2025-11-28. These names are easy to mix up:
+
+| What | Name |
+| --- | --- |
+| PyPI package (this fork) | `pysigma-backend-google-secops` |
+| PyPI package (AttackIQ's) | `pysigma-backend-secops` |
+| Python modules (both packages) | `sigma.backends.secops`, `sigma.pipelines.secops` |
+| sigma-cli backend and pipeline | `-t secops`, `-p secops_udm` |
+
+Both PyPI packages install the same module files, so installing or uninstalling one changes the other. pySigma's
+plugin directory still maps `secops` to AttackIQ's package, so `sigma plugin install secops` installs the old package
+over this one. The README's Quick Start and "Installing into an existing environment" sections explain both to
+users. Keep them accurate.
+
+Work lands on this fork's `main` through pull requests. Issues and PRs already filed on the AttackIQ repository are
+kept as a record. Don't open new upstream PRs unless AttackIQ becomes active again.
+
+## Supported Python and pySigma versions
+
+- Python 3.11–3.14. Python 3.15 is blocked until `google-re2`, which pySigma requires, ships 3.15 wheels
+  ([#8](https://github.com/seanthegeek/pySigma-backend-secops/issues/8)).
+- pySigma `>=2.2.0,<3.0.0`. 2.2.0 is what sigma-cli 4.1.0 requires. pySigma 2.0.0 and 2.0.1 depend on `diskcache`,
+  which has an unfixed advisory.
+
+## Commands
+
+Poetry 2.5.2 manages the environment and the lock file, and CI pins it to that version. Run it through `uv` with an
+explicit Python, because `uvx` otherwise picks the newest installed Python, which may be 3.15. CI uses 3.14 for
+linting and releases:
+
+```bash
+uvx --python 3.14 --from 'poetry==2.5.2' poetry install
+uvx --python 3.14 --from 'poetry==2.5.2' poetry run python -W error::DeprecationWarning -m pytest
+uvx --python 3.14 --from 'poetry==2.5.2' poetry run ruff check .
+uvx --python 3.14 --from 'poetry==2.5.2' poetry run ruff format --check .
+uvx --python 3.14 --from 'poetry==2.5.2' poetry run pyright
+uvx --python 3.14 --from 'poetry==2.5.2' poetry check --lock
+npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
+```
+
+- **Tests** run from the repository root (pytest's `pythonpath = ["."]` is set in `pyproject.toml`). CI runs them
+  with `-W error::DeprecationWarning`, so a new deprecation warning fails the build.
+- **Ruff** is pinned to an exact version in the dev dependencies, because its formatting changes between versions.
+  Use the pinned one, through Poetry, not a globally installed ruff.
+- **Pyright** is also pinned. CI doesn't run it yet: see "Python coding standards" for its status.
+- **Lock file:** the Poetry lock range is `python = ">=3.11.5,<4.0"` (in `[tool.poetry.dependencies]`), narrower
+  than the published `requires-python = ">=3.11"`. That lets the dev-only `soupsieve` resolve to a version with
+  its security fixes. A contributor environment therefore needs Python 3.11.5 or newer.
+- **Updating dependencies for a security fix:** plain `poetry lock` keeps existing pins where they still satisfy the
+  constraints. Use `poetry lock --regenerate` to pick up newer versions. Then check the lock with pip-audit:
+
+  ```bash
+  d=$(mktemp -d)
+  python3 -c "import tomllib; print(''.join(f\"{p['name']}=={p['version']}\n\" for p in tomllib.load(open('poetry.lock','rb'))['package']))" > "$d/lock-reqs.txt"
+  uvx pip-audit --no-deps --disable-pip -r "$d/lock-reqs.txt"
+  ```
+
+## Architecture
+
+- `sigma/backends/secops/secops.py`: `SecOpsBackend`, a pySigma `TextQueryBackend`.
+  - It builds the query text: quoting, escaping, regular expressions and negation.
+  - `output_format_processing_pipeline` adds the YARA-L pipeline when the `yara_l` format is requested.
+  - It does not add the SecOps pipeline by itself (`requires_pipeline = True`). Callers pass
+    `secops_udm_pipeline()`, or `-p secops_udm` in sigma-cli.
+- `sigma/pipelines/secops/secops.py`: `secops_udm_pipeline(prepend_metadata=True)`. In order, it:
+  1. records the `prepend_metadata` option;
+  2. sets the event type from the log source or the Windows event ID;
+  3. maps Sigma field names to UDM fields;
+  4. checks field names against the UDM schema;
+  5. converts enum values;
+  6. in values of fields mapped to the UDM `hash` field (`Hashes`, `md5`, `sha1`, `sha256`, `sha512`, `imphash`),
+     keeps only the part after the last `|`. This turns `MD5|abc` into `abc`; values written as `ALGO=value`
+     are left as they are.
+
+  When `prepend_metadata` is true (the default), a postprocessing step adds `metadata.event_type = ...` in front of
+  each query.
+- `sigma/pipelines/secops/yara_l.py`: the YARA-L output pipeline. It prefixes fields with `$event1.`, and
+  `YaraLPostprocessingTransformation` wraps the query in the rule template.
+- `sigma/pipelines/secops/`:
+  - `transformations.py`: the pipeline's transformations;
+  - `postprocessing.py`: the `metadata.event_type` prefix and the YARA-L rule template;
+  - `mappings.py`: field mappings;
+  - `utils.py`: event-type lookups;
+  - `validators.py`: UDM field-name checks;
+  - `errors.py`: the package's error type.
+- `udm_field_schema.json`: the UDM field schema. `utils/get_field_schema_from_docs.py` generates it from Google's
+  documentation.
+- `utils/compare_conversions.py`: converts a directory of Sigma rules with a base revision and with the working
+  directory, and reports every difference (see "Verifying a change").
+
+## Behaviour worth knowing before changing anything
+
+- **Pipelines change the rule objects they convert.** Parse a rule again for each conversion instead of reusing a
+  converted `SigmaRule` or `SigmaCollection`.
+- **`convert_rule()` keeps the pipeline from its first call.** Calling it for `default` and then `yara_l` on one
+  backend returns a bare query for the second call
+  ([#5](https://github.com/seanthegeek/pySigma-backend-secops/issues/5)). `convert()` rebuilds the pipeline for
+  each output format.
+- **The order of `metadata.event_type` alternatives depends on Python's string hashing**
+  ([#3](https://github.com/seanthegeek/pySigma-backend-secops/issues/3)). Set `PYTHONHASHSEED` to a fixed integer
+  when comparing output between runs; `utils/compare_conversions.py` does this itself.
+- **Negation is known to be wrong** for several rule shapes. The backend deliberately writes `!=` instead of `NOT`
+  (see the class docstring), but it loses the negation entirely in some cases
+  ([AttackIQ#7](https://github.com/AttackIQ/pySigma-backend-secops/issues/7)). A rewrite is planned.
+- **Lists of numbers become unanchored regular expressions:** `DestinationPort: [80, 443]` becomes `/80|443/`, which
+  also matches 8080 ([AttackIQ#10](https://github.com/AttackIQ/pySigma-backend-secops/issues/10)).
+- **YARA-L's section keyword is `condition:`** (singular), per Google's YARA-L 2.0 syntax documentation.
+
+## Sources of truth
+
+Check the official reference documentation and the source code before relying on any fact about Google SecOps,
+Sigma, pySigma or sigma-cli. Don't work from memory, from inference, or from what similar systems do. Training data,
+earlier conversations, blog posts and AI-written summaries are at most pointers to these sources, not evidence.
+
+Research in this order: the installed source first, the official documentation second, the projects' GitHub issues
+third. Read the detail page, not only an overview, because overviews leave out edge cases.
+
+- **Google SecOps** (the target query languages):
+  - [UDM field list](https://docs.cloud.google.com/chronicle/docs/reference/udm-field-list): which fields exist and
+    their types. `utils/get_field_schema_from_docs.py` builds `udm_field_schema.json` from this page.
+  - [UDM search](https://docs.cloud.google.com/chronicle/docs/investigation/udm-search): the `default` output format's
+    syntax.
+  - YARA-L 2.0, the `yara_l` output format:
+    [getting started and rule structure](https://docs.cloud.google.com/chronicle/docs/yara-l/getting-started),
+    [expressions and operators](https://docs.cloud.google.com/chronicle/docs/yara-l/expressions), and the
+    [meta section](https://docs.cloud.google.com/chronicle/docs/yara-l/meta-syntax).
+  - Where the documentation doesn't answer a question, say so and treat the behaviour as unverified rather than
+    guessing. Two known open questions: whether YARA-L accepts `!=` with a `/regex/` literal, and which characters a
+    rule name may contain. Only a test on a SecOps tenant settles them.
+- **Sigma** (the input format): the [Sigma specification](https://github.com/SigmaHQ/sigma-specification), in
+  particular
+  [rules](https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md),
+  [modifiers](https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-appendix-modifiers.md),
+  [taxonomy](https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-appendix-taxonomy.md),
+  [filters](https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-filters-specification.md) and
+  [correlation rules](https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-correlation-rules-specification.md).
+- **pySigma and sigma-cli** (the libraries this backend builds on): read the source of the versions actually
+  installed, because behaviour changes between releases (pySigma 2.0, for example, changed the default regex engine).
+  Find the installed pySigma with:
+
+  ```bash
+  uvx --python 3.14 --from 'poetry==2.5.2' poetry run python -c "import sigma.conversion.base as m; print(m.__file__)"
+  ```
+
+  Then use the [pySigma documentation](https://sigmahq-pysigma.readthedocs.io/en/latest/) and the
+  [pySigma](https://github.com/SigmaHQ/pySigma) and [sigma-cli](https://github.com/SigmaHQ/sigma-cli) repositories at
+  the matching release tag. For example, which errors sigma-cli reports cleanly comes from `sigma/cli/convert.py` in
+  the installed sigma-cli, not from memory.
+- **Cite what you relied on.** When a change, a comment or documentation depends on one of these facts, name the
+  page or the source file and version in the PR description or the code comment, so a reviewer can check it.
+
+## Verifying a change
+
+- **Follow the testing standards below.** Every change ships with a test that fails on the old code.
+- **Prove that unrelated output didn't change.** Clone [SigmaHQ/sigma](https://github.com/SigmaHQ/sigma) and run
+  `utils/compare_conversions.py` on its `rules/` directory:
+
+  ```bash
+  git fetch origin
+  uvx --python 3.14 --from 'poetry==2.5.2' poetry run python utils/compare_conversions.py /path/to/sigma/rules
+  ```
+
+  - **What it compares:** it converts every rule in both output formats twice, once with the code of the `--base`
+    revision and once with your working directory, uncommitted changes included. It lists every conversion that
+    differs. Explain every difference in the PR.
+  - **Exit status:** 0 when everything matches, 1 when anything differs, 2 for a usage or setup error (for example, git
+    missing), and 3 when a conversion
+    run failed, so nothing was compared.
+  - **Base revision:** the default is `origin/main`, so fetch first. A local `main` may be out of date. The script
+    prints the commit it compared against.
+  - **Your checkout is untouched:** the base revision is checked out into a temporary git worktree, which is removed
+    afterwards, also on Ctrl-C, SIGTERM or SIGHUP. If removing it fails, the script prints the command that removes it.
+    If the script is killed outright, find a leftover with `git worktree list` and remove it with
+    `git worktree remove --force --force <path>`. The script's git commands run without hooks and without the
+    environment variables that tie git to a particular repository (the ones `git rev-parse --local-env-vars` lists).
+  - **Platforms:** the script supports Linux and macOS; CI runs it on Linux.
+  - **Fair comparison:** both conversions run with the same Python and dependencies, and the script sets
+    `PYTHONHASHSEED` itself (see #3 above). A conversion refuses to run if any of the package's modules came from the
+    wrong tree. Because both sides share the installed dependencies, a dependency change isn't compared this way.
+  - **A closer look:** `--report FILE` saves both sets of results as JSON, with the Python and pySigma versions each
+    conversion actually used.
+- **Keep comparison environments free of installed copies of this package.** The Poetry environment is fine: it
+  installs this project in editable mode, which points at the working tree. Don't `pip install` a built wheel, or a
+  package from PyPI, into an environment used for comparisons. pip then resolves the dependencies again and can
+  silently change the pySigma version; this once turned a 1.x-versus-2.x comparison into 1.x versus 1.x.
+- **Test claims about pip or sigma-cli behaviour in fresh virtual environments, on every supported pySigma version,
+  before writing them into the README.** Two versions of the README's plugin warning were wrong because they
+  described one pySigma version's behaviour as universal.
+
+## Python coding standards
+
+These apply to all Python code in the repository, including tests and `utils/`.
+
+- **Supported versions:** support every currently supported Python version. Today that is 3.11–3.14; 3.15 is
+  blocked upstream ([#8](https://github.com/seanthegeek/pySigma-backend-secops/issues/8)).
+- **Ruff** for formatting and linting, at the version pinned in the dev dependencies. Run CI's literal commands from
+  the repository root, `ruff check .` and `ruff format --check .`: ruff also formats Python code blocks in Markdown
+  files, so checking only `sigma/` misses them.
+- **Pyright** for type checking, at the latest version (pinned in the dev dependencies and updated with each new
+  release), over the package, the tests and `utils/` alike. The code has about 110 known errors, which a planned
+  typing change will fix before CI enforces pyright. New code adds no new errors. A targeted
+  `# pyright: ignore[<rule>]` is acceptable only for a mistake in a third-party annotation, with the reason on the
+  same line.
+- **Modern type annotations** throughout: `X | None`, built-in generics (`list[str]`, `dict[str, int]`). Use a
+  `TypedDict` or a dataclass for structured results, not a plain `dict[str, object]`.
+- **pytest** for tests. The package builds with Poetry (`poetry-core`), which this project already uses.
+- **Logging:** one module-level logger per module, `logger = logging.getLogger(__name__)`. Library code doesn't
+  `print`; scripts in `utils/` print only their results to standard output and send progress and warnings through
+  their logger.
+  - Existing code doesn't follow this yet: the `sigma/` modules have no loggers, and
+    `utils/get_field_schema_from_docs.py` prints its progress messages. The planned typing change will fix both.
+    Don't copy them as a pattern.
+- **Errors:** raise pySigma's own error types, for example `sigma.exceptions.SigmaTransformationError`, rather than
+  plain `Exception`. This project deliberately departs from the general rule that project-defined errors subclass
+  `RuntimeError`: sigma-cli catches only `SigmaError` and `NotImplementedError` and turns them into a clean message,
+  and anything else reaches the user as a traceback. Use `NotImplementedError` for Sigma features the backend cannot
+  express. Raising it is better than writing a query that means something different from the rule.
+  - The existing `InvalidUDMFieldError` in `errors.py` doesn't follow this rule yet: it subclasses `Exception`, so
+    sigma-cli shows a traceback for unknown field names. A planned change will make it a `SigmaTransformationError`.
+    Don't copy it as a pattern.
+- **Don't catch `Exception` broadly.** Catch only the exception types there is a recovery path for. Where a broad
+  catch is deliberate, mark it with `# noqa: BLE001` and a reason (see `utils/compare_conversions.py`). Ruff doesn't
+  enforce `BLE` rules today, so the marker documents intent.
+- **Plain language** in comments, docstrings, commit messages and PR descriptions: describe what the code does in
+  words a non-specialist would understand, and gloss a domain term the first time it appears.
+- **Docs move with behaviour, in the same commit.** Where the same fact appears in two places (the README and the
+  code, a docstring and AGENTS.md), update both.
+- **Markdown** passes markdownlint's default rules with MD013 (line length) disabled. Keep each inline code span and
+  each link's `[text](target)` on one line.
+- **Changelog:** a change users would notice (behaviour, output, supported versions, dependencies, documented
+  usage) adds an entry to the top section of `CHANGELOG.md` in the same PR, under Added, Changed or Fixed.
+  The top section stays marked `(unreleased)` until the release.
+
+## Testing standards
+
+- **Every change ships with the test that proves it.** A bug fix comes with a test that fails on the old code and
+  passes on the new.
+- **Prove a regression test against the unfixed code:** revert the fix, watch the test fail, restore it, watch it
+  pass. Confirm the revert actually happened; a stash with nothing to stash succeeds quietly and proves nothing.
+- **Assert on observable behaviour,** not on whether a mock was called. Mock only at the boundary where the code
+  hands off to an external system (for example `git` in `tests/test_compare_conversions.py`), then assert on what was
+  sent or returned. For this backend that means the generated query or YARA-L text: compare whole strings, not
+  substrings (a template layout bug once passed every substring test).
+  - Many existing tests in `tests/test_backend_secops.py` and `tests/test_secops_postprocessing.py` check substrings
+    (for example `assert "condition:" in output[0]`). Don't copy that pattern; new and changed tests compare whole
+    strings.
+- **A test named for an exclusive claim proves both halves.** "Only", "never" and "exactly once" each assert a
+  negative as well as a positive. If the shared setup can't observe the negative half, build a fresh one.
+- **A test that compares two values pins down what they may agree on.** Assert against the expected value directly,
+  not only that two outputs match each other.
+- **No coverage padding:** no `# pragma: no cover`, no widening the coverage `omit` list, no trivial passthrough
+  tests. Delete an unreachable branch; write the test for a reachable but awkward one. If a branch can only be
+  reached by faking it, accept the honest lower coverage and say where the effort stopped.
+- **Tests are hermetic:** no real network, credentials or sleeps, and no dependence on the host's accounts, the uid
+  the suite runs as, or the umask. Tests that run `git` remove every `GIT_*` environment variable and ignore the
+  host's global and system git config (hooks, templates, signing), as `tests/test_compare_conversions.py` does;
+  otherwise a test started from a git hook can write into the developer's real repository.
+- **Build fixtures with what the usual samples lack:** optional fields, oversized values, malformed input,
+  unreadable files, and rules that use every modifier and condition shape under test.
+- **Confirm an end-to-end run executes the working tree:** check the module's file path before trusting the result
+  (see "Keep comparison environments free of installed copies" above).
+
+## Releases
+
+- Release by version tag `vX.Y.Z`, with a GitHub Release titled `X.Y.Z`. Publishing the release runs
+  `.github/workflows/release.yml`. It:
+  - checks that `poetry.lock` matches `pyproject.toml`, and that the tag matches the version;
+  - runs the tests on the locked pySigma and on the latest 2.x;
+  - builds the package;
+  - publishes to PyPI through trusted publishing (environment `pypi`);
+  - attaches the wheel and sdist to the release.
+- Before tagging, replace `(unreleased)` in the top `CHANGELOG.md` heading with the release date.
+- Every release needs the maintainer's explicit permission.
+
+## Security triage profile
+
+### Trust boundary
+
+- **Attacker-controlled:** Sigma rule files (YAML) when an application converts rules it didn't write, for example
+  a service that converts user-uploaded rules or rules pulled from a shared repository. Every part of the rule
+  counts: field names, values, modifiers, conditions, detection names and metadata (title, description, author,
+  references, tags, false positives).
+- **Trusted:** the operator; the installed pySigma, sigma-cli and Python; the bundled `udm_field_schema.json` and
+  field mappings; processing-pipeline code shipped in this package.
+- **In scope:** a rule that makes the generated UDM query or YARA-L rule escape its quoting, regular-expression
+  delimiters or rule structure, so the rule changes the output's structure rather than only its values (query
+  injection). This matters because applications use the converter as a boundary: they review or restrict a rule's
+  detection logic, then deploy the generated query or YARA-L rule automatically. Also in scope: a hang or unbounded
+  memory or CPU use in this package's own code while converting one rule.
+- **Out of scope:**
+  - a raised exception while converting a rule, including an uncaught non-pySigma exception: report it as a
+    regular bug. Rejecting a rule with an error is the intended behaviour;
+  - a query that matches different events than the rule intended, with no escape from quoting or structure:
+    report it as a regular bug, like the negation issue;
+  - slow regular expressions when Google SecOps runs a query: the query runs in Google's service, not here;
+  - pySigma or sigma-cli vulnerabilities: report those upstream.
+
+### Public entry points
+
+- `SecOpsBackend.convert()` and `SecOpsBackend.convert_rule()`, with `secops_udm_pipeline()` applied
+  (`sigma/backends/secops/secops.py`, `sigma/pipelines/secops/secops.py`).
+- `sigma convert -t secops -p secops_udm <rule>` in sigma-cli, in both output formats.
+
+### Supported versions
+
+- No release of this fork has been published yet. Once one is, only the latest release and `main` receive
+  security fixes. AttackIQ's `pysigma-backend-secops` releases (1.0.0 and earlier) aren't maintained. See
+  `SECURITY.md`, which also tells reporters to use GitHub's private vulnerability reporting.
+
+### Limits and guards worth knowing
+
+- **No size limits or timeouts:** the package has no limits on rule size or conversion time.
+- **Regular expressions:** pySigma 2.x compiles every rule regex with the RE2 engine by default (`SigmaPolicy`),
+  which rejects syntax RE2 doesn't support, such as lookarounds and backreferences. RE2 doesn't reject patterns that
+  would backtrack heavily in other engines; those pass through to the query unchanged. This package never runs a
+  regex taken from a rule. Its own regexes have fixed patterns, such as the detection-name check in
+  `transformations.py`.
+- **Escaping:** string and regex escaping is set by the backend's class attributes (`escape_char`, `add_escaped`,
+  `re_escape_char`, `re_escape`, `add_escaped_re`) and done in `convert_value_str` in `sigma/backends/secops/secops.py`.
+- **Field names:** `EnsureValidUDMFieldsTransformation` (`transformations.py`) checks field names with
+  `is_valid_udm_field` (`validators.py`). Read `is_valid_udm_field` to see exactly how much of a name it checks
+  before relying on it.
+- **YARA-L rule names and `meta:` values aren't escaped** (`postprocessing.py`): see the known public issues below.
+
+### Earlier advisories
+
+- No security advisories have been published.
+- **Known public issues, to be treated as duplicates rather than new reports:**
+  - [AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11): YARA-L rule names keep the title's
+    punctuation, including quotes and braces;
+  - [AttackIQ#12](https://github.com/AttackIQ/pySigma-backend-secops/issues/12): YARA-L `meta:` values don't escape
+    double quotes.
+
+### Validation setup
+
+- **Proof-of-concept directory:** `~/security-pocs/pySigma-backend-secops/`, outside the repository.
+- **Confirming the working tree is under test:** inside the proof of concept, print the module's location, and
+  run it with `PYTHONPATH` set to the checkout:
+
+  ```python
+  import sigma.backends.secops
+
+  print(sigma.backends.secops.__file__)  # must be inside the checkout, not site-packages
+  ```
+
+- **Advisory fork naming:** GitHub names temporary private forks `pySigma-backend-secops-ghsa-xxxx-xxxx-xxxx`.
