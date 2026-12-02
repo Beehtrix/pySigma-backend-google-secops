@@ -1,0 +1,45 @@
+# Security Policy
+
+## Reporting a vulnerability
+
+Please don't open a public GitHub issue for an undisclosed security vulnerability. Report it privately through
+GitHub's private vulnerability reporting instead: open the **Security** tab of
+[this repository](https://github.com/seanthegeek/pySigma-backend-secops) and choose **Report a vulnerability**.
+
+Please include:
+
+- the affected version of `pysigma-backend-google-secops`, or the commit;
+- the versions of pySigma, sigma-cli (if used) and Python;
+- the Sigma rule, or the smallest rule that shows the problem, and the output format (`default` or `yara_l`);
+- what happens, what you expected, and the potential impact;
+- any suggested fix or workaround.
+
+## What counts as a vulnerability
+
+This package converts Sigma rules into Google SecOps UDM search queries and YARA-L 2.0 rules. Treat rule files as
+untrusted input when an application converts rules it didn't write. Examples of vulnerabilities:
+
+- a value in a rule that escapes its quoting or regular-expression delimiters, so it changes the structure of the
+  generated query (query injection);
+- a crash or hang in this package's own code while converting a rule.
+
+These are not treated as vulnerabilities:
+
+- a generated query that matches different events than the rule intended, without any escape from quoting. Please
+  report that as a regular bug;
+- slow regular expressions when Google SecOps runs a query. The query runs in Google's service, not in this package;
+- vulnerabilities in pySigma or sigma-cli themselves. Please report those to the
+  [pySigma](https://github.com/SigmaHQ/pySigma) or [sigma-cli](https://github.com/SigmaHQ/sigma-cli) projects.
+
+## Supported versions
+
+Security fixes go into the latest release and the `main` branch. Older releases don't receive backported fixes.
+
+Releases of `pysigma-backend-secops` published by AttackIQ (versions 1.0.0 and earlier) aren't maintained. Please
+switch to `pysigma-backend-google-secops`.
+
+## Disclosure process
+
+After a report arrives, the maintainer confirms the issue, assesses its impact, and prepares a fix in a private
+fork. The fix and a security advisory are published together. Please don't publish details or a proof of concept
+until a fix or mitigation is released, or until the maintainer agrees.

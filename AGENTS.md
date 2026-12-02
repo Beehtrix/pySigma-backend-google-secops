@@ -135,6 +135,9 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- README.md AGENTS.md CLAUDE.md
 - Don't catch `Exception` broadly. Where a broad catch is deliberate, mark it with `# noqa: BLE001` and a reason
   (see `utils/convert_corpus.py`).
 - Markdown passes markdownlint's default rules with MD013 (line length) disabled.
+- **Changelog:** a change users would notice (behaviour, output, supported versions, dependencies, documented
+  usage) adds an entry to the top section of `CHANGELOG.md` in the same PR, under Added, Changed or Fixed.
+  The top section stays marked `(unreleased)` until the release.
 
 ## Releases
 
@@ -145,6 +148,7 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- README.md AGENTS.md CLAUDE.md
   - builds the package;
   - publishes to PyPI through trusted publishing (environment `pypi`);
   - attaches the wheel and sdist to the release.
+- Before tagging, replace `(unreleased)` in the top `CHANGELOG.md` heading with the release date.
 - Every release needs the maintainer's explicit permission.
 
 ## Security triage profile
@@ -172,7 +176,9 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- README.md AGENTS.md CLAUDE.md
 
 ### Supported versions
 
-- Only the latest release from `main` receives security fixes. There is no `SECURITY.md` yet.
+- Only the latest release and `main` receive security fixes. AttackIQ's `pysigma-backend-secops` releases (1.0.0
+  and earlier) aren't maintained. See `SECURITY.md`, which also tells reporters to use GitHub's private
+  vulnerability reporting.
 
 ### Limits and guards worth knowing
 
