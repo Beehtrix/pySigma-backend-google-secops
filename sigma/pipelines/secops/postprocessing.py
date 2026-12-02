@@ -52,6 +52,10 @@ _ATTACK_TECHNIQUE = re.compile(r"t[0-9]{4}(\.[0-9]{3})?")
 class PrependMetadataPostprocessingTransformation(QueryPostprocessingTransformation):
     def apply(self, rule: SigmaRule, query: str) -> str:  # type: ignore
         event_types = self._checked_event_types(rule.custom_attributes.get("event_types", set()))
+        if not event_types:
+            # No event type applies (for example an unmapped log source): write no prefix, as with
+            # prepend_metadata=False. An empty prefix would be written as "() AND (...)", which is not valid UDM search.
+            return query
         if self._pipeline.state.get("output_format", "default") == "yara_l":
             metadata_eventtype = " OR ".join(
                 [f'$event1.metadata.event_type = "{event_type}"' for event_type in event_types]

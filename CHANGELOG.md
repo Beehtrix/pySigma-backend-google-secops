@@ -49,6 +49,10 @@ by AttackIQ as `pysigma-backend-secops`.
 
 ### Fixed
 
+- The `default` output format wrote `() AND (query)`, which isn't valid UDM search, for a rule with no event type, such
+  as one with an unmapped log source. 1.0.0 did the same. Now the query is written without a prefix, the same as
+  with `prepend_metadata=False`
+  ([#4](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/4)).
 - YARA-L output used the section keyword `conditions:`; YARA-L 2.0 uses `condition:` (AttackIQ#5, by
   @ryanplasma; fixes AttackIQ#3).
 - Loading the UDM field schema no longer raises a `DeprecationWarning` on Python 3.11 and 3.12.
