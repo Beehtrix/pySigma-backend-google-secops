@@ -519,11 +519,72 @@ def test_unmapped_log_source_with_a_top_level_or_writes_no_prefix():
     ]
 
 
-@pytest.mark.parametrize("detection", [UNMAPPED_SELECTION, UNMAPPED_OR])
-@pytest.mark.parametrize("output_format", ["default", "yara_l"])
-def test_no_event_types_gives_the_same_output_as_prepend_metadata_false(detection, output_format):
+YARA_L_NO_TYPE_TEMPLATE = (
+    '\nrule sigma_t {{\n  meta:\n    rule_name = "t"\n\n  events:\n    {events}\n\n  condition:\n    $event1\n}}\n    '
+)
+
+
+@pytest.mark.parametrize(
+    ("detection", "output_format", "expected"),
+    [
+        pytest.param(
+            UNMAPPED_SELECTION,
+            "default",
+            ['principal.hostname = "h" nocase'],
+            id="selection-default",
+        ),
+        pytest.param(
+            UNMAPPED_SELECTION,
+            "yara_l",
+            [YARA_L_NO_TYPE_TEMPLATE.format(events='$event1.principal.hostname = "h" nocase')],
+            id="selection-yara_l",
+        ),
+        pytest.param(
+            UNMAPPED_OR,
+            "default",
+            ['principal.hostname = "a" nocase OR principal.ip = "1.2.3.4" nocase'],
+            id="or-default",
+        ),
+        pytest.param(
+            UNMAPPED_OR,
+            "yara_l",
+            [
+                YARA_L_NO_TYPE_TEMPLATE.format(
+                    events='$event1.principal.hostname = "a" nocase OR $event1.principal.ip = "1.2.3.4" nocase'
+                )
+            ],
+            id="or-yara_l",
+        ),
+    ],
+)
+def test_no_event_types_gives_the_same_output_as_prepend_metadata_false(detection, output_format, expected):
     source = UNMAPPED.format(detection=detection)
-    assert _convert_source(source, output_format, True) == _convert_source(source, output_format, False)
+    assert _convert_source(source, output_format, False) == expected
+    assert _convert_source(source, output_format, True) == expected
+
+
+# The shape behind the 63 SigmaHQ rules that used to get "() AND": a Windows service log source with an EventID
+# that the pipeline maps to no event type.
+UNMAPPED_EVENT_ID = """
+title: t
+status: test
+logsource: {product: windows, service: application}
+detection:
+    sel: {EventID: 99999, principal.hostname: h}
+    condition: sel
+"""
+
+
+@pytest.mark.parametrize("prepend_metadata", [True, False])
+def test_windows_service_with_an_unmapped_event_id_writes_no_prefix(prepend_metadata):
+    assert _convert_source(UNMAPPED_EVENT_ID, "default", prepend_metadata) == [
+        'metadata.product_event_type = 99999 AND principal.hostname = "h" nocase'
+    ]
+    assert _convert_source(UNMAPPED_EVENT_ID, "yara_l", prepend_metadata) == [
+        YARA_L_NO_TYPE_TEMPLATE.format(
+            events='$event1.metadata.product_event_type = 99999 AND $event1.principal.hostname = "h" nocase'
+        )
+    ]
 
 
 def test_unmapped_log_source_yara_l_has_no_event_type_line():

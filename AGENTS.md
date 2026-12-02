@@ -84,8 +84,8 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
      are left as they are.
 
   When `prepend_metadata` is true (the default), a postprocessing step adds `metadata.event_type = ...` in front of
-  each query. When a rule has no event types (an unmapped log source), it adds nothing, so the output equals the
-  `prepend_metadata=False` output.
+  each query. When a rule has no event types (for example, an unmapped log source), it adds nothing, so the output
+  equals the `prepend_metadata=False` output.
 - `sigma/pipelines/secops/yara_l.py`: the YARA-L output pipeline. It prefixes fields with `$event1.`, and
   `YaraLPostprocessingTransformation` wraps the query in the rule template.
 - `sigma/pipelines/secops/`:
