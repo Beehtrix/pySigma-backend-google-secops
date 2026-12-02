@@ -56,9 +56,8 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
 - **Pyright** is also pinned. CI doesn't run it yet: see "Python coding standards" for its status.
 - **CodeQL** runs in `.github/workflows/codeql.yml` on pushes and pull requests to `main` and weekly, scanning the
   Python code and the workflow files. Its results appear as code scanning alerts in the repository's Security tab.
-- **Lock file:** the Poetry lock range is `python = ">=3.11.5,<4.0"` (in `[tool.poetry.dependencies]`), narrower
-  than the published `requires-python = ">=3.11"`. That lets the dev-only `soupsieve` resolve to a version with
-  its security fixes. A contributor environment therefore needs Python 3.11.5 or newer.
+- **Lock file:** the Poetry lock range is `python = ">=3.11,<4.0"` (in `[tool.poetry.dependencies]`). It matches the
+  published `requires-python = ">=3.11"` apart from the upper bound, which Poetry needs in order to lock.
 - **Updating dependencies for a security fix:** plain `poetry lock` keeps existing pins where they still satisfy the
   constraints. Use `poetry lock --regenerate` to pick up newer versions. Then check the lock with pip-audit:
 
@@ -124,11 +123,23 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
     `utils/compare_udm_schemas.py OLD NEW` lists every field name, enumerated type or value that one accepts and the
     other doesn't. It exits with 1 when the new schema rejects anything the old one accepted; explain each such
     removal in the PR.
+  - Two things in the schema don't come from the field list page. `KEPT_ENUM_VALUES` in the generator keeps the old
+    spellings of two enumerated values the page renamed (`DECOMMISSIONED`, `PENDING_DECOMMISSION`, `Google Cloud`)
+    until a tenant shows which spelling SecOps stores
+    ([#55](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/55)). `add_grouped_fields` writes the
+    grouped fields by hand, from the "Types of grouped UDM fields" table in Google's search syntax reference, because
+    the field list page names the aliases without the fields each covers.
 - `utils/compare_conversions.py`: converts a directory of Sigma rules with a base revision and with the working
   directory, and reports every difference (see "Verifying a change").
 
 ## Behaviour worth knowing before changing anything
 
+- **`nocase` is left out of a quoted value for the fields in `NOCASE_EXEMPT_FIELDS`**
+  (`sigma/backends/secops/secops.py`): the 39 enumerated type names the schema had before it was regenerated,
+  compared with the field's name. That misses
+  enum fields whose name differs from their type's name, such as `security_result.severity`
+  ([#33](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/33)). The list is fixed so that a
+  regenerated schema doesn't change which fields get `nocase`; don't derive it from the schema's `Enums`.
 - **Pipelines change the rule objects they convert.** Parse a rule again for each conversion instead of reusing a
   converted `SigmaRule` or `SigmaCollection`.
 - **`convert_rule()` keeps the pipeline from its first call.** Calling it for `default` and then `yara_l` on one

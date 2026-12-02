@@ -29,7 +29,16 @@ SUBTYPES_BOTH_YEARS = {
 EXPECTED_2026 = {
     "Nouns": ["about", "principal", "src"],
     "Enums": {
+        # The page's new spellings, then the old ones the generator keeps (KEPT_ENUM_VALUES).
+        "asset.deployment_status": [
+            "ACTIVE",
+            "PENDING_DECOMISSION",
+            "DECOMISSIONED",
+            "PENDING_DECOMMISSION",
+            "DECOMMISSIONED",
+        ],
         "metadata.event_type": ["PROCESS_LAUNCH", "ENTITY_RISK_CHANGE", "TRIAGE_AGENT_UPDATE_INVESTIGATION"],
+        "noun.platform": ["LINUX", "GCP", "Google Cloud"],
         "security_result.product_severity": ["LOW", "HIGH"],
     },
     "Subtypes": {
@@ -53,7 +62,10 @@ EXPECTED_2026 = {
 EXPECTED_2024 = {
     "Nouns": ["about", "principal", "src"],
     "Enums": {
+        # The kept values are already on the 2024 page, so nothing is added.
+        "asset.deployment_status": ["ACTIVE", "PENDING_DECOMMISSION", "DECOMMISSIONED"],
         "metadata.event_type": ["PROCESS_LAUNCH"],
+        "noun.platform": ["LINUX", "Google Cloud"],
         "security_result.product_severity": ["LOW", "HIGH"],
     },
     "Subtypes": {
@@ -139,6 +151,15 @@ def test_camel_to_snake_keeps_the_existing_names(name: str, expected: str) -> No
     assert gen.camel_to_snake(name) == expected
 
 
+# The enumerated types that KEPT_ENUM_VALUES adds to, each with one value of its own.
+KEPT_ENUM_SECTIONS = [
+    "<h3>Asset.DeploymentStatus</h3>",
+    "<table><tr><th>Enum Value</th></tr><tr><td>ACTIVE</td></tr></table>",
+    "<h3>Noun.Platform</h3>",
+    "<table><tr><th>Enum Value</th></tr><tr><td>LINUX</td></tr></table>",
+]
+
+
 def page(*parts: str) -> str:
     """A minimal page: the h2 sections the generator needs, with ``parts`` added at the end."""
     return "\n".join(
@@ -152,6 +173,7 @@ def page(*parts: str) -> str:
             "<h2>Event enumerated types</h2>",
             "<h3>Metadata.EventType</h3>",
             "<table><tr><th>Enum value</th><th>Enum number</th></tr><tr><td>GENERIC_EVENT</td><td>1</td></tr></table>",
+            *KEPT_ENUM_SECTIONS,
             *parts,
         ]
     )
@@ -162,11 +184,38 @@ def test_a_minimal_page_and_lower_case_headers() -> None:
 
     assert schema == {
         "Nouns": ["principal"],
-        "Enums": {"metadata.event_type": ["GENERIC_EVENT"]},
+        "Enums": {
+            "metadata.event_type": ["GENERIC_EVENT"],
+            "asset.deployment_status": ["ACTIVE", "PENDING_DECOMMISSION", "DECOMMISSIONED"],
+            "noun.platform": ["LINUX", "Google Cloud"],
+        },
         "Subtypes": {"noun": {"hostname": "string"}},
         "TopLevelFields": {"principal": {"hostname": "string"}, "noun": {"hostname": "string"}},
         "GroupedFields": gen.add_grouped_fields(),
     }
+
+
+def test_kept_enum_values_are_added_once_and_only_to_their_own_type() -> None:
+    html = page().replace("<td>ACTIVE</td></tr>", "<td>ACTIVE</td></tr><tr><td>DECOMMISSIONED</td></tr>")
+
+    enums = gen.extract_udm_schema(html)["Enums"]
+
+    assert enums == {
+        "metadata.event_type": ["GENERIC_EVENT"],
+        "asset.deployment_status": ["ACTIVE", "DECOMMISSIONED", "PENDING_DECOMMISSION"],
+        "noun.platform": ["LINUX", "Google Cloud"],
+    }
+
+
+def test_warns_when_a_kept_enum_type_is_missing(caplog: pytest.LogCaptureFixture) -> None:
+    html = page().replace("<h3>Noun.Platform</h3>", "<h3>Noun.Gone</h3>")
+
+    with caplog.at_level(logging.WARNING, logger="utils.get_field_schema_from_docs"):
+        enums = gen.extract_udm_schema(html)["Enums"]
+
+    assert enums["noun.gone"] == ["LINUX"]
+    assert "noun.platform" not in enums
+    assert caplog.messages == ["The page has no enumerated type 'noun.platform'; its kept values are left out"]
 
 
 def test_skips_a_field_without_a_type_and_warns(caplog: pytest.LogCaptureFixture) -> None:
@@ -246,7 +295,7 @@ def test_main_writes_the_schema_from_a_saved_page(tmp_path: pathlib.Path, caplog
     assert status == 0
     assert output.read_text(encoding="utf-8") == json.dumps(EXPECTED_2026, indent=2, ensure_ascii=False)
     assert caplog.messages == [
-        "Read 7 top-level fields, 7 types and 2 enumerated types (3 event types)",
+        "Read 7 top-level fields, 7 types and 4 enumerated types (3 event types)",
         f"Saved the schema to {output}",
     ]
 

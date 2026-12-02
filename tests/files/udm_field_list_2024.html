@@ -385,6 +385,44 @@ component (e.g. TEMP).</td>
 
 <h2 id="event_enumerated_types" data-text="Event enumerated types" tabindex="-1">Event enumerated types</h2>
 
+<h3 id="assetdeploymentstatus" data-text="Asset.DeploymentStatus" tabindex="-1">Asset.DeploymentStatus</h3>
+
+<p><a name="backstory.Asset.DeploymentStatus"></a>
+<a name="Asset.DeploymentStatus"></a>
+<a name="DeploymentStatus"></a>
+Deployment status states.</p>
+
+<div>
+<devsite-filter sortable="0">
+<table>
+<thead>
+  <tr>
+    <th>Enum Value</th>
+    <th>Enum Number</th>
+    <th>Description</th>
+  </tr>
+</thead>
+<tbody class="list">
+  <tr>
+    <td>ACTIVE </td>
+    <td>1</td>
+    <td>Asset is active, functional and deployed.</td>
+  </tr>
+  <tr>
+    <td>PENDING_DECOMMISSION </td>
+    <td>2</td>
+    <td>Asset is pending decommission and no longer deployed.</td>
+  </tr>
+  <tr>
+    <td>DECOMMISSIONED </td>
+    <td>3</td>
+    <td>Asset is decommissioned.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div>
+
 <h3 id="metadataeventtype" data-text="Metadata.EventType" tabindex="-1">Metadata.EventType</h3>
 
 <p><a name="backstory.Metadata.EventType"></a>
@@ -416,6 +454,39 @@ required fields and banned fields due to its status as an HTTP_PROXY event.</p>
     <td>PROCESS_LAUNCH </td>
     <td>10001</td>
     <td>Process launch.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div>
+
+<h3 id="nounplatform" data-text="Noun.Platform" tabindex="-1">Noun.Platform</h3>
+
+<p><a name="backstory.Noun.Platform"></a>
+<a name="Noun.Platform"></a>
+<a name="Platform"></a>
+Operating system platform.</p>
+
+<div>
+<devsite-filter sortable="0">
+<table>
+<thead>
+  <tr>
+    <th>Enum Value</th>
+    <th>Enum Number</th>
+    <th>Description</th>
+  </tr>
+</thead>
+<tbody class="list">
+  <tr>
+    <td>LINUX </td>
+    <td>3</td>
+    <td>Linux.</td>
+  </tr>
+  <tr>
+    <td>Google Cloud</td>
+    <td>4</td>
+    <td>Deprecated: see cloud.environment.</td>
   </tr>
 </tbody>
 </table>

@@ -22,8 +22,11 @@ The schema has these parts:
   fields of its type, plus each type from the page's "Event top level types" section
   (``noun``, ``metadata`` ...).
 - ``GroupedFields``: the grouped-field aliases, such as ``hostname``, with the fields each
-  one covers. The page lists the alias names but not the fields they cover, so these are
-  written in this script by hand.
+  one covers. The field list page names the aliases but not the fields they cover, so these
+  are written in this script by hand (see ``add_grouped_fields``).
+
+Two enumerated values the page has renamed are kept under their old names as well, so that no
+value accepted before stops being accepted (see ``KEPT_ENUM_VALUES``).
 
 A type name such as ``SecurityResult.ProductSeverity`` becomes ``security_result.product_severity``.
 A field's type is written as ``"@<message type>"`` for a type listed in ``Subtypes``, as
@@ -46,7 +49,8 @@ if __name__ == "__main__" and not __package__:
     # importable, as it is when run with python -m or imported by the tests.
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
-from utils.docs_tables import Cell, Section, Table, find_section, read_sections, sections_under  # noqa: E402 - after the path setup
+# The imports below come after the path setup above.
+from utils.docs_tables import Cell, Section, Table, find_section, read_sections, sections_under  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -92,8 +96,29 @@ class UdmSchema(TypedDict):
     GroupedFields: dict[str, list[str]]
 
 
+# Values the schema keeps in addition to the page's own, by enumerated type. The page now spells
+# these values differently than when the schema was first generated: asset.deployment_status
+# lists DECOMISSIONED and PENDING_DECOMISSION, and noun.platform lists GCP where the October
+# 2024 page had "Google Cloud". Which spelling SecOps stores is unverified (issue #55), so the
+# maintainer decided in PR #67 to accept both.
+KEPT_ENUM_VALUES: dict[str, tuple[str, ...]] = {
+    "asset.deployment_status": ("PENDING_DECOMMISSION", "DECOMMISSIONED"),
+    "noun.platform": ("Google Cloud",),
+}
+
+
 def add_grouped_fields() -> dict[str, list[str]]:
-    """Returns dictionary of grouped fields and the fields that are in each group"""
+    """The grouped-field aliases and the UDM fields each one covers.
+
+    Source: "Types of grouped UDM fields" in Google's search syntax reference
+    (https://docs.cloud.google.com/chronicle/docs/investigation/search-syntax-reference#search-grouped-fields),
+    which matches the table in the UDM search page's "Use grouped fields in the Aggregations
+    panel" section (both pages as of 2026-12-01). Both list the same nine aliases as here,
+    including ``namespace``. The field list page's ``GroupedFields`` type lists only eight
+    names, without ``namespace``, and doesn't say which fields each covers, so this list
+    keeps ``namespace``. ``target.process.file.sha256`` under ``hash`` was added from those
+    pages in PR #67.
+    """
     return {
         "domain": [
             "about.administrative_domain",
@@ -136,6 +161,7 @@ def add_grouped_fields() -> dict[str, list[str]]:
             "target.file.sha256",
             "target.process.file.md5",
             "target.process.file.sha1",
+            "target.process.file.sha256",
         ],
         "hostname": [
             "intermediary.hostname",
@@ -262,6 +288,12 @@ def extract_udm_schema(html: str) -> UdmSchema:
     enums: dict[str, list[str]] = {}
     for section in sections_under(sections, ENUMERATED_TYPES, level=3):
         enums[camel_to_snake(section.title)] = [value for table in section.tables for value in _enum_values(table)]
+    for name, kept in KEPT_ENUM_VALUES.items():
+        if name not in enums:
+            # utils/compare_udm_schemas.py reports the lost values when the result is reviewed.
+            logger.warning("The page has no enumerated type %r; its kept values are left out", name)
+            continue
+        enums[name].extend(value for value in kept if value not in enums[name])
 
     # Every message type on the page, by name, with its (field, type name) rows.
     message_rows: dict[str, list[tuple[str, str]]] = {}

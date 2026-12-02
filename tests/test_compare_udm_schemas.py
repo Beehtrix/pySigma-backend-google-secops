@@ -178,7 +178,7 @@ def test_main_exits_0_for_the_bundled_schema_against_itself(capsys: pytest.Captu
 
     report = json.loads(capsys.readouterr().out)
     assert status == 0
-    assert report["counts"]["old"] == {"top_level_fields": 12, "subtypes": 124, "enums": 39, "event_types": 103}
+    assert report["counts"]["old"] == {"top_level_fields": 14, "subtypes": 122, "enums": 63, "event_types": 105}
     assert report["removed_fields"] == report["added_fields"] == report["changed_field_types"] == []
 
 

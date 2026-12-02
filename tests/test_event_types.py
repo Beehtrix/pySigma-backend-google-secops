@@ -45,9 +45,9 @@ def _convert(event_types: str, output_format: str) -> list[str]:
     return backend.convert(SigmaCollection.from_yaml(RULE.format(event_types=event_types)), output_format)
 
 
-def test_enum_has_103_event_types():
+def test_enum_has_105_event_types():
     # The error messages and the docs rely on this list; a schema update that changes it should be noticed.
-    assert len(udm_schema["Enums"]["metadata.event_type"]) == 103
+    assert len(udm_schema["Enums"]["metadata.event_type"]) == 105
 
 
 @pytest.mark.parametrize("output_format", ["default", "yara_l"])

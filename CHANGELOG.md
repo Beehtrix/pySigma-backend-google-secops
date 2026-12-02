@@ -43,6 +43,30 @@ by AttackIQ as `pysigma-backend-secops`.
   `defense-impairment` (TA0112), which SigmaHQ's rules use. A tag's name is lower-cased, and `_` is read as `-`,
   before it is looked up; the `attack` namespace may be in any case.
 - Removed the unused `importlib-resources` dependency.
+- The UDM field schema (`udm_field_schema.json`) is regenerated from Google's
+  [UDM field list](https://docs.cloud.google.com/chronicle/docs/reference/udm-field-list) as of 2026-12-01. 1.0.0
+  shipped the schema generated in October 2024. Every field name and value 1.0.0 accepted is still accepted. Newly
+  accepted:
+  - two `metadata.event_type` names, `ENTITY_RISK_CHANGE` and `TRIAGE_AGENT_UPDATE_INVESTIGATION`, for a rule's own
+    `event_types` value ([#50](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/50));
+  - fields Google added since 2024, for example `network.connection_state`, `network.is_proxy`,
+    `security_result.variables`, `principal.process.working_directory`, `principal.file.sha512`,
+    `metadata.base_labels.log_types` and the new `extensions` such as `extensions.windows_event_log`;
+  - 24 more enumerated types (63 in all) and new values in existing ones, such as the `file.file_type` values
+    `FILE_TYPE_BAT` and `FILE_TYPE_HTA`.
+
+  Google's page now spells two values differently: `asset.deployment_status` lists `DECOMISSIONED` and
+  `PENDING_DECOMISSION`, and `noun.platform` lists `GCP` where the 2024 page had `Google Cloud`. The schema accepts
+  both spellings, because which one SecOps stores hasn't been checked
+  ([#55](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/55)). The schema's `hash` grouped field
+  also lists `target.process.file.sha256`, as Google's search syntax reference does. The validator checks only
+  grouped-field names, so this changes no output.
+
+  Which fields get `nocase` is unchanged: the backend now checks a fixed list of the 39 enumerated type names 1.0.0
+  had, instead of the schema's list, which now has field names such as `network.connection_state` among its type
+  names ([#33](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/33)).
+- Development: the `beautifulsoup4` dev dependency is removed, since the schema generator no longer uses it. With it
+  goes the `soupsieve` dependency that needed Python 3.11.5, so a development environment works on any Python 3.11.
 - README: Quick Start installs sigma-cli and this package together in a new virtual environment, which works whatever
   sigma-cli and other pySigma packages are already installed elsewhere. A new section covers installing into an
   existing environment, including how to undo it ([#11](https://github.com/seanthegeek/pySigma-backend-google-secops/pull/11)).
@@ -290,6 +314,16 @@ by AttackIQ as `pysigma-backend-secops`.
   got `NETWORK_HTTP` only through the product table, keep it as service entries. `wmi` gets no filter and keeps the
   process field mappings. Its event IDs (5857 to 5861) aren't typed yet
   ([#57](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/57)).
+- Fields under `security_result.about` were rejected as unknown, for example `security_result.about.file.sha256`,
+  and so were the fields under a noun's `network` and `security_result` (`principal.network.application_protocol`,
+  `target.security_result.summary`)
+  ([#14](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/14)). The schema listed those types
+  with no fields. They now have the fields Google's page gives them.
+- The schema generator, `utils/get_field_schema_from_docs.py`, read no tables from Google's current page and wrote an
+  almost empty schema ([#50](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/50)). It now reads
+  the tables however they are nested, stops without writing anything when the page lacks the tables it needs, and
+  sends its progress messages to a logger. `--html FILE` reads a saved copy of the page and `--output FILE` writes
+  the schema elsewhere.
 - Field mappings from one rule carried over to the next rule converted by the same pipeline, so a rule's output
   depended on what was converted before it, and a field with no mapping for a rule could be accepted
   ([#32](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/32)). Each rule now gets only its own
@@ -299,6 +333,9 @@ by AttackIQ as `pysigma-backend-secops`.
 
 - `SECURITY.md`, `CHANGELOG.md` and `AGENTS.md`.
 - `utils/compare_conversions.py`, for checking that a change doesn't alter the generated queries.
+- `utils/compare_udm_schemas.py`, for reviewing a regenerated UDM schema: it lists every field name, enumerated type
+  and value that one schema accepts and the other doesn't.
+- `utils/docs_tables.py`, which reads the headings and tables of Google's documentation pages for the generator.
 
 ## 1.0.0 (2025-11-28)
 

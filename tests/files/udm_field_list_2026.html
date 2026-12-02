@@ -420,6 +420,43 @@ component (e.g. TEMP).</td>
 
 <h2 id="event_enumerated_types" data-text="Event enumerated types" tabindex="-1">Event enumerated types</h2>
 
+<h3 id="assetdeploymentstatus" data-text="Asset.DeploymentStatus" tabindex="-1">Asset.DeploymentStatus</h3>
+
+<p><a name="backstory.Asset.DeploymentStatus"></a>
+<a name="Asset.DeploymentStatus"></a>
+<a name="DeploymentStatus"></a>
+Deployment status states.
+<div>
+<devsite-filter sortable="0">
+<table>
+<thead>
+  <tr>
+    <th>Enum Value</th>
+    <th>Enum Number</th>
+    <th>Description</th>
+  </tr>
+</thead>
+<tbody class="list">
+  <tr>
+    <td>ACTIVE </td>
+    <td>1</td>
+    <td>Asset is active, functional and deployed.</td>
+  </tr>
+  <tr>
+    <td>PENDING_DECOMISSION </td>
+    <td>2</td>
+    <td>Asset is pending decommission and no longer deployed.</td>
+  </tr>
+  <tr>
+    <td>DECOMISSIONED </td>
+    <td>3</td>
+    <td>Asset is decommissioned.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div></p>
+
 <h3 id="metadataeventtype" data-text="Metadata.EventType" tabindex="-1">Metadata.EventType</h3>
 
 <p><a name="backstory.Metadata.EventType"></a>
@@ -460,6 +497,38 @@ events published by Google Security Operations Risk Analytics.</td>
     <td>TRIAGE_AGENT_UPDATE_INVESTIGATION </td>
     <td>27000</td>
     <td>Triage Agent has investigated the finding.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div></p>
+
+<h3 id="nounplatform" data-text="Noun.Platform" tabindex="-1">Noun.Platform</h3>
+
+<p><a name="backstory.Noun.Platform"></a>
+<a name="Noun.Platform"></a>
+<a name="Platform"></a>
+Operating system platform.
+<div>
+<devsite-filter sortable="0">
+<table>
+<thead>
+  <tr>
+    <th>Enum Value</th>
+    <th>Enum Number</th>
+    <th>Description</th>
+  </tr>
+</thead>
+<tbody class="list">
+  <tr>
+    <td>LINUX </td>
+    <td>3</td>
+    <td>Linux.</td>
+  </tr>
+  <tr>
+    <td>GCP </td>
+    <td>4</td>
+    <td>Deprecated: see cloud.environment.</td>
   </tr>
 </tbody>
 </table>

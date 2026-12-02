@@ -42,7 +42,9 @@ def test_reads_the_2026_layout() -> None:
         (2, "Data access fields", "Unified Data Model field list", 0),
         (3, "DataAccessLabels", "Data access fields", 1),
         (2, "Event enumerated types", "Unified Data Model field list", 0),
+        (3, "Asset.DeploymentStatus", "Event enumerated types", 1),
         (3, "Metadata.EventType", "Event enumerated types", 1),
+        (3, "Noun.Platform", "Event enumerated types", 1),
         (3, "SecurityResult.ProductSeverity", "Event enumerated types", 1),
     ]
     event_model = find_section(sections, "UDM Event data model", level=2)
@@ -92,7 +94,9 @@ def test_reads_the_2024_layout() -> None:
         (3, "Process", "Event subtypes", 1),
         (3, "Registry", "Event subtypes", 1),
         (2, "Event enumerated types", "Unified Data Model field list", 0),
+        (3, "Asset.DeploymentStatus", "Event enumerated types", 1),
         (3, "Metadata.EventType", "Event enumerated types", 1),
+        (3, "Noun.Platform", "Event enumerated types", 1),
         (3, "SecurityResult.ProductSeverity", "Event enumerated types", 1),
     ]
     noun = find_section(sections, "Noun", level=3)
