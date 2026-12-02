@@ -26,7 +26,7 @@
 The **pySigma SecOps Backend** transforms Sigma Rules into UDM queries and YARA-L 2.0 for Google SecOps, formerly Chronicle.
 
 This is the maintained fork of AttackIQ's
-[pySigma-backend-secops](https://github.com/AttackIQ/pySigma-backend-secops), originally written by Stephen Lincoln.
+[pySigma-backend-secops](https://github.com/AttackIQ/pySigma-backend-secops).
 It is published on PyPI as `pysigma-backend-google-secops`. The Python modules (`sigma.backends.secops` and
 `sigma.pipelines.secops`) and the sigma-cli target name (`secops`) are unchanged.
 
@@ -47,15 +47,31 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
 
 ## 🚀 Quick Start
 
-1. Install the package:
+1. Install the package.
+
+   > **Upgrading from `pysigma-backend-secops`?** Uninstall the old package first, before you install the new one:
+   >
+   > ```bash
+   > pip uninstall pysigma-backend-secops
+   > ```
+   >
+   > The old package (AttackIQ's, no longer updated) and this one contain the same files. If you install this package
+   > first and then uninstall the old one, pip deletes those shared files and the new install stops working. If you
+   > already did it in that order, restore the files with:
+   >
+   > ```bash
+   > pip install --force-reinstall --no-deps pysigma-backend-google-secops
+   > ```
+   >
+   > The backend is still selected with `-t secops` in sigma-cli.
 
    ```bash
    pip install pysigma-backend-google-secops
    ```
 
-   > **Upgrading from `pysigma-backend-secops`?** The old package name belongs to AttackIQ and is no longer updated.
-   > This package installs the same Python modules, so uninstall the old one first:
-   > `pip uninstall pysigma-backend-secops`. The backend is still selected with `-t secops` in sigma-cli.
+   > **Warning:** sigma-cli's plugin commands (`sigma plugin install secops`, `sigma plugin upgrade secops` and
+   > `sigma plugin uninstall secops`) currently act on the old AttackIQ package, because pySigma's plugin directory
+   > still maps `secops` to it. Use pip with the new package name instead.
    >
    > **Note:** This package requires `pySigma` 1.x or 2.x. pySigma 2.x requires Python 3.11 or newer, so on Python 3.10 pip installs pySigma 1.x. pySigma 2.x checks regular expressions with Google's RE2 engine by default, which rejects some Python regex features such as lookaheads (`(?=...)`).
 
@@ -119,7 +135,6 @@ from sigma.backends.secops import SecOpsBackend
 from sigma.pipelines.secops import secops_udm_pipeline
 
 # An example rule as a YAML string
-
 rule_yaml = """
 title: Mimikatz CommandLine
 status: test
@@ -133,18 +148,14 @@ detection:
 """
 
 # The backend needs the SecOps UDM pipeline, which maps Sigma fields to UDM fields
-
 secops_backend = SecOpsBackend(processing_pipeline=secops_udm_pipeline())
 
 # Convert the rule to a UDM search query
-
 print("UDM query:")
 print(secops_backend.convert(SigmaCollection.from_yaml(rule_yaml))[0])
 
 # Convert it to a YARA-L 2.0 rule. The pipeline changes the rule it converts,
-
 # so parse the YAML again for each conversion instead of reusing the parsed rule.
-
 print("\nYARA-L 2.0 rule:")
 print(secops_backend.convert(SigmaCollection.from_yaml(rule_yaml), output_format="yara_l")[0])
 ```

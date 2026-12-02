@@ -802,5 +802,5 @@ zstd = ["backports-zstd (>=1.0.0)"]
 
 [metadata]
 lock-version = "2.1"
-python-versions = "^3.10"
-content-hash = "497d6c907c11dc4c37ebbafe095ebf9552ecf33c5629ff3a34a0e87235523ab4"
+python-versions = ">=3.10,<4.0"
+content-hash = "f97c8c57e97ebb9ecf1badae06a0eaf291761368036f87a0ac8d2f5552e71d37"
