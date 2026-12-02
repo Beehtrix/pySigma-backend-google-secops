@@ -215,7 +215,10 @@ def fresh_variable_list() -> Iterator[None]:
 def test_git_environment_drops_the_variables_git_lists(
     monkeypatch: pytest.MonkeyPatch, fresh_variable_list: None
 ) -> None:
-    # Real git runs here (`git rev-parse --local-env-vars`), so keep the host's config out of it.
+    # Real git runs here (`git rev-parse --local-env-vars`), so remove every inherited GIT_*
+    # variable (for example from a git hook) and keep the host's config out of it.
+    for name in [name for name in os.environ if name.startswith("GIT_")]:
+        monkeypatch.delenv(name)
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     for name in ("GIT_DIR", "GIT_IMPLICIT_WORK_TREE", "GIT_CONFIG_PARAMETERS", "GIT_SHALLOW_FILE", "GIT_COMMON_DIR"):
