@@ -216,12 +216,17 @@ third. Read the detail page, not only an overview, because overviews leave out e
        public once the maintainer agrees (see "Until the first release" in the profile's "Supported versions").
   2. **A bug in a dependency** such as pySigma or sigma-cli (not AttackIQ's repository, which this fork replaces):
      search that project's issues, then check with the maintainer before filing there or adding to an issue there.
-  3. **A bug in a PR you are reviewing:** report it as a finding in that review, not as a separate issue or fix.
-  4. **A bug already filed or being fixed here:** search this repository's issues (open and closed) and open PRs.
-     Add what you found to an open issue or PR that covers it. If no open PR fixes it and it's in code your own PR
-     already changes, you may also fix it there, as in step 5, and reference the issue ("Fixes #N"). If the matching
-     issue was closed because the bug was fixed and it has come back, file a new issue that links it. If it was
-     closed for another reason (for example as not planned), add what you found there and tell the maintainer.
+  3. **A bug that a PR you are reviewing adds** (in that PR's diff): report it as a finding in that review. A bug
+     the review turns up that is already on `main` goes on to the next items.
+  4. **A bug already filed or being fixed here:** search this repository's issues (open and closed) and open PRs,
+     and follow an issue closed as a duplicate to the one it points to. Then:
+     - if an open PR already fixes it, add what you found to that PR;
+     - if an open issue covers it, add what you found there. If it's in code your own PR already changes, you may
+       also fix it there and reference the issue ("Fixes #N");
+     - if the issue was closed because the bug was fixed and it has come back, file a new issue that links the old
+       one. If it's in code your own PR already changes, you may also fix it there and reference the new issue;
+     - if the issue was closed for another reason (for example as not planned), add what you found there and tell
+       the maintainer. Don't fix it unless the maintainer agrees.
   5. **A bug in code your own PR already changes:** fix it in that PR, with its own test and, where the changelog
      rule applies, a changelog entry.
   6. **Otherwise file it here,** after reproducing it on the current `main`, with the steps, the actual and expected
@@ -316,7 +321,8 @@ These apply to all Python code in the repository, including tests and `utils/`.
 - **Before tagging the first release (2.0.0):**
   - Fix the known public security issues (the profile's "Known public issues"), or ask the maintainer whether to
     release with any of them unfixed. Then update the "Known public issues" entries in this file and in
-    `SECURITY.md` to match.
+    `SECURITY.md` to match, and the profile's "YARA-L rule names and `meta:` values aren't escaped" bullet once
+    AttackIQ#11 and #12 are fixed.
   - In a PR of its own, merged just before tagging, remove the pre-release exceptions to the private security
     process, so vulnerabilities go through security advisories from then on:
     - in this file, the "What happens next" sub-bullet of step 1 of "Handle bugs found along the way", and the
@@ -390,8 +396,9 @@ These apply to all Python code in the repository, including tests and `utils/`.
   restates one of them, while it is still unfixed on `main`, as a duplicate. A new way to trigger one, or one that
   comes back after a fix, is a new report. (Agents that find something that restates, adds to or reopens one of
   these follow step 1 of "Handle bugs found along the way".)
-  - every open issue in this repository labelled `security`
-    ([open ones](https://github.com/seanthegeek/pySigma-backend-google-secops/issues?q=is%3Aopen+label%3Asecurity));
+  - every issue in this repository labelled
+    [`security`](https://github.com/seanthegeek/pySigma-backend-google-secops/issues?q=label%3Asecurity) that
+    isn't fixed on `main`, which includes every open one;
   - field names that add query structure, being fixed by PR
     [#13](https://github.com/seanthegeek/pySigma-backend-google-secops/pull/13);
   - [AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11): YARA-L rule names keep the title's
