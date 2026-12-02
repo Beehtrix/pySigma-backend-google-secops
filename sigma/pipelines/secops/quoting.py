@@ -19,9 +19,9 @@ LINE_BREAK_CHARS = frozenset("\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029")
 def _check_no_line_break(text: str, source: SigmaRuleLocation | None, label: str = "Value") -> None:
     """Reject value text containing a character from LINE_BREAK_CHARS.
 
-    The query must stay on the lines the backend writes: the YARA-L template splits the
-    query into lines, and a "//" comment runs to the end of a line. The error message starts
-    with label, followed by the text.
+    The query must stay on the one line the backend writes: the YARA-L template puts it in
+    parentheses on one line and raises if it has a line break, and a "//" comment runs to the end
+    of a line. The error message starts with label, followed by the text.
     """
     for c in text:
         if c in LINE_BREAK_CHARS:

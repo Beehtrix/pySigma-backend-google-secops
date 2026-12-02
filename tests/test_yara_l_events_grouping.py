@@ -9,6 +9,7 @@ import pytest
 
 from sigma.backends.secops import SecOpsBackend
 from sigma.collection import SigmaCollection
+from sigma.exceptions import SigmaTransformationError
 from sigma.pipelines.secops import secops_udm_pipeline
 from sigma.pipelines.secops.postprocessing import YaraLPostprocessingTransformation
 from sigma.rule import SigmaRule
@@ -89,11 +90,51 @@ def test_without_event_types_the_query_is_the_only_line(detection, joiner):
     ]
 
 
-@pytest.mark.parametrize(
-    "query",
-    ["a = 1 OR b = 2", "a = 1 OR\nb = 2", "a = 1\nOR b = 2", "  a = 1  \n  OR  \n  b = 2  "],
+def _apply(query: str) -> str:
+    return YaraLPostprocessingTransformation().apply(SigmaRule.from_yaml(_rule(OR_DETECTION)), query)
+
+
+TYPE_LINE = '$event1.metadata.event_type = "T"'
+LINE_BREAK_MESSAGE = "The YARA-L query has a line break or is empty, so it can't be put in the events: section"
+BLANK_LINE_MESSAGE = (
+    "The YARA-L query has a blank line or a line break that the backend doesn't write, so it can't be put in the "
+    "events: section"
 )
-def test_the_grouping_does_not_depend_on_line_breaks_in_the_query(query):
-    rule = SigmaRule.from_yaml(_rule(OR_DETECTION))
-    result = YaraLPostprocessingTransformation().apply(rule, f'$event1.metadata.event_type = "T"\n\n{query}')
-    assert result == _template('    ($event1.metadata.event_type = "T")\n    (' + " ".join(query.split()) + ")")
+
+
+def test_a_type_line_and_a_one_line_query_are_each_in_parentheses():
+    assert _apply(f"{TYPE_LINE}\n\na = 1 OR b = 2") == _template(f"    ({TYPE_LINE})\n    (a = 1 OR b = 2)")
+
+
+@pytest.mark.parametrize(
+    ("query", "message"),
+    [
+        ("a = 1 OR\nb = 2", LINE_BREAK_MESSAGE),
+        (f"{TYPE_LINE}\n\na = 1 OR\nb = 2", LINE_BREAK_MESSAGE),
+        ('a = "x\n\ny"', BLANK_LINE_MESSAGE),
+        (f"{TYPE_LINE}\n\na = 1\n\nb = 2", BLANK_LINE_MESSAGE),
+        (f"{TYPE_LINE}\nOR x\n\na = 1", BLANK_LINE_MESSAGE),
+        ("a = 1\u2028OR b = 2", LINE_BREAK_MESSAGE),
+        ("", LINE_BREAK_MESSAGE),
+        (f"{TYPE_LINE}\n\n", LINE_BREAK_MESSAGE),
+    ],
+)
+def test_a_query_the_backend_would_not_write_is_rejected(query, message):
+    with pytest.raises(SigmaTransformationError) as excinfo:
+        _apply(query)
+    assert str(excinfo.value) == message
+
+
+def test_an_unmapped_log_source_writes_only_the_query_line():
+    rule = """
+title: t
+status: test
+logsource: {category: unmapped_category_for_test, product: unmapped_product_for_test}
+detection:
+    a: {principal.hostname: x}
+    b: {principal.user.userid: y}
+    condition: a or b
+"""
+    assert _convert(rule) == [
+        _template('    ($event1.principal.hostname = "x" nocase OR $event1.principal.user.userid = "y" nocase)')
+    ]

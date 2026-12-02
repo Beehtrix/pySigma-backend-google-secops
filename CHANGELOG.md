@@ -62,7 +62,7 @@ by AttackIQ as `pysigma-backend-secops`.
   `a or b` gives `($event1.metadata.event_type = "PROCESS_LAUNCH")` followed by
   `($event1.target.process.file.full_path = "x.exe" nocase OR $event1.target.process.command_line = "y" nocase)`.
   1.0.0 wrote the same unparenthesised lines. All 1,889 YARA-L rules converted from SigmaHQ's rules change, only
-  by the added parentheses; XXOR of them have a top-level `OR` in the query. The default format is unchanged.
+  by the added parentheses; 199 of them have a top-level `OR` in the query. The default format is unchanged.
   Google's documentation shows parenthesised groups in `events:` (the same page, "Logical expressions" and "Data
   table lookups in logical expressions", and the "Suspicious process launch" example on the
   [examples page](https://docs.cloud.google.com/chronicle/docs/yara-l/yara-l-2-0-examples)), but not a line that is
