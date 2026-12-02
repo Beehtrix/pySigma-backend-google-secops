@@ -16,8 +16,8 @@ pysigma = ">=1.0.0,<3.0.0"
 importlib-resources = "*"
 
 [tool.poetry.group.dev.dependencies]
-pytest = "^7.2.1"
-pytest-cov = "^4.0.0"
+pytest = "^9.0.0"
+pytest-cov = "^7.0.0"
 coverage = "^7.2.1"
 ruff = "^0.6.9"
 beautifulsoup4 = "^4.12.3"
