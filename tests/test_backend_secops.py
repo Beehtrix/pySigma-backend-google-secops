@@ -914,8 +914,10 @@ def test_backend_rejects_unsafe_field_name_in_negated_in_list(output_format):
     ],
 )
 def test_field_name_error_names_the_rule_file(tmp_path, detection, condition, output_format):
-    """The error for a rule loaded from a file ends with the file's path, for every condition
-    shape: in-list conditions carry the location because their overrides check the name themselves."""
+    """The error for a rule loaded from a file ends with the file's path, for the condition shapes
+    parametrized above: in-list conditions carry the location because their overrides check the name
+    themselves. A field reference (`|fieldref`) with an unsafe referenced name gets no location, because
+    only `escape_and_quote_field` checks it and that override has no location."""
     rule_file = tmp_path / "rule.yml"
     rule_file.write_text(
         "title: Test\nstatus: test\nlogsource:\n  category: process_creation\n  product: windows\n"

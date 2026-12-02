@@ -508,7 +508,7 @@ class SecOpsBackend(TextQueryBackend):
         first_arg = cast(ConditionFieldEqualsValueExpression, cond.args[0])
         self._check_field_name(first_arg.field, source=getattr(first_arg, "source", None))
         return self.field_in_list_expression.format(
-            field=self.escape_and_quote_field(cond.args[0].field),
+            field=self.escape_and_quote_field(first_arg.field),
             op=self.or_in_operator if isinstance(cond, ConditionOR) else self.and_in_operator,
             list=self.list_separator.join(self.convert_value_for_in_expression(arg.value, state) for arg in cond.args),
         )
@@ -527,7 +527,7 @@ class SecOpsBackend(TextQueryBackend):
         joiner = self.token_separator + self.and_token + self.token_separator
         converted = [
             self.re_not_expression.format(
-                field=self.escape_and_quote_field(cond.args[0].field),
+                field=self.escape_and_quote_field(first_arg.field),
                 regex=self.convert_value_for_in_expression(arg.value, state),
             )
             for arg in cond.args

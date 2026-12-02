@@ -337,10 +337,14 @@ These apply to all Python code in the repository, including tests and `utils/`.
   - **Backend:** `SecOpsBackend._check_field_name` (`sigma/backends/secops/secops.py`) raises
     `SigmaFeatureNotSupportedByBackendError` unless the whole name matches `FIELD_NAME_PATTERN`: dot-separated parts
     of ASCII letters, digits and underscores, each starting with a letter or underscore, optionally after one `$name.`
-    event variable (the yara_l pipeline adds `$event1.`). It runs whatever pipeline is used, from two places: the
-    `escape_and_quote_field` override, which pySigma 2.2.0 calls for every condition type except CIDR (field
-    references included), and the start of `convert_condition_field_eq_val`, because pySigma's
-    `convert_condition_field_eq_val_cidr` writes the field name without calling `escape_and_quote_field`.
+    event variable (the yara_l pipeline adds `$event1.`). It runs whatever pipeline is used, from four places:
+    - the `escape_and_quote_field` override, which pySigma 2.2.0 calls for every condition type except CIDR (field
+      references included);
+    - the start of `convert_condition_field_eq_val`, because pySigma's `convert_condition_field_eq_val_cidr` writes
+      the field name without calling `escape_and_quote_field`;
+    - `convert_condition_as_in_expression` and `convert_condition_as_in_not_expression`, which check the name before
+      building a list of values. They exist so that an error for a bad name in a list says which rule file it came
+      from; the `escape_and_quote_field` override has no way to know that.
 - **YARA-L rule names and `meta:` values aren't escaped** (`postprocessing.py`): see the known public issues below.
 
 ### Earlier advisories
