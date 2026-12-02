@@ -80,10 +80,15 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   2. sets the event types, from the log source and, for a Windows service, the event IDs the rule's condition
      requires, and separately the field-mapping groups, chosen as in 1.0.0 (`SetRuleEventSourceTransformation`,
      using `resolve_event_types` and `resolve_field_groups` in `event_types.py`);
-  3. maps Sigma field names to UDM fields;
-  4. checks field names against the UDM schema;
-  5. converts enum values;
-  6. in values of fields mapped to the UDM `hash` field (`Hashes`, `md5`, `sha1`, `sha256`, `sha512`, `imphash`),
+  3. for a rule with the `registry` field group, replaces the values of Sysmon's `EventType` field (`SetValue`,
+     `CreateKey` and so on) with UDM event types, because the registry field mappings map `EventType` to
+     `metadata.event_type` (`ConvertSysmonRegistryEventTypeTransformation`, using `sysmon_registry_event_types` in
+     `mappings.py`). Any other value, and a negated `EventType`, is an error, because several Sysmon words give one
+     UDM type;
+  4. maps Sigma field names to UDM fields;
+  5. checks field names against the UDM schema;
+  6. converts enum values;
+  7. in values of fields mapped to the UDM `hash` field (`Hashes`, `md5`, `sha1`, `sha256`, `sha512`, `imphash`),
      keeps only the part after the last `|`. This turns `MD5|abc` into `abc`; values written as `ALGO=value`
      are left as they are.
 

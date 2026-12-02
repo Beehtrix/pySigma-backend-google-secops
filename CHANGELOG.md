@@ -58,6 +58,21 @@ by AttackIQ as `pysigma-backend-secops`.
   as one with an unmapped log source. 1.0.0 did the same. Now the query is written without a prefix, the same as
   with `prepend_metadata=False`
   ([#4](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/4)).
+- Sysmon registry rules that test `EventType` (`SetValue`, `CreateKey`, `DeleteValue` and so on) wrote the Sysmon word
+  into `metadata.event_type` as it was, next to the event type from the log source, so the query could never match:
+  `(metadata.event_type = "REGISTRY_MODIFICATION") AND (metadata.event_type = "SetValue" AND ...)`. 1.0.0 did the same.
+  The value is now converted: `CreateKey` and `CreateValue` to `REGISTRY_CREATION`, `DeleteKey` and `DeleteValue` to
+  `REGISTRY_DELETION`, and `SetValue` and `RenameKey` to `REGISTRY_MODIFICATION`
+  ([#49](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/49)). Google's WINDOWS_SYSMON parser
+  page gives the first four; no source names `SetValue` and `RenameKey`, so those two are unverified. The match is
+  wider than the Sysmon word, because several words give one type: `SetValue` also matches `RenameKey` events. Two
+  kinds of rule now raise an error instead of writing a query that could not match: one with any other value (a
+  different name, a wildcard, a regular expression, a number), which raises `SigmaTransformationError`, and one with a
+  negated `EventType` (`|neq`, `not`, or a section that the condition excludes), which raises `NotImplementedError`,
+  because excluding one type would also exclude the other words that give it. Of the nine SigmaHQ rules that use
+  `EventType`, eight now convert to a query that can match, and `registry_event_shell_open_keys_manipulation` fails with
+  the negation error, because it excludes events with a `filter_main_exefile_default` section that tests
+  `EventType: SetValue`.
 - YARA-L `events:` wrote the event-type condition and the rule's query on separate lines without parentheses. When
   the query had a top-level `OR`, Google's documentation doesn't say whether that means
   `type AND (a OR b)` or `(type AND a) OR b`, which would match every event type for `b`. Google says only that

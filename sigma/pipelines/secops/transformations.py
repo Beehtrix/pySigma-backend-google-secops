@@ -1,6 +1,7 @@
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from sigma.conditions import ConditionFieldEqualsValueExpression, ConditionNOT
 from sigma.correlations import SigmaCorrelationRule
 from sigma.exceptions import SigmaTransformationError
 from sigma.processing.transformations import (
@@ -12,12 +13,12 @@ from sigma.processing.transformations.base import (
     DetectionItemTransformation,
     ValueTransformation,
 )
-from sigma.rule import SigmaDetectionItem, SigmaRule
-from sigma.types import SigmaString, SigmaType
+from sigma.rule import SigmaDetection, SigmaDetectionItem, SigmaRule
+from sigma.types import SigmaRegularExpression, SigmaString, SigmaType
 
 from .errors import InvalidUDMFieldError
 from .event_types import EventSource, field_groups_for_event_types, resolve_event_source
-from .mappings import enum_mappings, get_field_mappings
+from .mappings import enum_mappings, get_field_mappings, sysmon_registry_event_types
 from .validators import is_valid_udm_field
 
 
@@ -226,3 +227,97 @@ class EventTypeFieldMappingTransformation(FieldMappingTransformation):
         for field_group in reversed(source.field_groups):
             mapping.update(all_mappings[field_group])
         return mapping
+
+
+_SYSMON_EVENT_TYPE_FIELD = "EventType"
+
+
+def _under_not(node: object, negated: bool = False) -> bool:
+    """True if the condition tree `node` has a test of the Sysmon `EventType` field anywhere under a NOT."""
+    if isinstance(node, ConditionFieldEqualsValueExpression):
+        return negated and node.field == _SYSMON_EVENT_TYPE_FIELD
+    negated = negated or isinstance(node, ConditionNOT)
+    return any(_under_not(arg, negated) for arg in getattr(node, "args", ()))
+
+
+def _describe_value(value: SigmaType) -> str:
+    if isinstance(value, SigmaString):
+        return f"the value {value.to_plain()!r}"
+    if isinstance(value, SigmaRegularExpression):
+        return "a regular expression"
+    return f"a value of type {type(value).__name__}"
+
+
+@dataclass
+class ConvertSysmonRegistryEventTypeTransformation(PreprocessingTransformation):
+    """Turns the values of Sysmon's `EventType` field into UDM event types, for rules with the `registry` field group.
+
+    A Sysmon registry event has an `EventType` such as `SetValue`. The `registry` field mappings map the field to
+    `metadata.event_type`, whose values are UDM names such as `REGISTRY_MODIFICATION`, so each value is replaced by
+    its UDM name (`sysmon_registry_event_types` in `mappings.py`, where its sources are). Otherwise the query would
+    need the event type to be both the UDM name from the log source and Sysmon's word, which no event can be (#49).
+
+    This runs before the field mappings, while the field is still called `EventType`. Rules that don't have the
+    `registry` field group are left alone, and so are fields already written as `metadata.event_type`.
+
+    The translation is many to one (`SetValue` and `RenameKey` both become `REGISTRY_MODIFICATION`), so a test that
+    matches the UDM name matches the other Sysmon words too. That is acceptable only where the rule needs the events
+    to match. It is not where the rule needs them not to, so a negated `EventType` (`|neq`, `not`, or a section that a
+    `not` in the condition excludes) raises `NotImplementedError`: excluding `REGISTRY_MODIFICATION` would also exclude
+    `RenameKey` events that the rule never excluded.
+
+    Any value that isn't one of the six names raises `SigmaTransformationError`: another name, a wildcard, a regular
+    expression, a `|cased` string, a placeholder, or a number. Every UDM name written is also checked against the
+    `metadata.event_type` list of `udm_schema`.
+    """
+
+    udm_schema: dict
+
+    def apply(self, rule: SigmaRule | SigmaCorrelationRule) -> None:
+        source = getattr(rule, _EVENT_SOURCE_ATTRIBUTE, None)
+        if (
+            not isinstance(rule, SigmaRule)
+            or not isinstance(source, EventSource)
+            or "registry" not in source.field_groups
+        ):
+            return
+        items = list(self._event_type_items(rule.detection.detections.values()))
+        if not items:
+            return
+        if any(_under_not(condition.parse()) for condition in rule.detection.parsed_condition):
+            raise NotImplementedError(
+                "A negated EventType can't be converted: Sysmon's CreateKey and CreateValue, DeleteKey and "
+                "DeleteValue, and SetValue and RenameKey each give one UDM event type, so excluding one would "
+                "also exclude the other"
+            )
+        for item in items:
+            item.value = [SigmaString(name) for name in self._udm_names(item)]
+        self.processing_item_applied(rule)
+
+    def _event_type_items(self, detections: Iterable[SigmaDetection]) -> Iterable[SigmaDetectionItem]:
+        for detection in detections:
+            for item in detection.detection_items:
+                if isinstance(item, SigmaDetection):
+                    yield from self._event_type_items([item])
+                elif item.field == _SYSMON_EVENT_TYPE_FIELD:
+                    yield item
+
+    def _udm_names(self, item: SigmaDetectionItem) -> list[str]:
+        """The UDM names for an item's values, each once, in the order they first appear."""
+        valid_names = set(self.udm_schema["Enums"]["metadata.event_type"])
+        names: dict[str, None] = {}
+        for value in item.value:
+            plain = (
+                value.to_plain().casefold()
+                if type(value) is SigmaString and not value.contains_special() and not value.contains_placeholder()
+                else None
+            )
+            name = sysmon_registry_event_types.get(plain) if plain is not None else None
+            if name is None or name not in valid_names:
+                raise SigmaTransformationError(
+                    f"EventType has {_describe_value(value)}, which is not one of the Sysmon registry event types "
+                    "CreateKey, CreateValue, DeleteKey, DeleteValue, RenameKey and SetValue. Write it as one of "
+                    "them, without wildcards, regular expressions or the cased modifier"
+                )
+            names[name] = None
+        return list(names)
