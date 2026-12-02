@@ -62,7 +62,7 @@ class SecOpsBackend(TextQueryBackend):
     }
 
     udm_schema: ClassVar[dict[str, Any]] = json.loads(
-        resources.read_text("sigma.pipelines.secops", "udm_field_schema.json")
+        resources.files("sigma.pipelines.secops").joinpath("udm_field_schema.json").read_text(encoding="utf-8")
     )
 
     output_format_processing_pipeline: ClassVar[dict[str, ProcessingPipeline]] = {

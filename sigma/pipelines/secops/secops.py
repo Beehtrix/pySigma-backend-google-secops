@@ -25,11 +25,12 @@ from .transformations import (
 )
 
 # LOAD UDM SCHEMA
-udm_schema = json.loads(resources.read_text("sigma.pipelines.secops", "udm_field_schema.json"))
+udm_schema = json.loads(
+    resources.files("sigma.pipelines.secops").joinpath("udm_field_schema.json").read_text(encoding="utf-8")
+)
 
 
 # PROCESSING ITEM FACTORY FUNCTIONS
-# In pySigma 1.0.0, ProcessingItems can only be bound to one pipeline.
 # These factories create fresh instances for each pipeline instantiation.
 
 
