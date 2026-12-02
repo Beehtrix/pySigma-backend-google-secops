@@ -124,8 +124,8 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
     other doesn't. It exits with 1 when the new schema rejects anything the old one accepted; explain each such
     removal in the PR.
   - Two things in the schema don't come from the field list page. `KEPT_ENUM_VALUES` in the generator keeps the old
-    spellings of two enumerated values the page renamed (`DECOMMISSIONED`, `PENDING_DECOMMISSION`, `Google Cloud`)
-    until a tenant shows which spelling SecOps stores
+    spellings of three enumerated values, in two types, that the page renamed (`DECOMMISSIONED`,
+    `PENDING_DECOMMISSION`, `Google Cloud`) until a tenant shows which spelling SecOps stores
     ([#55](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/55)). `add_grouped_fields` writes the
     grouped fields by hand, from the "Types of grouped UDM fields" table in Google's search syntax reference, because
     the field list page names the aliases without the fields each covers.

@@ -25,8 +25,8 @@ The schema has these parts:
   one covers. The field list page names the aliases but not the fields they cover, so these
   are written in this script by hand (see ``add_grouped_fields``).
 
-Two enumerated values the page has renamed are kept under their old names as well, so that no
-value accepted before stops being accepted (see ``KEPT_ENUM_VALUES``).
+Three enumerated values, in two types, that the page has renamed are kept under their old
+names as well, so that no value accepted before stops being accepted (see ``KEPT_ENUM_VALUES``).
 
 A type name such as ``SecurityResult.ProductSeverity`` becomes ``security_result.product_severity``.
 A field's type is written as ``"@<message type>"`` for a type listed in ``Subtypes``, as
@@ -113,7 +113,7 @@ def add_grouped_fields() -> dict[str, list[str]]:
     Source: "Types of grouped UDM fields" in Google's search syntax reference
     (https://docs.cloud.google.com/chronicle/docs/investigation/search-syntax-reference#search-grouped-fields),
     which matches the table in the UDM search page's "Use grouped fields in the Aggregations
-    panel" section (both pages as of 2026-12-01). Both list the same nine aliases as here,
+    panel of the Results tab" section (both pages as of 2026-12-01). Both list the same nine aliases as here,
     including ``namespace``. The field list page's ``GroupedFields`` type lists only eight
     names, without ``namespace``, and doesn't say which fields each covers, so this list
     keeps ``namespace``. ``target.process.file.sha256`` under ``hash`` was added from those
@@ -287,7 +287,11 @@ def extract_udm_schema(html: str) -> UdmSchema:
 
     enums: dict[str, list[str]] = {}
     for section in sections_under(sections, ENUMERATED_TYPES, level=3):
-        enums[camel_to_snake(section.title)] = [value for table in section.tables for value in _enum_values(table)]
+        name = camel_to_snake(section.title)
+        if name in enums:
+            raise SchemaPageError(f"The page defines the enumerated type {section.title!r} more than once")
+        enums[name] = [value for table in section.tables for value in _enum_values(table)]
+    empty_enums = sorted(name for name, values in enums.items() if not values)
     for name, kept in KEPT_ENUM_VALUES.items():
         if name not in enums:
             # utils/compare_udm_schemas.py reports the lost values when the result is reviewed.
@@ -344,11 +348,16 @@ def extract_udm_schema(html: str) -> UdmSchema:
         problems.append("no Noun type, or no event fields of that type")
     if not enums.get(EVENT_TYPE_ENUM):
         problems.append(f"no values for the {EVENT_TYPE_ENUM!r} enumerated type")
+    # A type the page defines with no fields, or an enumerated type with no values, would make
+    # every name below it invalid, so it stops the script rather than being written out.
+    empty_types = sorted(name for name, fields in subtypes.items() if not fields)
+    if empty_types:
+        problems.append(f"types with no fields: {', '.join(empty_types)}")
+    if empty_enums:
+        problems.append(f"enumerated types with no values: {', '.join(empty_enums)}")
     if problems:
         raise SchemaPageError("The page doesn't have the expected tables: " + "; ".join(problems))
 
-    for name in sorted(name for name, fields in subtypes.items() if not fields):
-        logger.warning("The type %r has no fields on the page", name)
     logger.info(
         "Read %d top-level fields, %d types and %d enumerated types (%d event types)",
         len(top_level_fields),

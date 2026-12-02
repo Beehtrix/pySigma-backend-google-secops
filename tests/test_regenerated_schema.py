@@ -13,6 +13,7 @@ from sigma.backends.secops.secops import NOCASE_EXEMPT_FIELDS
 from sigma.collection import SigmaCollection
 from sigma.pipelines.secops import secops_udm_pipeline
 from sigma.pipelines.secops.validators import is_valid_udm_field, is_valid_udm_field_value
+from utils.get_field_schema_from_docs import add_grouped_fields
 
 SCHEMA = json.loads(
     (pathlib.Path(__file__).resolve().parent.parent / "sigma/pipelines/secops/udm_field_schema.json").read_text(
@@ -174,3 +175,111 @@ def test_nocase_exempt_fields_are_the_enum_names_before_regeneration() -> None:
         "vulnerability.severity",
     ]
     assert set(SCHEMA["Enums"]) >= NOCASE_EXEMPT_FIELDS
+
+
+# The "Types of grouped UDM fields" table in Google's search syntax reference
+# (https://docs.cloud.google.com/chronicle/docs/investigation/search-syntax-reference#search-grouped-fields),
+# as of 2026-12-01. The UDM search page's "Use grouped fields in the Aggregations panel of the
+# Results tab" table lists the same.
+GROUPED_FIELDS = {
+    "domain": [
+        "about.administrative_domain",
+        "about.asset.network_domain",
+        "network.dns.questions.name",
+        "network.dns_domain",
+        "principal.administrative_domain",
+        "principal.asset.network_domain",
+        "target.administrative_domain",
+        "target.asset.hostname",
+        "target.asset.network_domain",
+        "target.hostname",
+    ],
+    "email": [
+        "intermediary.user.email_addresses",
+        "network.email.from",
+        "network.email.to",
+        "principal.user.email_addresses",
+        "security_result.about.user.email_addresses",
+        "target.user.email_addresses",
+    ],
+    "file_path": [
+        "principal.file.full_path",
+        "principal.process.file.full_path",
+        "principal.process.parent_process.file.full_path",
+        "target.file.full_path",
+        "target.process.file.full_path",
+        "target.process.parent_process.file.full_path",
+    ],
+    "hash": [
+        "about.file.md5",
+        "about.file.sha1",
+        "about.file.sha256",
+        "principal.process.file.md5",
+        "principal.process.file.sha1",
+        "principal.process.file.sha256",
+        "security_result.about.file.sha256",
+        "target.file.md5",
+        "target.file.sha1",
+        "target.file.sha256",
+        "target.process.file.md5",
+        "target.process.file.sha1",
+        "target.process.file.sha256",
+    ],
+    "hostname": [
+        "intermediary.hostname",
+        "observer.hostname",
+        "principal.asset.hostname",
+        "principal.hostname",
+        "src.asset.hostname",
+        "src.hostname",
+        "target.asset.hostname",
+        "target.hostname",
+    ],
+    "ip": [
+        "intermediary.ip",
+        "observer.ip",
+        "principal.artifact.ip",
+        "principal.asset.ip",
+        "principal.ip",
+        "src.artifact.ip",
+        "src.asset.ip",
+        "src.ip",
+        "target.artifact.ip",
+        "target.asset.ip",
+        "target.ip",
+    ],
+    "namespace": [
+        "principal.namespace",
+        "src.namespace",
+        "target.namespace",
+    ],
+    "process_id": [
+        "principal.process.parent_process.pid",
+        "principal.process.parent_process.product_specific_process_id",
+        "principal.process.pid",
+        "principal.process.product_specific_process_id",
+        "target.process.parent_process.pid",
+        "target.process.parent_process.product_specific_process_id",
+        "target.process.pid",
+        "target.process.product_specific_process_id",
+    ],
+    "user": [
+        "about.user.userid",
+        "observer.user.userid",
+        "principal.user.user_display_name",
+        "principal.user.userid",
+        "principal.user.windows_sid",
+        "src.user.userid",
+        "target.user.user_display_name",
+        "target.user.userid",
+        "target.user.windows_sid",
+    ],
+}
+
+
+def test_generator_grouped_fields_match_googles_table() -> None:
+    assert add_grouped_fields() == GROUPED_FIELDS
+
+
+def test_bundled_schema_has_googles_grouped_fields() -> None:
+    assert SCHEMA["GroupedFields"] == GROUPED_FIELDS

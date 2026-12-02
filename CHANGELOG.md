@@ -55,9 +55,9 @@ by AttackIQ as `pysigma-backend-secops`.
   - 24 more enumerated types (63 in all) and new values in existing ones, such as the `file.file_type` values
     `FILE_TYPE_BAT` and `FILE_TYPE_HTA`.
 
-  Google's page now spells two values differently: `asset.deployment_status` lists `DECOMISSIONED` and
-  `PENDING_DECOMISSION`, and `noun.platform` lists `GCP` where the 2024 page had `Google Cloud`. The schema accepts
-  both spellings, because which one SecOps stores hasn't been checked
+  Google's page now spells three values in two types differently: `asset.deployment_status` lists `DECOMISSIONED`
+  and `PENDING_DECOMISSION`, and `noun.platform` lists `GCP` where the 2024 page had `Google Cloud`. The schema
+  accepts both spellings, because which one SecOps stores hasn't been checked
   ([#55](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/55)). The schema's `hash` grouped field
   also lists `target.process.file.sha256`, as Google's search syntax reference does. The validator checks only
   grouped-field names, so this changes no output.

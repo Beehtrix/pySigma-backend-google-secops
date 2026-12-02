@@ -232,28 +232,35 @@ def test_skips_a_field_without_a_type_and_warns(caplog: pytest.LogCaptureFixture
     assert caplog.messages == ["Skipping field 'parsed_user_agent' of 'Http': the page gives no name or no type"]
 
 
-def test_warns_about_a_type_with_no_fields(caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.WARNING, logger="utils.get_field_schema_from_docs"):
-        schema = gen.extract_udm_schema(page("<h2>Data access fields</h2><h3>Empty</h3>"))
-
-    assert schema["Subtypes"]["empty"] == {}
-    assert caplog.messages == ["The type 'empty' has no fields on the page"]
-
-
-def test_a_table_without_field_columns_is_skipped(caplog: pytest.LogCaptureFixture) -> None:
+def test_a_table_without_field_columns_is_skipped_and_its_empty_type_refused(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     html = page(
         "<h2>Data access fields</h2><h3>Odd</h3>",
         "<table><tr><th>Name</th></tr><tr><td>x</td></tr></table>",
     )
 
-    with caplog.at_level(logging.WARNING, logger="utils.get_field_schema_from_docs"):
-        schema = gen.extract_udm_schema(html)
+    with (
+        caplog.at_level(logging.WARNING, logger="utils.get_field_schema_from_docs"),
+        pytest.raises(gen.SchemaPageError) as error,
+    ):
+        gen.extract_udm_schema(html)
 
-    assert schema["Subtypes"]["odd"] == {}
-    assert caplog.messages == [
-        "Skipping a table without Field Name and Type columns under 'Odd'",
-        "The type 'odd' has no fields on the page",
-    ]
+    assert str(error.value) == "The page doesn't have the expected tables: types with no fields: odd"
+    assert caplog.messages == ["Skipping a table without Field Name and Type columns under 'Odd'"]
+
+
+def test_refuses_the_2026_page_with_a_type_table_missing() -> None:
+    # Copilot's finding on PR #67: without the File table, file.* names would all become invalid.
+    html = PAGE_2026.read_text(encoding="utf-8")
+    start = html.index('<h3 id="file"')
+    table_start = html.index("<table>", start)
+    table_end = html.index("</table>", table_start) + len("</table>")
+
+    with pytest.raises(gen.SchemaPageError) as error:
+        gen.extract_udm_schema(html[:table_start] + html[table_end:])
+
+    assert str(error.value) == "The page doesn't have the expected tables: types with no fields: file"
 
 
 @pytest.mark.parametrize(
@@ -266,7 +273,20 @@ def test_a_table_without_field_columns_is_skipped(caplog: pytest.LogCaptureFixtu
             "<h2>UDM Event data model</h2><h2>Event top level types</h2><h3>Noun</h3><h2>Event subtypes</h2>"
             "<h2>Event enumerated types</h2><h3>Metadata.EventType</h3>",
             "The page doesn't have the expected tables: no fields in the 'UDM Event data model' table; "
-            "no Noun type, or no event fields of that type; no values for the 'metadata.event_type' enumerated type",
+            "no Noun type, or no event fields of that type; no values for the 'metadata.event_type' enumerated type; "
+            "types with no fields: noun; enumerated types with no values: metadata.event_type",
+        ),
+        (
+            page("<h2>Data access fields</h2><h3>Empty</h3>"),
+            "The page doesn't have the expected tables: types with no fields: empty",
+        ),
+        (
+            page("<h3>Empty.Enum</h3>"),
+            "The page doesn't have the expected tables: enumerated types with no values: empty.enum",
+        ),
+        (
+            page("<h3>Noun.Platform</h3><table><tr><th>Enum Value</th></tr><tr><td>MAC</td></tr></table>"),
+            "The page defines the enumerated type 'Noun.Platform' more than once",
         ),
         (
             page("<h2>Data access fields</h2><h3>Noun</h3>"),
@@ -277,7 +297,16 @@ def test_a_table_without_field_columns_is_skipped(caplog: pytest.LogCaptureFixtu
             "The page defines the type 'Metadata.EventType' more than once",
         ),
     ],
-    ids=["empty", "missing-section", "no-tables", "duplicate-type", "type-named-like-an-enum"],
+    ids=[
+        "empty",
+        "missing-section",
+        "no-tables",
+        "empty-type",
+        "empty-enum",
+        "duplicate-enum",
+        "duplicate-type",
+        "type-named-like-an-enum",
+    ],
 )
 def test_refuses_a_page_without_the_expected_tables(html: str, message: str) -> None:
     with pytest.raises(gen.SchemaPageError) as error:

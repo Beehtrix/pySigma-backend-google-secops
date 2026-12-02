@@ -15,6 +15,11 @@ the next heading of any level. Paragraph and ``<div>`` tags, and wrapper element
 ``<devsite-filter>``, are ignored (inside a cell they only separate words), so it doesn't
 matter how deeply a table is nested or whether its wrappers are closed.
 
+Nothing inside a ``<script>``, ``<style>``, ``<template>`` or ``<noscript>`` element is read,
+tags included; an element of these left open hides the rest of the page, with a warning.
+A heading left open ends where a browser would end it: at the next heading or table, or at
+any heading end tag.
+
 The result is a flat list of :class:`Section` objects in page order. Each one knows the
 nearest higher-level heading it sits under (:attr:`Section.parent`), so a caller can ask,
 for example, for every ``h3`` under the ``h2`` "Event subtypes".
@@ -143,7 +148,9 @@ class _PageReader(HTMLParser):
         self.sections: list[_SectionBuilder] = []
         # Titles of the most recent heading at each level, to find a section's parent.
         self._open_headings: dict[int, str] = {}
-        self._hidden_depth = 0
+        # Hidden elements (see HIDDEN_TAGS) that are open, innermost last. Nothing inside one,
+        # tags included, is read.
+        self._hidden: list[str] = []
         self._heading: tuple[int, str | None, list[str]] | None = None
         self._table: _TableBuilder | None = None
         # Tables inside a table cell: their text becomes part of the outer cell.
@@ -151,13 +158,19 @@ class _PageReader(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in HIDDEN_TAGS:
-            self._hidden_depth += 1
+            self._hidden.append(tag)
+            return
+        if self._hidden:
             return
         # A heading tag inside a table is left to the cell's text: a table ends at </table>.
         if tag in HEADING_TAGS and self._table is None:
+            # As in a browser, a heading can't contain another heading: a new one ends the open one.
+            self._end_heading()
             self._heading = (HEADING_TAGS[tag], dict(attrs).get("id"), [])
             return
         if tag == "table":
+            # A table never belongs to a heading's text: it ends a heading left open.
+            self._end_heading()
             if self._table is None:
                 self._table = _TableBuilder()
             else:
@@ -188,10 +201,13 @@ class _PageReader(HTMLParser):
                 table.cell_links.append(href)
 
     def handle_endtag(self, tag: str) -> None:
-        if tag in HIDDEN_TAGS:
-            self._hidden_depth = max(0, self._hidden_depth - 1)
+        if self._hidden:
+            if tag in self._hidden:
+                # Close it and any hidden element left open inside it.
+                del self._hidden[len(self._hidden) - 1 - self._hidden[::-1].index(tag) :]
             return
-        if tag in HEADING_TAGS and self._heading is not None and HEADING_TAGS[tag] == self._heading[0]:
+        if tag in HEADING_TAGS and self._heading is not None:
+            # As in a browser, any heading end tag ends the open heading, even </h3> after <h2>.
             self._end_heading()
             return
         table = self._table
@@ -222,7 +238,7 @@ class _PageReader(HTMLParser):
             table.end_cell()
 
     def handle_data(self, data: str) -> None:
-        if self._hidden_depth:
+        if self._hidden:
             return
         if self._heading is not None:
             self._heading[2].append(data)
@@ -244,6 +260,12 @@ class _PageReader(HTMLParser):
 
     def close(self) -> None:
         super().close()
+        if self._hidden:
+            logger.warning(
+                "The page ends inside a <%s> element that is never closed; everything after it was ignored",
+                self._hidden[0],
+            )
+            self._hidden = []
         if self._heading is not None:
             self._end_heading()
         if self._table is not None:

@@ -200,6 +200,27 @@ def test_event_types_list_default():
     ]
 
 
+@pytest.mark.parametrize("name", ["ENTITY_RISK_CHANGE", "TRIAGE_AGENT_UPDATE_INVESTIGATION"])
+def test_event_types_new_names_from_the_regenerated_schema(name):
+    # #50: added to Google's page after the schema was first generated, rejected before PR #67.
+    assert _convert(name, "default") == [f'(metadata.event_type = "{name}") AND (principal.hostname = "x" nocase)']
+    assert _convert(name, "yara_l") == [YARA_L_TEMPLATE.format(events=f'$event1.metadata.event_type = "{name}"')]
+
+
+def test_event_types_list_of_the_new_names():
+    names = "[TRIAGE_AGENT_UPDATE_INVESTIGATION, ENTITY_RISK_CHANGE]"
+    assert _convert(names, "default") == [
+        '(metadata.event_type = "ENTITY_RISK_CHANGE" OR metadata.event_type = "TRIAGE_AGENT_UPDATE_INVESTIGATION")'
+        ' AND (principal.hostname = "x" nocase)'
+    ]
+    assert _convert(names, "yara_l") == [
+        YARA_L_TEMPLATE.format(
+            events='$event1.metadata.event_type = "ENTITY_RISK_CHANGE"'
+            ' OR $event1.metadata.event_type = "TRIAGE_AGENT_UPDATE_INVESTIGATION"'
+        )
+    ]
+
+
 def test_event_types_list_yara_l():
     assert _convert("[PROCESS_LAUNCH, NETWORK_CONNECTION]", "yara_l") == [
         YARA_L_TEMPLATE.format(

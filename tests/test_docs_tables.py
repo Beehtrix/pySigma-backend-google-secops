@@ -311,3 +311,66 @@ def test_a_heading_left_open_at_the_end_still_counts() -> None:
 
 def test_an_empty_page_has_no_sections() -> None:
     assert read_sections("") == []
+
+
+TABLE_V = "<table><tr><th>A</th></tr><tr><td>v</td></tr></table>"
+TABLE_W = "<table><tr><th>A</th></tr><tr><td>w</td></tr></table>"
+
+
+@pytest.mark.parametrize("hidden", ["template", "noscript"])
+def test_a_heading_inside_a_hidden_element_is_ignored(hidden: str) -> None:
+    html = f"<h2>Real</h2><{hidden}><h3>Ghost</h3></{hidden}>{TABLE_V}"
+
+    sections = read_sections(html)
+
+    assert outline(sections) == [(2, "Real", None, 1)]
+    assert sections[0].tables[0].rows == ((Cell("v"),),)
+
+
+@pytest.mark.parametrize("hidden", ["template", "noscript"])
+def test_a_table_inside_a_hidden_element_is_ignored(hidden: str) -> None:
+    html = f"<h2>Real</h2><{hidden}>{TABLE_W}</{hidden}>{TABLE_V}"
+
+    (section,) = read_sections(html)
+
+    assert section.tables == (Table(("A",), ((Cell("v"),),)),)
+
+
+def test_hidden_elements_nest_and_close_at_their_own_end_tag() -> None:
+    # The </noscript> inside the template doesn't end the template; </template> ends both.
+    html = f"<h2>Real</h2><template><noscript></noscript><h3>Ghost</h3><noscript></template>{TABLE_V}"
+
+    assert outline(read_sections(html)) == [(2, "Real", None, 1)]
+
+
+def test_an_unclosed_hidden_element_hides_the_rest_and_warns(caplog: pytest.LogCaptureFixture) -> None:
+    html = f"<h2>Real</h2>{TABLE_V}<template><h2>Ghost</h2>{TABLE_W}"
+
+    with caplog.at_level(logging.WARNING, logger="utils.docs_tables"):
+        sections = read_sections(html)
+
+    assert outline(sections) == [(2, "Real", None, 1)]
+    assert caplog.messages == [
+        "The page ends inside a <template> element that is never closed; everything after it was ignored"
+    ]
+
+
+def test_a_table_ends_a_heading_left_open() -> None:
+    html = f"<h2>Real{TABLE_V}<h2>Next</h2>{TABLE_W}"
+
+    sections = read_sections(html)
+
+    assert outline(sections) == [(2, "Real", None, 1), (2, "Next", None, 1)]
+    assert [s.tables[0].rows for s in sections] == [((Cell("v"),),), ((Cell("w"),),)]
+
+
+def test_a_heading_start_ends_a_heading_left_open() -> None:
+    sections = read_sections(f"<h2>Outer<h3>Inner</h3>{TABLE_V}")
+
+    assert outline(sections) == [(2, "Outer", None, 0), (3, "Inner", "Outer", 1)]
+
+
+def test_a_mismatched_heading_end_tag_ends_the_heading() -> None:
+    sections = read_sections(f"<h2>Outer</h3>{TABLE_V}<h3>Inner</h3>")
+
+    assert outline(sections) == [(2, "Outer", None, 1), (3, "Inner", "Outer", 0)]

@@ -54,7 +54,7 @@ def test_a_schema_matches_itself() -> None:
         "added_enums": [],
         "changed_enums": {},
         "enum_field_names": {"removed": [], "added": []},
-        "grouped_fields": {"removed": [], "added": []},
+        "grouped_fields": {"removed": [], "added": [], "changed": {}},
     }
     assert not cmp.has_removals(comparison)
 
@@ -90,6 +90,7 @@ def test_lists_every_difference() -> None:
     new["TopLevelFields"]["metadata"]["event_type"] = "string"
     new["TopLevelFields"]["network"] = {"direction": "@enum:network.direction"}
     del new["GroupedFields"]["namespace"]
+    new["GroupedFields"]["hostname"] = ["target.hostname"]
 
     comparison = cmp.compare_schemas(old, new)
 
@@ -121,7 +122,11 @@ def test_lists_every_difference() -> None:
         "added_enums": ["network.direction"],
         "changed_enums": {"noun.platform": {"removed": ["Google Cloud"], "added": ["GCP"]}},
         "enum_field_names": {"removed": ["metadata.event_type"], "added": ["network.direction"]},
-        "grouped_fields": {"removed": ["namespace"], "added": []},
+        "grouped_fields": {
+            "removed": ["namespace"],
+            "added": [],
+            "changed": {"hostname": {"removed": ["principal.hostname"], "added": ["target.hostname"]}},
+        },
     }
     assert cmp.has_removals(comparison)
 
@@ -135,6 +140,49 @@ def test_a_new_noun_counts_as_an_added_name_only_once() -> None:
 
     assert comparison["added_fields"] == ["observer"]
     assert comparison["removed_fields"] == []
+
+
+def test_names_below_a_name_that_becomes_grouped_only_are_removed() -> None:
+    # Copilot's finding on PR #67: "x" stays valid as a grouped-field alias, but x.leaf doesn't.
+    old = schema()
+    old["TopLevelFields"]["x"] = {"leaf": "string"}
+    old["GroupedFields"]["x"] = ["principal.hostname"]
+    new = copy.deepcopy(old)
+    del new["TopLevelFields"]["x"]
+
+    comparison = cmp.compare_schemas(old, new)
+
+    assert comparison["removed_fields"] == ["x.leaf"]
+    assert comparison["added_fields"] == []
+    assert cmp.has_removals(comparison)
+
+
+def test_names_below_a_grouped_only_name_that_gains_fields_are_added() -> None:
+    old = schema()
+    old["GroupedFields"]["x"] = ["principal.hostname"]
+    new = copy.deepcopy(old)
+    new["TopLevelFields"]["x"] = {"leaf": "string"}
+
+    comparison = cmp.compare_schemas(old, new)
+
+    assert comparison["added_fields"] == ["x.leaf"]
+    assert comparison["removed_fields"] == []
+    assert not cmp.has_removals(comparison)
+
+
+def test_a_changed_grouped_field_member_is_reported_but_isnt_a_removal() -> None:
+    old = schema()
+    new = copy.deepcopy(old)
+    new["GroupedFields"]["namespace"] = ["target.namespace"]
+
+    comparison = cmp.compare_schemas(old, new)
+
+    assert comparison["grouped_fields"] == {
+        "removed": [],
+        "added": [],
+        "changed": {"namespace": {"removed": ["principal.namespace"], "added": ["target.namespace"]}},
+    }
+    assert not cmp.has_removals(comparison)
 
 
 @pytest.mark.parametrize(

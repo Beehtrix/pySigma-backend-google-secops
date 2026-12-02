@@ -19,10 +19,16 @@ for the same type. This script compares what matters to the pipeline instead:
 - **Field types.** A field both schemas accept whose type differs, for example a ``string``
   that became an enumerated type.
 - **Enumerated types.** Names added or removed, and values added or removed in each.
-- **Enumerated type names that are also field names.** The backend leaves out ``nocase`` for
-  a field whose name is also the name of an enumerated type (``sigma/backends/secops/secops.py``),
-  so a change here changes the generated queries.
-- **Grouped fields**, and the counts of top-level fields, types and event types.
+- **Enumerated type names that are also field names.** The backend used to leave out ``nocase``
+  for a field whose name was also the name of an enumerated type in the schema. It now checks a
+  fixed list instead (``NOCASE_EXEMPT_FIELDS`` in ``sigma/backends/secops/secops.py``), so a
+  change here no longer changes the generated queries. It still matters to issue #33, whose fix
+  will decide ``nocase`` from the schema: each name listed here is a field that fix will treat
+  as an enum field.
+- **Grouped fields:** aliases added or removed, and the fields added to or removed from each
+  alias both schemas have. The validator checks only alias names, so the fields covered don't
+  change which names are accepted.
+- The counts of top-level fields, types and event types.
 
 It prints the report to standard output as JSON, and exits with 1 when the new schema
 rejects anything the old one accepted (a removed field name, enumerated type or value),
@@ -74,6 +80,12 @@ class Counts(TypedDict):
     event_types: int
 
 
+class GroupedChange(TypedDict):
+    removed: list[str]
+    added: list[str]
+    changed: dict[str, EnumChange]
+
+
 class SchemaComparison(TypedDict):
     counts: dict[str, Counts]
     removed_fields: list[str]
@@ -83,16 +95,24 @@ class SchemaComparison(TypedDict):
     added_enums: list[str]
     changed_enums: dict[str, EnumChange]
     enum_field_names: EnumChange
-    grouped_fields: EnumChange
+    grouped_fields: GroupedChange
 
 
-def _first_level(schema: dict[str, Any], name: str) -> tuple[bool, Level]:
-    """Whether a field name may start with ``name``, and the level that follows it (as the validator decides)."""
+def _first_parts(schema: dict[str, Any]) -> set[str]:
+    """Every name the validator accepts as the first part of a field name, or as a whole name."""
+    return set(schema["GroupedFields"]) | set(schema["Nouns"]) | set(schema["TopLevelFields"])
+
+
+def _first_level(schema: dict[str, Any], name: str) -> Level:
+    """The level that follows a field name's first part ``name``, as the validator decides.
+
+    None for a name accepted only on its own, such as a grouped-field alias.
+    """
     if name in schema["Nouns"]:
-        return True, schema["TopLevelFields"]["noun"]
+        return schema["TopLevelFields"]["noun"]
     if name in schema["TopLevelFields"]:
-        return True, schema["TopLevelFields"][name]
-    return False, None
+        return schema["TopLevelFields"][name]
+    return None
 
 
 def _next_level(schema: dict[str, Any], field_type: Any) -> Level:
@@ -120,6 +140,16 @@ def _diff_names(old: list[str], new: list[str]) -> EnumChange:
     return {"removed": sorted(set(old) - set(new)), "added": sorted(set(new) - set(old))}
 
 
+def _grouped_changes(old: dict[str, list[str]], new: dict[str, list[str]]) -> GroupedChange:
+    aliases = _diff_names(list(old), list(new))
+    changed: dict[str, EnumChange] = {}
+    for alias in sorted(set(old) & set(new)):
+        change = _diff_names(old[alias], new[alias])
+        if change["removed"] or change["added"]:
+            changed[alias] = change
+    return {"removed": aliases["removed"], "added": aliases["added"], "changed": changed}
+
+
 def _counts(schema: dict[str, Any]) -> Counts:
     return {
         "top_level_fields": len(schema["TopLevelFields"]),
@@ -137,18 +167,21 @@ def compare_schemas(old: dict[str, Any], new: dict[str, Any]) -> SchemaCompariso
 
     # Single-part names: grouped fields (accepted on their own), nouns and top-level fields.
     queue: deque[tuple[str, Level, Level]] = deque()
-    for name in sorted(set(old["GroupedFields"]) | set(old["Nouns"]) | set(old["TopLevelFields"])):
+    for name in sorted(_first_parts(old)):
         if not is_valid_udm_field(name, new):
             removed.append(name)
-    for name in sorted(set(new["GroupedFields"]) | set(new["Nouns"]) | set(new["TopLevelFields"])):
+    for name in sorted(_first_parts(new)):
         if not is_valid_udm_field(name, old):
             added.append(name)
-    # Nouns first, so that a difference in the Noun type is reported under a noun such as
-    # "about" rather than under the "noun" entry of TopLevelFields (which the validator also accepts).
+    # Walk on from every first part both schemas accept, even when one accepts it only as a
+    # grouped-field alias: then the names below it are accepted by one schema only. A first
+    # part only one schema accepts is reported above and not walked. Nouns go first, so that
+    # a difference in the Noun type is reported under a noun such as "about" rather than under
+    # the "noun" entry of TopLevelFields (which the validator also accepts).
+    shared = _first_parts(old) & _first_parts(new)
     nouns = sorted(set(old["Nouns"]) & set(new["Nouns"]))
-    others = sorted((set(old["Nouns"]) | set(old["TopLevelFields"])) & (set(new["Nouns"]) | set(new["TopLevelFields"])))
-    for name in nouns + [name for name in others if name not in nouns]:
-        queue.append((name, _first_level(old, name)[1], _first_level(new, name)[1]))
+    for name in nouns + sorted(shared - set(nouns)):
+        queue.append((name, _first_level(old, name), _first_level(new, name)))
 
     # Walk both schemas side by side, breadth first, so each name listed is the shortest.
     # A pair of levels is visited once: the types repeat (a process has a parent process).
@@ -197,7 +230,7 @@ def compare_schemas(old: dict[str, Any], new: dict[str, Any]) -> SchemaCompariso
         "added_enums": sorted(set(new["Enums"]) - set(old["Enums"])),
         "changed_enums": changed_enums,
         "enum_field_names": _diff_names(enum_field_names(old), enum_field_names(new)),
-        "grouped_fields": _diff_names(list(old["GroupedFields"]), list(new["GroupedFields"])),
+        "grouped_fields": _grouped_changes(old["GroupedFields"], new["GroupedFields"]),
     }
 
 
