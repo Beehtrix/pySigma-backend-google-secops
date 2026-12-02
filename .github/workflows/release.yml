@@ -56,10 +56,15 @@ jobs:
         uses: pypa/gh-action-pypi-publish@v1.14.3
         with:
           packages-dir: dist/
+          # Lets a re-run finish a publish that failed part way (for example the
+          # wheel uploaded but the sdist didn't). PyPI never lets a file be
+          # replaced, so this only skips files that are already there.
+          skip-existing: true
 
   # Attach the files only after the PyPI upload succeeds. If a release fails
-  # part way, retry it with "Re-run failed jobs": PyPI rejects uploading the
-  # same file twice, so re-running the whole workflow would fail at publish.
+  # part way, retry it with "Re-run failed jobs". Re-running the whole workflow
+  # also works: the publish step skips files already on PyPI, and the attach
+  # step replaces files already on the release.
   attach-to-release:
     needs: [build, publish-to-pypi]
     runs-on: ubuntu-24.04

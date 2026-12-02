@@ -69,9 +69,18 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
    pip install pysigma-backend-google-secops
    ```
 
-   > **Warning:** sigma-cli's plugin commands (`sigma plugin install secops`, `sigma plugin upgrade secops` and
-   > `sigma plugin uninstall secops`) currently act on the old AttackIQ package, because pySigma's plugin directory
-   > still maps `secops` to it. Use pip with the new package name instead.
+   > **Warning:** don't use sigma-cli's plugin commands for this backend. pySigma's plugin directory still maps
+   > `secops` to the old AttackIQ package, so `sigma plugin install secops` replaces this package's files with an old
+   > release of that package. After that, every `sigma` command fails with
+   > `ImportError: cannot import name 'DetectionItemTransformation'`, including `sigma plugin uninstall secops`.
+   > `sigma plugin upgrade` doesn't break this package, but it doesn't update it either, because the package isn't in
+   > that directory. Install and upgrade this package with pip instead. If `sigma plugin install secops` has already
+   > been run, restore this package with:
+   >
+   > ```bash
+   > pip uninstall pysigma-backend-secops
+   > pip install --force-reinstall --no-deps pysigma-backend-google-secops
+   > ```
    >
    > **Note:** This package requires `pySigma` 1.x or 2.x. pySigma 2.x requires Python 3.11 or newer, so on Python 3.10 pip installs pySigma 1.x. pySigma 2.x checks regular expressions with Google's RE2 engine by default, which rejects some Python regex features such as lookaheads (`(?=...)`).
 
