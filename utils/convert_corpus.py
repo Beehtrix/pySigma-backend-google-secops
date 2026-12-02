@@ -85,6 +85,8 @@ def main() -> int:
     seed_problem = hash_seed_error()
     if seed_problem is not None:
         parser.error(seed_problem)
+    if args.output.is_dir():
+        parser.error(f"{args.output} is a directory; give a file name for the output")
     if not args.output.parent.is_dir():
         parser.error(f"the directory for {args.output} doesn't exist")
     if not args.rules_dir.is_dir():

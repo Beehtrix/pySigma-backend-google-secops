@@ -126,22 +126,30 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   `PYTHONHASHSEED`, and the script refuses to run with them.
 
   ```bash
-  poetry="uvx --python 3.14 --from poetry==2.5.2 poetry"
-  d=$(mktemp -d)                                  # a private directory for the script and the results
-  cp utils/convert_corpus.py "$d/"                # so the "before" commit can use it too
-  git switch main && $poetry install
-  PYTHONHASHSEED=0 $poetry run python "$d/convert_corpus.py" /path/to/sigma/rules "$d/before.json"
-  git switch my-branch && $poetry install
-  PYTHONHASHSEED=0 $poetry run python "$d/convert_corpus.py" /path/to/sigma/rules "$d/after.json"
-  cmp "$d/before.json" "$d/after.json"
+  poetry() { uvx --python 3.14 --from 'poetry==2.5.2' poetry "$@"; }
+  d=$(mktemp -d)                          # a private directory for the script and the results
+  (
+    set -e                                # stop at the first failing step, without closing the terminal
+    git diff --quiet HEAD || { echo "Commit or stash your changes first."; exit 1; }
+    cp utils/convert_corpus.py "$d/"      # so the "before" commit can use it too
+    git switch main
+    poetry install
+    PYTHONHASHSEED=0 poetry run python "$d/convert_corpus.py" /path/to/sigma/rules "$d/before.json"
+    git switch my-branch
+    poetry install
+    PYTHONHASHSEED=0 poetry run python "$d/convert_corpus.py" /path/to/sigma/rules "$d/after.json"
+    cmp "$d/before.json" "$d/after.json"
+  )
   ```
 
-  `poetry install` after each switch keeps the dependencies in step with the checked-out branch. Explain every
+  The block works in bash and zsh. It refuses to start with uncommitted changes, because they would either stop
+  `git switch` or be carried onto `main` and change the "before" result. `poetry install` after each switch keeps the
+  dependencies in step with the checked-out branch. Explain every
   difference in the PR. Each file records the Python and pySigma versions and where the backend was loaded from.
   When comparing files made in different environments, compare only the results, and check that `jq` succeeded:
 
   ```bash
-  jq -S .results "$d/before.json" > "$d/before.results" && jq -S .results "$d/after.json" > "$d/after.results" &&
+  jq -eS .results "$d/before.json" > "$d/before.results" && jq -eS .results "$d/after.json" > "$d/after.results" &&
     cmp "$d/before.results" "$d/after.results"
   ```
 

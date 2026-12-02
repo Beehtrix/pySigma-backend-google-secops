@@ -30,15 +30,18 @@ These are not treated as vulnerabilities:
 - a generated query that matches different events than the rule intended, without any escape from quoting. Please
   report that as a regular bug;
 - slow regular expressions when Google SecOps runs a query. The query runs in Google's service, not in this package;
-- the known, already public issues with YARA-L rule names and `meta:` values
-  ([AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11),
-  [AttackIQ#12](https://github.com/AttackIQ/pySigma-backend-secops/issues/12)), which are being fixed in the open;
 - vulnerabilities in pySigma or sigma-cli themselves. Please report those to the
   [pySigma](https://github.com/SigmaHQ/pySigma) or [sigma-cli](https://github.com/SigmaHQ/sigma-cli) projects.
 
+Two issues of the first kind are already known and public, so there's no need to report them again: YARA-L rule
+names keep the title's punctuation ([AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11)),
+and YARA-L `meta:` values don't escape double quotes
+([AttackIQ#12](https://github.com/AttackIQ/pySigma-backend-secops/issues/12)). They're being fixed in the open.
+
 ## Supported versions
 
-No release of this fork has been published yet. Security fixes go into the latest release and the `main` branch. Older releases don't receive backported fixes.
+No release of this fork has been published yet. Once one is, security fixes go into the latest release and the
+`main` branch. Older releases don't receive backported fixes.
 
 Releases of `pysigma-backend-secops` published by AttackIQ (versions 1.0.0 and earlier) aren't maintained. Please
 switch to `pysigma-backend-google-secops`.
