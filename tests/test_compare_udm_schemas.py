@@ -1,0 +1,199 @@
+"""Tests for utils/compare_udm_schemas.py, which compares two UDM field schemas."""
+
+import copy
+import json
+import logging
+import pathlib
+from typing import Any
+
+import pytest
+
+from utils import compare_udm_schemas as cmp
+
+BUNDLED = pathlib.Path(__file__).resolve().parent.parent / "sigma/pipelines/secops/udm_field_schema.json"
+
+
+def schema() -> dict[str, Any]:
+    """A small schema in the layout the old generator wrote: a bare type name, an empty noun subtype."""
+    return {
+        "Nouns": ["principal", "target"],
+        "Enums": {
+            "metadata.event_type": ["GENERIC_EVENT", "PROCESS_LAUNCH"],
+            "noun.platform": ["LINUX", "Google Cloud"],
+        },
+        "Subtypes": {
+            "process": {"pid": "string", "parent_process": "@process", "file": "file"},
+            "file": {"full_path": "string", "md5": "string"},
+            "noun": {},
+        },
+        "TopLevelFields": {
+            "metadata": {"event_type": "@enum:metadata.event_type", "product_name": "string"},
+            "principal": {},
+            "target": {},
+            "security_result": {"about": "noun", "summary": "string"},
+            "noun": {"hostname": "string", "process": "process", "platform": "noun.platform"},
+        },
+        "GroupedFields": {"hostname": ["principal.hostname"], "namespace": ["principal.namespace"]},
+    }
+
+
+def test_a_schema_matches_itself() -> None:
+    old = schema()
+
+    comparison = cmp.compare_schemas(old, copy.deepcopy(old))
+
+    assert comparison == {
+        "counts": {
+            "old": {"top_level_fields": 5, "subtypes": 3, "enums": 2, "event_types": 2},
+            "new": {"top_level_fields": 5, "subtypes": 3, "enums": 2, "event_types": 2},
+        },
+        "removed_fields": [],
+        "added_fields": [],
+        "changed_field_types": [],
+        "removed_enums": [],
+        "added_enums": [],
+        "changed_enums": {},
+        "enum_field_names": {"removed": [], "added": []},
+        "grouped_fields": {"removed": [], "added": []},
+    }
+    assert not cmp.has_removals(comparison)
+
+
+def test_spelling_of_a_type_reference_doesnt_count_as_a_change() -> None:
+    old = schema()
+    new = copy.deepcopy(old)
+    new["Subtypes"]["process"]["file"] = "@file"
+    new["TopLevelFields"]["noun"]["process"] = "@process"
+    new["TopLevelFields"]["noun"]["platform"] = "@enum:noun.platform"
+
+    comparison = cmp.compare_schemas(old, new)
+
+    assert comparison["removed_fields"] == []
+    assert comparison["added_fields"] == []
+    assert comparison["changed_field_types"] == []
+
+
+def test_lists_every_difference() -> None:
+    old = schema()
+    new = copy.deepcopy(old)
+    # The noun type gets its fields (issue #14), one field moves, one type changes.
+    new["Subtypes"]["noun"] = {"hostname": "string", "ip": "string"}
+    new["Subtypes"]["file"] = {"full_path": "string", "sha256": "string"}
+    new["Subtypes"]["process"]["pid"] = "int64"
+    new["TopLevelFields"]["security_result"]["about"] = "@noun"
+    new["TopLevelFields"]["extensions"] = {}
+    del new["TopLevelFields"]["metadata"]["product_name"]
+    new["Nouns"].append("about")
+    new["Enums"]["noun.platform"] = ["LINUX", "GCP"]
+    new["Enums"]["network.direction"] = ["INBOUND"]
+    del new["Enums"]["metadata.event_type"]
+    new["TopLevelFields"]["metadata"]["event_type"] = "string"
+    new["TopLevelFields"]["network"] = {"direction": "@enum:network.direction"}
+    del new["GroupedFields"]["namespace"]
+
+    comparison = cmp.compare_schemas(old, new)
+
+    assert comparison == {
+        "counts": {
+            "old": {"top_level_fields": 5, "subtypes": 3, "enums": 2, "event_types": 2},
+            "new": {"top_level_fields": 7, "subtypes": 3, "enums": 2, "event_types": 0},
+        },
+        # The fields of the Noun type are reported under the first noun both schemas have.
+        "removed_fields": [
+            "metadata.product_name",
+            "namespace",
+            "principal.process.file.md5",
+        ],
+        "added_fields": [
+            "about",
+            "extensions",
+            "network",
+            "principal.process.file.sha256",
+            "security_result.about.hostname",
+            "security_result.about.ip",
+        ],
+        "changed_field_types": [
+            {"field": "metadata.event_type", "old": "enum metadata.event_type", "new": "string"},
+            {"field": "principal.process.pid", "old": "string", "new": "int64"},
+            {"field": "security_result.about", "old": "noun", "new": "type noun"},
+        ],
+        "removed_enums": ["metadata.event_type"],
+        "added_enums": ["network.direction"],
+        "changed_enums": {"noun.platform": {"removed": ["Google Cloud"], "added": ["GCP"]}},
+        "enum_field_names": {"removed": ["metadata.event_type"], "added": ["network.direction"]},
+        "grouped_fields": {"removed": ["namespace"], "added": []},
+    }
+    assert cmp.has_removals(comparison)
+
+
+def test_a_new_noun_counts_as_an_added_name_only_once() -> None:
+    old = schema()
+    new = copy.deepcopy(old)
+    new["Nouns"].append("observer")
+
+    comparison = cmp.compare_schemas(old, new)
+
+    assert comparison["added_fields"] == ["observer"]
+    assert comparison["removed_fields"] == []
+
+
+@pytest.mark.parametrize(
+    ("change", "removed"),
+    [
+        (lambda s: s["Enums"]["noun.platform"].remove("LINUX"), True),
+        (lambda s: s["Enums"].pop("noun.platform"), True),
+        (lambda s: s["TopLevelFields"]["noun"].pop("hostname"), True),
+        (lambda s: s["Enums"]["noun.platform"].append("MAC"), False),
+        (lambda s: s["Subtypes"]["file"].update(sha256="string"), False),
+    ],
+    ids=["enum-value", "enum", "field", "added-value", "added-field"],
+)
+def test_has_removals_only_for_something_the_old_schema_accepted(change: Any, removed: bool) -> None:
+    old = schema()
+    new = copy.deepcopy(old)
+    change(new)
+
+    assert cmp.has_removals(cmp.compare_schemas(old, new)) is removed
+
+
+def test_main_prints_the_report_and_exits_1_on_removals(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    old = schema()
+    new = copy.deepcopy(old)
+    new["Enums"]["noun.platform"] = ["LINUX"]
+    (tmp_path / "old.json").write_text(json.dumps(old), encoding="utf-8")
+    (tmp_path / "new.json").write_text(json.dumps(new), encoding="utf-8")
+
+    with caplog.at_level(logging.WARNING, logger="utils.compare_udm_schemas"):
+        status = cmp.main([str(tmp_path / "old.json"), str(tmp_path / "new.json")])
+
+    assert status == 1
+    assert json.loads(capsys.readouterr().out) == cmp.compare_schemas(old, new)
+    assert caplog.messages == ["The new schema rejects names or values the old one accepts; give a reason for each."]
+
+
+def test_main_exits_0_for_the_bundled_schema_against_itself(capsys: pytest.CaptureFixture[str]) -> None:
+    status = cmp.main([str(BUNDLED), str(BUNDLED)])
+
+    report = json.loads(capsys.readouterr().out)
+    assert status == 0
+    assert report["counts"]["old"] == {"top_level_fields": 12, "subtypes": 124, "enums": 39, "event_types": 103}
+    assert report["removed_fields"] == report["added_fields"] == report["changed_field_types"] == []
+
+
+@pytest.mark.parametrize("content", [None, "{not json"], ids=["missing", "malformed"])
+def test_main_exits_2_for_an_unreadable_schema(
+    tmp_path: pathlib.Path, content: str | None, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    path = tmp_path / "schema.json"
+    if content is not None:
+        path.write_text(content, encoding="utf-8")
+
+    with caplog.at_level(logging.ERROR, logger="utils.compare_udm_schemas"):
+        status = cmp.main([str(BUNDLED), str(path)])
+
+    assert status == 2
+    assert capsys.readouterr().out == ""
+    assert len(caplog.messages) == 1
+    assert caplog.messages[0].startswith("Could not read a schema: ")

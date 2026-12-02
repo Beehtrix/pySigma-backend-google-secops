@@ -1,11 +1,98 @@
+"""Build ``udm_field_schema.json`` from Google's UDM field list page.
+
+The page (https://docs.cloud.google.com/chronicle/docs/reference/udm-field-list) documents
+every field of a UDM (Unified Data Model) event in tables, one table per type. This script
+reads the tables with ``utils/docs_tables.py`` and writes the schema that the pipeline
+uses to check field names (``sigma/pipelines/secops/validators.py``)::
+
+    uvx --python 3.14 --from poetry==2.5.2 poetry run python utils/get_field_schema_from_docs.py
+
+By default it downloads the page and overwrites the bundled schema. ``--html FILE`` reads
+a saved copy of the page instead, and ``--output FILE`` writes somewhere else. Review the
+result with ``utils/compare_udm_schemas.py`` before committing it: any change to the schema
+changes which field names rules may use.
+
+The schema has these parts:
+
+- ``Nouns``: the event fields whose type is ``Noun`` (``principal``, ``target`` and so on).
+  The validator looks up all of them in ``TopLevelFields["noun"]``.
+- ``Enums``: each enumerated type, by name, with its list of allowed values.
+- ``Subtypes``: each message type (a type that has fields of its own), by name, with its fields.
+- ``TopLevelFields``: each field of a UDM event (``metadata``, ``principal`` ...) with the
+  fields of its type, plus each type from the page's "Event top level types" section
+  (``noun``, ``metadata`` ...).
+- ``GroupedFields``: the grouped-field aliases, such as ``hostname``, with the fields each
+  one covers. The page lists the alias names but not the fields they cover, so these are
+  written in this script by hand.
+
+A type name such as ``SecurityResult.ProductSeverity`` becomes ``security_result.product_severity``.
+A field's type is written as ``"@<message type>"`` for a type listed in ``Subtypes``, as
+``"@enum:<enumerated type>"`` for a type listed in ``Enums``, and otherwise as the plain type
+name in lower case, such as ``"string"`` or ``"google.protobuf.timestamp"``.
+"""
+
+import argparse
 import json
+import logging
+import pathlib
 import re
+import sys
+from typing import TypedDict
 
 import requests
-from bs4 import BeautifulSoup
+
+if __name__ == "__main__" and not __package__:
+    # Run as a file (python utils/get_field_schema_from_docs.py): make the repository root
+    # importable, as it is when run with python -m or imported by the tests.
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+
+from utils.docs_tables import Cell, Section, Table, find_section, read_sections, sections_under  # noqa: E402 - after the path setup
+
+logger = logging.getLogger(__name__)
+
+PAGE_URL = "https://docs.cloud.google.com/chronicle/docs/reference/udm-field-list"
+DEFAULT_OUTPUT = pathlib.Path(__file__).resolve().parent.parent / "sigma/pipelines/secops/udm_field_schema.json"
+
+# Headings on the page (h2) whose sections this script reads.
+EVENT_MODEL = "UDM Event data model"
+TOP_LEVEL_TYPES = "Event top level types"
+SUBTYPES = "Event subtypes"
+# Not on the page as archived in October 2024; read when present.
+DATA_ACCESS_FIELDS = "Data access fields"
+ENUMERATED_TYPES = "Event enumerated types"
+MESSAGE_TYPE_SECTIONS = (TOP_LEVEL_TYPES, SUBTYPES, DATA_ACCESS_FIELDS)
+
+NOUN_TYPE = "noun"
+EVENT_TYPE_ENUM = "metadata.event_type"
+
+# Some underscores on Google's page have turned into emphasis tags, probably because the page
+# is converted from Markdown, where an underscore can start emphasis: the Registry type's
+# field registry_key appears as "registry<em>key" (page as of 2026-12-01). Names on this page
+# are written with underscores, never with emphasis, so read each emphasis tag in a cell as
+# an underscore. A description may get a stray underscore in place of an asterisk; the
+# schema doesn't use descriptions.
+TAG_TEXT = {"br": " ", "em": "_"}
+
+# The page writes some type names with a note after them, for example
+# "Metadata.EventType (Enumerated list)". The note isn't part of the name.
+_TYPE_NOTE = re.compile(r"\s*\([^()]*\)\s*$")
 
 
-def add_grouped_fields() -> dict:
+class SchemaPageError(RuntimeError):
+    """The page doesn't have the sections or tables the schema is built from."""
+
+
+class UdmSchema(TypedDict):
+    """The structure of ``udm_field_schema.json``; see the module docstring."""
+
+    Nouns: list[str]
+    Enums: dict[str, list[str]]
+    Subtypes: dict[str, dict[str, str]]
+    TopLevelFields: dict[str, dict[str, str]]
+    GroupedFields: dict[str, list[str]]
+
+
+def add_grouped_fields() -> dict[str, list[str]]:
     """Returns dictionary of grouped fields and the fields that are in each group"""
     return {
         "domain": [
@@ -102,7 +189,7 @@ def add_grouped_fields() -> dict:
     }
 
 
-def camel_to_snake(name):
+def camel_to_snake(name: str) -> str:
     """Convert CamelCase to snake_case, handling consecutive uppercase letters and dots properly."""
     parts = name.split(".")
     converted_parts = []
@@ -113,210 +200,170 @@ def camel_to_snake(name):
     return ".".join(converted_parts)
 
 
-def extract_udm_schema():
-    url = "https://cloud.google.com/chronicle/docs/reference/udm-field-list"
-    response = requests.get(url)
-    soup = BeautifulSoup(response.text, "html.parser")
-
-    # Initialize the schema dictionaries
-    udm_schema = {
-        "Nouns": ["about", "intermediary", "observer", "principal", "src", "target"],
-        "Enums": {},
-        "Subtypes": {},
-        "TopLevelFields": {},
-        "GroupedFields": add_grouped_fields(),
-    }
-
-    # Find all h2 headers
-    h2_headers = soup.find_all("h2")
-
-    # Mapping of section titles to categories
-    section_mapping = {
-        "UDM Event data model": "udm_event_data_model",
-        "Event top level types": "event_top_level_types",
-        "Event subtypes": "event_subtypes",
-        "Event enumerated types": "event_enumerated_types",
-    }
-
-    # Dictionary to hold the content of each section
-    sections = {}
-
-    for h2 in h2_headers:
-        h2_text = h2.get_text(strip=True)
-        if h2_text in section_mapping:
-            section_key = section_mapping[h2_text]
-            sections[section_key] = []
-            # Collect all content until the next h2
-            next_node = h2.find_next_sibling()
-            while next_node and next_node.name != "h2":
-                sections[section_key].append(next_node)
-                next_node = next_node.find_next_sibling()
-
-    # Process UDM Event data model section
-    if "udm_event_data_model" in sections:
-        for node in sections["udm_event_data_model"]:
-            if node.name == "div" and node.find("table"):
-                table = node.find("table")
-                fields = parse_table(table)
-                # Process top-level fields
-                for field in fields:
-                    field_name_raw = field.get("Field Name", "").strip()
-                    field_name = camel_to_snake(field_name_raw)
-                    udm_schema["TopLevelFields"][field_name] = {}
-                break  # Only one table in this section
-
-    # Process Event top level types
-    if "event_top_level_types" in sections:
-        process_type_sections(sections["event_top_level_types"], udm_schema, "TopLevelFields")
-
-    # Process Event subtypes
-    if "event_subtypes" in sections:
-        process_type_sections(sections["event_subtypes"], udm_schema, "Subtypes")
-
-    # Process Event enumerated types
-    if "event_enumerated_types" in sections:
-        process_enum_sections(sections["event_enumerated_types"], udm_schema)
-
-    return udm_schema
+def type_name(cell_text: str) -> str:
+    """The type name in a table's Type cell, without a trailing note such as "(Enumerated list)"."""
+    return _TYPE_NOTE.sub("", cell_text).strip()
 
 
-def parse_table(table):
-    headers = []
-    header_row = table.find("thead").find("tr")
-    for th in header_row.find_all("th"):
-        headers.append(th.get_text(strip=True))
+def _column(record: dict[str, Cell], name: str) -> Cell | None:
+    """The cell under the header ``name``, ignoring case: the page writes both "Field Name" and "Field name"."""
+    wanted = name.casefold()
+    return next((cell for header, cell in record.items() if header.casefold() == wanted), None)
 
-    rows = []
-    tbody = table.find("tbody")
-    if not tbody:
-        return rows  # Return empty list if no tbody
 
-    for tr in tbody.find_all("tr"):
-        cells = tr.find_all("td")
-        if len(cells) != len(headers):
-            print("Skipping row due to mismatched number of cells.")
-            continue  # Skip rows that don't match header length
-
-        row_data = {}
-        for idx, cell in enumerate(cells):
-            header = headers[idx]
-            row_data[header] = cell.get_text(strip=True)
-        rows.append(row_data)
+def _field_rows(section: Section) -> list[tuple[str, str]]:
+    """The (field name, type name) pairs from the field tables of one section, in page order."""
+    rows: list[tuple[str, str]] = []
+    for table in section.tables:
+        for record in table.records():
+            name_cell = _column(record, "Field Name")
+            type_cell = _column(record, "Type")
+            if name_cell is None or type_cell is None:
+                logger.warning("Skipping a table without Field Name and Type columns under %r", section.title)
+                break
+            field_name = camel_to_snake(name_cell.text)
+            field_type = type_name(type_cell.text)
+            if not field_name or not field_type:
+                logger.warning(
+                    "Skipping field %r of %r: the page gives no name or no type", name_cell.text, section.title
+                )
+                continue
+            rows.append((field_name, field_type))
     return rows
 
 
-def process_type_sections(nodes, udm_schema, category):
-    current_type = None
-    for node in nodes:
-        if node.name == "h3":
-            type_name = node.get_text(strip=True).strip()
-            current_type = camel_to_snake(type_name)
-            print(f"Processing type: {type_name} -> {current_type}")
-        elif node.name == "div" and node.find("table") and current_type:
-            table = node.find("table")
-            fields = parse_table(table)
-            for field in fields:
-                field_name_raw = field.get("Field Name", "").strip()
-                field_name = camel_to_snake(field_name_raw)
-                field_type = field.get("Type", "").strip()
-                print(f"Processing field: {field_name_raw} -> {field_name}, Type: {field_type}")
-
-                if not field_type:
-                    print(f"Skipping field '{field_name}' due to missing type.")
-                    continue  # Skip fields with no type
-
-                if current_type not in udm_schema[category]:
-                    udm_schema[category][current_type] = {}
-
-                # Convert field_type to snake_case if it's a type name
-                if field_type[0].isupper() and "Type:" not in field_type:
-                    field_type_snake = camel_to_snake(field_type)
-                else:
-                    field_type_snake = field_type.lower()
-
-                if "EventType" in field_type or "Enum" in field_type:
-                    # Handle enum reference
-                    enum_name = f"{current_type}.{field_name}"
-                    udm_schema[category][current_type][field_name] = f"@enum:{enum_name}"
-                elif field_type.startswith("Type:"):
-                    subtype_ref = field_type.replace("Type:", "").strip()
-                    subtype_ref = camel_to_snake(subtype_ref)
-                    udm_schema[category][current_type][field_name] = f"@{subtype_ref}"
-                elif field_type_snake in udm_schema["Subtypes"]:
-                    # Reference to another subtype
-                    udm_schema[category][current_type][field_name] = f"@{field_type_snake}"
-                else:
-                    # Standard data type or new subtype
-                    udm_schema[category][current_type][field_name] = field_type_snake
-                    # If field_type is CamelCase and not in standard types, treat it as a subtype
-                    if (
-                        field_type
-                        and field_type[0].isupper()
-                        and field_type_snake not in ["string", "integer", "boolean", "list"]
-                    ):
-                        subtype_name = field_type_snake
-                        if subtype_name not in udm_schema["Subtypes"]:
-                            udm_schema["Subtypes"][subtype_name] = {}
-                            print(f"Added new subtype: {subtype_name}")
-            # You can also capture descriptions if needed
+def _enum_values(table: Table) -> list[str]:
+    values: list[str] = []
+    for record in table.records():
+        cell = _column(record, "Enum Value") or _column(record, "Value")
+        if cell is not None and cell.text:
+            values.append(cell.text)
+    return values
 
 
-def process_enum_sections(nodes, udm_schema):
-    current_enum = None
-    for node in nodes:
-        if node.name == "h3":
-            enum_name_raw = node.get_text(strip=True).strip()
-            current_enum = camel_to_snake(enum_name_raw)
-            print(f"Processing enum: {enum_name_raw} -> {current_enum}")
-            udm_schema["Enums"][current_enum] = []
-        elif node.name == "div" and node.find("table") and current_enum:
-            table = node.find("table")
-            enum_values = parse_enum_table(table)
-            udm_schema["Enums"][current_enum].extend(enum_values)
+def _required_section(sections: list[Section], title: str) -> Section:
+    section = find_section(sections, title, level=2)
+    if section is None:
+        raise SchemaPageError(f"The page has no {title!r} heading")
+    return section
 
 
-def parse_enum_table(table):
-    headers = []
-    header_row = table.find("thead").find("tr")
-    for th in header_row.find_all("th"):
-        headers.append(th.get_text(strip=True))
+def extract_udm_schema(html: str) -> UdmSchema:
+    """Build the schema from the HTML of the UDM field list page.
 
-    enum_values = []
-    tbody = table.find("tbody")
-    if not tbody:
-        return enum_values
+    Raises ``SchemaPageError`` when a section the schema needs is missing or empty, so a
+    change to the page's layout stops the script instead of writing an empty schema.
+    """
+    sections = read_sections(html, tag_text=TAG_TEXT)
+    event_model = _required_section(sections, EVENT_MODEL)
+    for title in (TOP_LEVEL_TYPES, SUBTYPES, ENUMERATED_TYPES):
+        _required_section(sections, title)
 
-    for tr in tbody.find_all("tr"):
-        cells = tr.find_all("td")
-        if len(cells) != len(headers):
-            print("Skipping enum row due to mismatched number of cells.")
-            continue  # Skip rows that don't match header length
+    enums: dict[str, list[str]] = {}
+    for section in sections_under(sections, ENUMERATED_TYPES, level=3):
+        enums[camel_to_snake(section.title)] = [value for table in section.tables for value in _enum_values(table)]
 
-        row_data = {}
-        for idx, cell in enumerate(cells):
-            header = headers[idx]
-            row_data[header] = cell.get_text(strip=True)
-        value = row_data.get("Enum Value") or row_data.get("Value")
-        if value:
-            enum_values.append(value)
-    return enum_values
+    # Every message type on the page, by name, with its (field, type name) rows.
+    message_rows: dict[str, list[tuple[str, str]]] = {}
+    top_level_types: list[str] = []
+    for parent in MESSAGE_TYPE_SECTIONS:
+        for section in sections_under(sections, parent, level=3):
+            name = camel_to_snake(section.title)
+            if name in message_rows or name in enums:
+                raise SchemaPageError(f"The page defines the type {section.title!r} more than once")
+            message_rows[name] = _field_rows(section)
+            if parent == TOP_LEVEL_TYPES:
+                top_level_types.append(name)
+
+    undefined: set[str] = set()
+
+    def type_reference(field_type: str) -> str:
+        name = camel_to_snake(field_type)
+        if name in message_rows:
+            return f"@{name}"
+        if name in enums:
+            return f"@enum:{name}"
+        if not field_type[:1].isupper():
+            # A standard type such as "string" or "google.type.LatLng", written in lower case.
+            return field_type.lower()
+        if field_type not in undefined:
+            undefined.add(field_type)
+            logger.warning("The type %r is used but not defined on the page; writing it as a plain type", field_type)
+        return name
+
+    def fields_of(rows: list[tuple[str, str]]) -> dict[str, str]:
+        return {field_name: type_reference(field_type) for field_name, field_type in rows}
+
+    subtypes = {name: fields_of(rows) for name, rows in message_rows.items()}
+
+    event_rows = _field_rows(event_model)
+    top_level_fields: dict[str, dict[str, str]] = {}
+    for field_name, field_type in event_rows:
+        top_level_fields[field_name] = dict(subtypes.get(camel_to_snake(field_type), {}))
+    for name in top_level_types:
+        top_level_fields[name] = dict(subtypes[name])
+
+    nouns = sorted(field_name for field_name, field_type in event_rows if camel_to_snake(field_type) == NOUN_TYPE)
+
+    problems = []
+    if not event_rows:
+        problems.append(f"no fields in the {EVENT_MODEL!r} table")
+    if not nouns or not top_level_fields.get(NOUN_TYPE):
+        problems.append("no Noun type, or no event fields of that type")
+    if not enums.get(EVENT_TYPE_ENUM):
+        problems.append(f"no values for the {EVENT_TYPE_ENUM!r} enumerated type")
+    if problems:
+        raise SchemaPageError("The page doesn't have the expected tables: " + "; ".join(problems))
+
+    for name in sorted(name for name, fields in subtypes.items() if not fields):
+        logger.warning("The type %r has no fields on the page", name)
+    logger.info(
+        "Read %d top-level fields, %d types and %d enumerated types (%d event types)",
+        len(top_level_fields),
+        len(subtypes),
+        len(enums),
+        len(enums[EVENT_TYPE_ENUM]),
+    )
+    return {
+        "Nouns": nouns,
+        "Enums": enums,
+        "Subtypes": subtypes,
+        "TopLevelFields": top_level_fields,
+        "GroupedFields": add_grouped_fields(),
+    }
 
 
-def save_to_json(data, filename):
-    with open(filename, "w", encoding="utf-8") as json_file:
+def fetch_page(url: str = PAGE_URL) -> str:
+    """Download the page and return its HTML."""
+    logger.info("Downloading %s", url)
+    response = requests.get(url, timeout=60)
+    response.raise_for_status()
+    return response.text
+
+
+def save_to_json(data: UdmSchema, path: pathlib.Path) -> None:
+    with path.open("w", encoding="utf-8") as json_file:
         json.dump(data, json_file, indent=2, ensure_ascii=False)
-    print(f"Data saved to {filename}")
+    logger.info("Saved the schema to %s", path)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0] if __doc__ else None)
+    parser.add_argument("--html", type=pathlib.Path, help="read this saved copy of the page instead of downloading it")
+    parser.add_argument(
+        "--output", type=pathlib.Path, default=DEFAULT_OUTPUT, help="where to write the schema (default: %(default)s)"
+    )
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    try:
+        html = args.html.read_text(encoding="utf-8") if args.html else fetch_page()
+        schema = extract_udm_schema(html)
+        save_to_json(schema, args.output)
+    except (OSError, requests.RequestException, SchemaPageError) as error:
+        logger.error("Could not build the schema: %s", error)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    # Path to the local HTML file
-
-    # Extract schema data
-    udm_schema = extract_udm_schema()
-    output_file = "sigma/pipelines/secops/udm_field_schema.json"
-
-    # Save schema to JSON
-    if udm_schema:
-        save_to_json(udm_schema, output_file)
-    else:
-        print("Could not extract UDM schema from the file.")
+    sys.exit(main())

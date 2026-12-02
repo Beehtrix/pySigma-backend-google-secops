@@ -113,7 +113,17 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   - `validators.py`: UDM field-name checks;
   - `errors.py`: the package's error type.
 - `udm_field_schema.json`: the UDM field schema. `utils/get_field_schema_from_docs.py` generates it from Google's
-  documentation.
+  UDM field list page (`--html FILE` reads a saved copy, `--output FILE` writes elsewhere). It stops without
+  writing anything when the page lacks the sections or tables it expects.
+  - `utils/docs_tables.py` reads the page: each heading, with the tables that follow it up to the next heading,
+    however the tables are nested. It reads the page as a stream of tags rather than an element tree, because the
+    page wraps each table in a paragraph that is never closed and puts stray `</p>` tags inside cells. Other
+    scripts that read Google's documentation pages should use it too. `tests/files/udm_field_list_2024.html` and
+    `udm_field_list_2026.html` are trimmed copies of the page in its old and current layouts.
+  - Before committing a regenerated schema, compare it with the bundled one:
+    `utils/compare_udm_schemas.py OLD NEW` lists every field name, enumerated type or value that one accepts and the
+    other doesn't. It exits with 1 when the new schema rejects anything the old one accepted; explain each such
+    removal in the PR.
 - `utils/compare_conversions.py`: converts a directory of Sigma rules with a base revision and with the working
   directory, and reports every difference (see "Verifying a change").
 
@@ -279,9 +289,8 @@ These apply to all Python code in the repository, including tests and `utils/`.
 - **Logging:** one module-level logger per module, `logger = logging.getLogger(__name__)`. Library code doesn't
   `print`; scripts in `utils/` print only their results to standard output and send progress and warnings through
   their logger.
-  - Existing code doesn't follow this yet: the `sigma/` modules have no loggers, and
-    `utils/get_field_schema_from_docs.py` prints its progress messages. The planned typing change will fix both.
-    Don't copy them as a pattern.
+  - Existing code doesn't follow this yet: the `sigma/` modules have no loggers. The planned typing change will fix
+    that. Don't copy it as a pattern.
 - **Errors:** raise pySigma's own error types, for example `sigma.exceptions.SigmaTransformationError`, rather than
   plain `Exception`. This project deliberately departs from the general rule that project-defined errors subclass
   `RuntimeError`: sigma-cli catches only `SigmaError` and `NotImplementedError` and turns them into a clean message,

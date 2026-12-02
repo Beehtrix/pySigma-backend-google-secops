@@ -1,0 +1,500 @@
+<!-- Trimmed excerpt of https://docs.cloud.google.com/chronicle/docs/reference/udm-field-list as downloaded on 2026-12-02 (page last updated 2026-12-01). Markup is copied as it is; only sections and table rows were left out. Used by tests/test_udm_schema_generator.py. -->
+<h1 id="unified-data-model-field-list" data-text="Unified Data Model field list" tabindex="-1">Unified Data Model field list</h1>
+
+<h2 id="udm_entity_data_model" data-text="UDM Entity data model" tabindex="-1">UDM Entity data model</h2>
+
+<p>The <strong>UDM Entity Data model</strong> represents a state-in-time view of the objects
+within an enterprise, such as users, assets, and organizational resources.
+Unlike the Event Model, which captures point-in-time activities (telemetry),
+the Entity model provides the context necessary for effective threat hunting and
+risk scoring.</p>
+
+<p>By mapping metadata from disparate sources like Active Directory, EDR
+inventories, and CMDBs into a unified structure, developers can programmatically
+correlate &quot;who&quot; or &quot;what&quot; is involved in a security incident. This model is
+essential for building relationship graphs, tracking asset criticality, and
+applying identity-centric security policies across the organization.</p>
+
+<h3 id="entity" data-text="Entity" tabindex="-1">Entity</h3>
+
+<p><a name="backstory.Entity"></a>
+<a name="Entity"></a>
+<a name="Entity"></a>
+An Entity provides additional context about an item in a UDM event. For
+example, a PROCESS_LAUNCH event describes that user &#39;abc@example.corp&#39;
+launched process &#39;shady.exe&#39;.
+The event does not include information that user &#39;abc@example.com&#39; is a
+recently terminated employee who administers a server storing finance data.
+Information stored in one or more Entities can add this additional context.
+<div>
+<devsite-filter sortable="0">
+<table>
+  <thead>
+    <tr>
+    <th>Field Name</th>
+    <th>Type</th>
+    <th>Label</th>
+    <th>Description</th>
+    </tr>
+  </thead>
+<tbody class="list">
+  <tr>
+    <td><a href="/chronicle/docs/unified-data-model/udm-usage#alert-metadata">metadata</a></td>
+    <td> <a href="#EntityMetadata">EntityMetadata</a></td>
+    <td></td>
+    <td>Entity metadata such as timestamp, product, etc.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div></p>
+
+<h2 id="udm_event_data_model" data-text="UDM Event data model" tabindex="-1">UDM Event data model</h2>
+
+<p><a name="backstory.UDM"></a>
+<a name="UDM"></a>
+<a name="UDM"></a>A Unified Data Model event.
+<div>
+<devsite-filter sortable="0">
+<table>
+  <thead>
+    <tr>
+      <th>Field Name</th>
+      <th>Type</th>
+      <th>Label</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+<tbody class="list">
+  <tr>
+    <td><a href="/chronicle/docs/unified-data-model/udm-usage#alert-metadata">metadata</a> </td>
+    <td> <a href="#Metadata">Metadata</a> </td>
+    <td></td>
+    <td>Event metadata such as timestamp, source product, etc.</td>
+  </tr>
+  <tr>
+    <td><a href="/chronicle/docs/unified-data-model/udm-usage#dns-additional">additional</a> </td>
+    <td><a href="https://developers.google.com/protocol-buffers/docs/reference/google.protobuf">google.protobuf.Struct</a> </td>
+    <td></td>
+    <td>Any important vendor-specific event data that cannot be adequately
+represented within the formal sections of the UDM model.</td>
+  </tr>
+  <tr>
+    <td>principal </td>
+    <td> <a href="#Noun">Noun</a> </td>
+    <td></td>
+    <td>Represents the acting entity that originates the activity
+described in the event. The principal must include at least one machine
+detail (hostname, MACs, IPs, port, product-specific identifiers like an
+EDR asset ID) or user detail (for example, username), and optionally
+include process details. It must NOT include any of the following fields:
+email, files, registry keys or values.</td>
+  </tr>
+  <tr>
+    <td>src </td>
+    <td> <a href="#Noun">Noun</a> </td>
+    <td></td>
+    <td>Represents a source entity being acted upon by the participant along with
+the device or process context for the source object (the machine where the</p>
+
+<p>source object resides). For example, if user U copies file A on machine X
+to file B on machine Y, both file A and machine X would be specified in the</p>
+
+<p>src portion of the UDM event.</td>
+  </tr>
+  <tr>
+    <td><a href="/chronicle/docs/unified-data-model/udm-usage#securityresult-about">about</a> </td>
+    <td> <a href="#Noun">Noun</a> </td>
+    <td>repeated</td>
+    <td>Represents entities referenced by the event that are not otherwise
+described in principal, src, target, intermediary or observer. For example,
+it could be used to track email file attachments, domains/URLs/IPs embedded
+within an email body, and DLLs that are loaded during a PROCESS_LAUNCH
+event.</td>
+  </tr>
+  <tr>
+    <td>security_result </td>
+    <td> <a href="#SecurityResult">SecurityResult</a> </td>
+    <td>repeated</td>
+    <td>A list of security results.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div></p>
+
+<h2 id="event_top_level_types" data-text="Event top level types" tabindex="-1">Event top level types</h2>
+
+<h3 id="metadata" data-text="Metadata" tabindex="-1">Metadata</h3>
+
+<p><a name="backstory.Metadata"></a>
+<a name="Metadata"></a>
+<a name="Metadata"></a>General information associated with a UDM event.
+<div>
+<devsite-filter sortable="0">
+<table>
+  <thead>
+    <tr>
+    <th>Field Name</th>
+    <th>Type</th>
+    <th>Label</th>
+    <th>Description</th>
+    </tr>
+  </thead>
+<tbody class="list">
+  <tr>
+    <td><a href="/chronicle/docs/unified-data-model/udm-usage#dns-id">id</a></td>
+    <td> <a href="#bytes">bytes</a></td>
+    <td></td>
+    <td>ID of the UDM event. Can be used for raw and normalized event retrieval.</td>
+  </tr>
+  <tr>
+    <td><a href="/chronicle/docs/unified-data-model/udm-usage#Metadata_event_type">event_type</a></td>
+    <td> <a href="#Metadata.EventType">Metadata.EventType</a><br>(Enumerated list)</td>
+    <td></td>
+    <td>The event type.
+If an event has multiple possible types, this specifies the most specific
+type.</td>
+  </tr>
+  <tr>
+    <td>base_labels</td>
+    <td> <a href="#DataAccessLabels">DataAccessLabels</a></td>
+    <td></td>
+    <td>Data access labels on the base event.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div></p>
+
+<h3 id="noun" data-text="Noun" tabindex="-1">Noun</h3>
+
+<p><a name="backstory.Noun"></a>
+<a name="Noun"></a>
+<a name="Noun"></a>The Noun type is used to represent the different entities in an event:
+principal, src, target, observer, intermediary, and about. It stores
+attributes known about the entity. For example, if the entity is a device
+with multiple IP or MAC addresses, it stores the IP and MAC addresses that
+are relevant to the event.
+<div>
+<devsite-filter sortable="0">
+<table>
+  <thead>
+    <tr>
+    <th>Field Name</th>
+    <th>Type</th>
+    <th>Label</th>
+    <th>Description</th>
+    </tr>
+  </thead>
+<tbody class="list">
+  <tr>
+    <td><a href="/chronicle/docs/unified-data-model/udm-usage#noun-hostname">hostname</a></td>
+    <td> <a href="#string">string</a></td>
+    <td></td>
+    <td>Client hostname or domain name field.
+Hostname also doubles as the domain for remote entities.
+This field can be used as an entity indicator for asset entities.</td>
+  </tr>
+  <tr>
+    <td><a href="/chronicle/docs/unified-data-model/udm-usage#noun-process">process</a></td>
+    <td> <a href="#Process">Process</a></td>
+    <td></td>
+    <td>Information about the process.</td>
+  </tr>
+  <tr>
+    <td><a href="/chronicle/docs/unified-data-model/udm-usage#dhcp-file">file</a></td>
+    <td> <a href="#File">File</a></td>
+    <td></td>
+    <td>Information about the file.</td>
+  </tr>
+  <tr>
+    <td><a href="/chronicle/docs/unified-data-model/udm-usage#noun-registry">registry</a></td>
+    <td> <a href="#Registry">Registry</a></td>
+    <td></td>
+    <td>Registry information.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div></p>
+
+<h3 id="securityresult" data-text="SecurityResult" tabindex="-1">SecurityResult</h3>
+
+<p><a name="backstory.SecurityResult"></a>
+<a name="SecurityResult"></a>
+<a name="SecurityResult"></a>
+Security related metadata for the event. A security result might be something
+like &quot;virus detected and quarantined,&quot; &quot;malicious connection blocked,&quot; or
+&quot;sensitive data included in document foo.doc.&quot; Each security result, of which
+there may be more than one, may either pertain to the whole event, or to a</p>
+
+<p>specific object or device referenced in the event (e.g. a malicious file
+that was detected, or a sensitive document sent as an email attachment). For</p>
+
+<p>security results that apply to a particular object referenced in the event,
+the security_results message MUST contain details about the implicated object
+(such as process, user, IP, domain, URL, IP, or email address) in the about
+field. For security results that apply to the entire event (e.g. SPAM found
+in this email), the about field must remain empty.
+<div>
+<devsite-filter sortable="0">
+<table>
+  <thead>
+    <tr>
+    <th>Field Name</th>
+    <th>Type</th>
+    <th>Label</th>
+    <th>Description</th>
+    </tr>
+  </thead>
+<tbody class="list">
+  <tr>
+    <td><a href="/chronicle/docs/unified-data-model/udm-usage#securityresult-about">about</a></td>
+    <td> <a href="#Noun">Noun</a></td>
+    <td></td>
+    <td>If the security result is about a specific entity (Noun), add it here.
+This field is not populated when the SecurityResult appears in a detection.</td>
+  </tr>
+  <tr>
+    <td><a href="/chronicle/docs/unified-data-model/udm-usage#securityresult-severity">severity</a></td>
+    <td> <a href="#SecurityResult.ProductSeverity">SecurityResult.ProductSeverity</a><br>(Enumerated list)</td>
+    <td></td>
+    <td>The severity of the result.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div></p>
+
+<h2 id="event_subtypes" data-text="Event subtypes" tabindex="-1">Event subtypes</h2>
+
+<h3 id="file" data-text="File" tabindex="-1">File</h3>
+
+<p><a name="backstory.File"></a>
+<a name="File"></a>
+<a name="File"></a>Information about a file.
+<div>
+<devsite-filter sortable="0">
+<table>
+  <thead>
+    <tr>
+    <th>Field Name</th>
+    <th>Type</th>
+    <th>Label</th>
+    <th>Description</th>
+    </tr>
+  </thead>
+<tbody class="list">
+  <tr>
+    <td><a href="/chronicle/docs/unified-data-model/udm-usage#file-sha256">sha256</a></td>
+    <td> <a href="#string">string</a></td>
+    <td></td>
+    <td>The SHA256 hash of the file, as a hex-encoded string.
+This field can be used as an entity indicator for file entities.</td>
+  </tr>
+  <tr>
+    <td><a href="/chronicle/docs/unified-data-model/udm-usage#file-full-path">full_path</a></td>
+    <td> <a href="#string">string</a></td>
+    <td></td>
+    <td>The full path identifying the location of the file on the system.
+This field can be used as an entity indicator for file entities.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div></p>
+
+<h3 id="process" data-text="Process" tabindex="-1">Process</h3>
+
+<p><a name="backstory.Process"></a>
+<a name="Process"></a>
+<a name="Process"></a>Information about a process.
+<div>
+<devsite-filter sortable="0">
+<table>
+  <thead>
+    <tr>
+    <th>Field Name</th>
+    <th>Type</th>
+    <th>Label</th>
+    <th>Description</th>
+    </tr>
+  </thead>
+<tbody class="list">
+  <tr>
+    <td><a href="/chronicle/docs/unified-data-model/udm-usage#process-pid">pid</a></td>
+    <td> <a href="#string">string</a></td>
+    <td></td>
+    <td>The process ID.
+This field can be used as an entity indicator for process entities.</td>
+  </tr>
+  <tr>
+    <td><a href="/chronicle/docs/unified-data-model/udm-usage#process-parent-process">parent_process</a></td>
+    <td> <a href="#Process">Process</a></td>
+    <td></td>
+    <td>Information about the parent process.</td>
+  </tr>
+  <tr>
+    <td><a href="/chronicle/docs/unified-data-model/udm-usage#dhcp-file">file</a></td>
+    <td> <a href="#File">File</a></td>
+    <td></td>
+    <td>Information about the file in use by the process.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div></p>
+
+<h3 id="registry" data-text="Registry" tabindex="-1">Registry</h3>
+
+<p><a name="backstory.Registry"></a>
+<a name="Registry"></a>
+<a name="Registry"></a>
+Information about a registry key or value.
+<div>
+<devsite-filter sortable="0">
+<table>
+  <thead>
+    <tr>
+    <th>Field Name</th>
+    <th>Type</th>
+    <th>Label</th>
+    <th>Description</th>
+    </tr>
+  </thead>
+<tbody class="list">
+  <tr>
+    <td><a href="/chronicle/docs/unified-data-model/udm-usage#registry-registry-key">registry<em>key</a></td>
+    <td> <a href="#string">string</a></td>
+    <td></td>
+    <td>Registry key associated with an application or system component
+(e.g., HKEY</em>, HKCU\Environment...).</td>
+  </tr>
+  <tr>
+    <td><a href="/chronicle/docs/unified-data-model/udm-usage#registry-registry-value-name">registry_value_name</a></td>
+    <td> <a href="#string">string</a></td>
+    <td></td>
+    <td>Name of the registry value associated with an application or system
+component (e.g. TEMP).</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div></p>
+
+<h2 id="data_access_fields" data-text="Data access fields" tabindex="-1">Data access fields</h2>
+
+<h3 id="dataaccesslabels" data-text="DataAccessLabels" tabindex="-1">DataAccessLabels</h3>
+
+<p><a name="backstory.DataAccessLabels"></a>
+<a name="DataAccessLabels"></a>
+<a name="DataAccessLabels"></a><div>
+<devsite-filter sortable="0">
+<table>
+  <thead>
+    <tr>
+    <th>Field Name</th>
+    <th>Type</th>
+    <th>Label</th>
+    <th>Description</th>
+    </tr>
+  </thead>
+<tbody class="list">
+  <tr>
+    <td>log_types</td>
+    <td> <a href="#string">string</a></td>
+    <td>repeated</td>
+    <td>All the LogType labels.</td>
+  </tr>
+  <tr>
+    <td>namespaces</td>
+    <td> <a href="#string">string</a></td>
+    <td>repeated</td>
+    <td>All the namespaces.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div></p>
+
+<h2 id="event_enumerated_types" data-text="Event enumerated types" tabindex="-1">Event enumerated types</h2>
+
+<h3 id="metadataeventtype" data-text="Metadata.EventType" tabindex="-1">Metadata.EventType</h3>
+
+<p><a name="backstory.Metadata.EventType"></a>
+<a name="Metadata.EventType"></a>
+<a name="EventType"></a>An event type.
+Choose event type not based on the product that generated the event but the
+one that logged the event itself. So, for example, an antivirus (AV)</p>
+
+<p>scanning email on a client would generate an SMTP_PROXY event, not an AV
+event. A DLP device scanning a web upload would generate an HTTP_PROXY
+event and not a DLP or process activity event. Note: In the case of a
+HTTP_PROXY event, you might also include process details if this occurred
+on an endpoint. That would be optional, but there are a certain set of
+required fields and banned fields due to its status as an HTTP_PROXY event.
+<div>
+<devsite-filter sortable="0">
+<table>
+<thead>
+  <tr>
+    <th>Enum Value</th>
+    <th>Enum Number</th>
+    <th>Description</th>
+  </tr>
+</thead>
+<tbody class="list">
+  <tr>
+    <td>PROCESS_LAUNCH </td>
+    <td>10001</td>
+    <td>Process launch.</td>
+  </tr>
+  <tr>
+    <td>ENTITY_RISK_CHANGE </td>
+    <td>26000</td>
+    <td>An update to an entity risk score. This event type is restricted to
+events published by Google Security Operations Risk Analytics.</td>
+  </tr>
+  <tr>
+    <td>TRIAGE_AGENT_UPDATE_INVESTIGATION </td>
+    <td>27000</td>
+    <td>Triage Agent has investigated the finding.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div></p>
+
+<h3 id="securityresultproductseverity" data-text="SecurityResult.ProductSeverity" tabindex="-1">SecurityResult.ProductSeverity</h3>
+
+<p><a name="backstory.SecurityResult.ProductSeverity"></a>
+<a name="SecurityResult.ProductSeverity"></a>
+<a name="ProductSeverity"></a>
+Defined by the product
+<div>
+<devsite-filter sortable="0">
+<table>
+<thead>
+  <tr>
+    <th>Enum Value</th>
+    <th>Enum Number</th>
+    <th>Description</th>
+  </tr>
+</thead>
+<tbody class="list">
+  <tr>
+    <td>LOW </td>
+    <td>200</td>
+    <td>Low-severity malicious result.</td>
+  </tr>
+  <tr>
+    <td>HIGH </td>
+    <td>400</td>
+    <td>High-severity malicious result.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div></p>
+
