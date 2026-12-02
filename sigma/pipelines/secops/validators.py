@@ -30,25 +30,24 @@ def is_valid_udm_field(field_path: str, udm_schema: dict) -> bool:
     else:
         return False
 
+    # Every remaining part must name a field at the current level. A field whose type
+    # has no fields of its own (a string, a number, an enum, a timestamp) ends the
+    # path: any part after it makes the whole name invalid. The whole name must be
+    # checked, because the backend writes field names into the query as they are.
     for part in parts:
-        if isinstance(current_level, dict) and part in current_level:
-            field_type = current_level[part]
-            if isinstance(field_type, str):
-                if field_type.startswith("@enum:"):
-                    return True
-                elif field_type.startswith("@"):
-                    subtype_name = field_type[1:]
-                    current_level = udm_schema["Subtypes"].get(subtype_name, {})
-                else:
-                    # Standard data type or subtype
-                    if field_type in ["string", "integer", "boolean", "list"]:
-                        return True
-                    else:
-                        current_level = udm_schema["Subtypes"].get(field_type, {})
-            elif isinstance(field_type, dict):
-                current_level = field_type
+        if current_level is None or part not in current_level:
+            return False
+        field_type = current_level[part]
+        if isinstance(field_type, dict):
+            # Fields listed inline in the schema.
+            current_level = field_type
+        elif isinstance(field_type, str):
+            if field_type.startswith("@enum:"):
+                current_level = None
             else:
-                return False
+                # A message type, written "@name" or "name", has its fields in
+                # "Subtypes". Primitive types such as "string" have no entry there.
+                current_level = udm_schema["Subtypes"].get(field_type.removeprefix("@"))
         else:
             return False
     return True
