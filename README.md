@@ -125,37 +125,51 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
 
 ### Installing into an existing environment
 
-If the environment has AttackIQ's `pysigma-backend-secops`, uninstall it before doing anything else:
+The install command upgrades the environment's sigma-cli and pySigma, or adds them, which can break other pySigma
+backends installed there. First save the list of installed packages, so you can undo the install:
+
+```bash
+pip freeze > before.txt
+```
+
+If the environment has AttackIQ's `pysigma-backend-secops`, uninstall it next. The two packages contain the same
+files, so uninstalling the old one after installing this one deletes this package's files too:
 
 ```bash
 pip uninstall pysigma-backend-secops
 ```
 
-The two packages contain the same files, so uninstalling the old one after installing this one deletes this
-package's files too. If that already happened, restore them with:
+Then install:
 
 ```bash
-pip install --force-reinstall --no-deps pysigma-backend-google-secops
-```
-
-The backend is still selected with `-t secops` in sigma-cli.
-
-The install command upgrades the environment's sigma-cli and pySigma, or adds them. pip may print a
-dependency-conflict error; the install still completes. Afterwards, `pip check` lists any other pySigma backend in
-the environment that needs an older pySigma. That backend and this one need separate environments.
-
-Save the list of installed packages before installing, so you can undo it:
-
-```bash
-pip freeze > before.txt
 pip install --upgrade sigma-cli pysigma-backend-google-secops
 ```
 
-To undo, uninstall this package (and sigma-cli, if `before.txt` doesn't list it), then reinstall the saved versions:
+pip may print a dependency-conflict error; the install still completes. Afterwards, `pip check` lists any other
+pySigma backend in the environment that needs an older pySigma. That backend and this one need separate
+environments. The backend is still selected with `-t secops` in sigma-cli.
+
+To undo, uninstall this package (and sigma-cli, if `before.txt` doesn't list it), then reinstall the saved versions.
+This also brings back AttackIQ's package if you had it. Dependencies the install added stay installed, which is
+harmless.
 
 ```bash
 pip uninstall pysigma-backend-google-secops
 pip install -r before.txt
+```
+
+If you installed without saving `before.txt`, uninstall this package and sigma-cli, then reinstall sigma-cli
+together with your other backends, so pip picks versions that work with them. For example:
+
+```bash
+pip uninstall pysigma-backend-google-secops sigma-cli
+pip install sigma-cli pysigma-backend-elasticsearch
+```
+
+If you uninstalled AttackIQ's package after installing this one, restore this package's files with:
+
+```bash
+pip install --force-reinstall --no-deps pysigma-backend-google-secops
 ```
 
 ### 🖥️ sigma-cli
