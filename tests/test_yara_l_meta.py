@@ -136,6 +136,19 @@ def test_hostile_meta_value_is_escaped(fields, collect_errors, meta_lines, raw, 
     assert output == _expected(name, [line.replace("{v}", written) for line in meta_lines])
 
 
+# pySigma turns a date it can't parse into None, so text can only reach the date field when a
+# caller assigns it to a parsed rule. setattr keeps the type checker from rejecting the string.
+DATE = "date"
+
+
+@pytest.mark.parametrize(("raw", "written", "name_as_title"), HOSTILE)
+def test_hostile_date_set_after_parsing_is_escaped(raw, written, name_as_title):
+    """#44: the date is written through the same writer as every other meta value."""
+    collection = _parse()
+    setattr(collection.rules[0], DATE, raw)
+    assert _convert(collection) == _expected("hostile_meta", ['    title = "Hostile meta"', f'    date = "{written}"'])
+
+
 # Every hostile text above, in one string.
 COMBINED = "".join(raw for _, raw, _, _ in HOSTILE_CASES)
 
@@ -214,20 +227,19 @@ def test_meta_block_checker_accepts_escapes():
 def test_hostile_text_in_every_meta_field_round_trips():
     """#44: with hostile text in every field at once, the meta block parses as exactly the
     expected keys, in order, and each value reads back as the rule's own text."""
-    output = _convert(
-        _parse(
-            collect_errors=True,
-            title=COMBINED,
-            id=COMBINED,
-            description=COMBINED,
-            author=COMBINED,
-            references=[COMBINED, "b"],
-            date="2024-01-02",
-            tags=["x." + COMBINED, "y.z"],
-            level=COMBINED,
-            falsepositives=[COMBINED, "c"],
-        )
+    collection = _parse(
+        collect_errors=True,
+        title=COMBINED,
+        id=COMBINED,
+        description=COMBINED,
+        author=COMBINED,
+        references=[COMBINED, "b"],
+        tags=["x." + COMBINED, "y.z"],
+        level=COMBINED,
+        falsepositives=[COMBINED, "c"],
     )
+    setattr(collection.rules[0], DATE, COMBINED)
+    output = _convert(collection)
     m = _OUTPUT.fullmatch(output)
     assert m is not None, output
     assert _meta_block(m.group("meta")) == [
@@ -236,7 +248,7 @@ def test_hostile_text_in_every_meta_field_round_trips():
         ("description", COMBINED),
         ("author", COMBINED),
         ("reference", COMBINED + ", b"),
-        ("date", "2024-01-02"),
+        ("date", COMBINED),
         ("tags", "x." + COMBINED + ", y.z"),
         ("severity", COMBINED),
         ("falsepositives", COMBINED + ", c"),
@@ -245,13 +257,13 @@ def test_hostile_text_in_every_meta_field_round_trips():
 
 
 LINE_BREAK_ERROR = (
-    "Value {value!r} contains the line break character U+{code_point},"
+    "Meta value for {key!r} {value!r} contains the line break character U+{code_point},"
     " which the SecOps backend can't write into a query"
 )
 
 
-@pytest.mark.parametrize("field", ["id", "level"])
-def test_id_and_level_with_line_break_are_rejected(field, tmp_path):
+@pytest.mark.parametrize(("field", "key"), [("id", "id"), ("level", "severity")])
+def test_id_and_level_with_line_break_are_rejected(field, key, tmp_path):
     """#44: pySigma doesn't check id or level when a rule is parsed with collect_errors=True,
     so these can carry a quote and a line break. This is the reproduction from the issue."""
     source = SigmaRuleLocation(tmp_path / "rule.yml")
@@ -265,7 +277,7 @@ def test_id_and_level_with_line_break_are_rejected(field, tmp_path):
     )
     with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
         _convert(collection)
-    assert excinfo.value.args == (LINE_BREAK_ERROR.format(value='abc\\" x\ny', code_point="000A"),)
+    assert excinfo.value.args == (LINE_BREAK_ERROR.format(key=key, value='abc\\" x\ny', code_point="000A"),)
     assert excinfo.value.source == source
 
 
@@ -290,33 +302,86 @@ def test_line_break_cases_are_line_break_chars():
     assert {case.values[0] for case in LINE_BREAKS} == expected == LINE_BREAK_CHARS
 
 
+# Each field set on a parsed rule: the rule attribute, the meta key, how the text is stored, and
+# how it reads in the meta value. setattr lets id, date and level hold text, as a caller can make
+# them do.
+ASSIGNED_FIELDS = [
+    pytest.param("title", "title", lambda t: t, "{t}", id="title"),
+    pytest.param("id", "id", lambda t: t, "{t}", id="id"),
+    pytest.param("description", "description", lambda t: t, "{t}", id="description"),
+    pytest.param("author", "author", lambda t: t, "{t}", id="author"),
+    pytest.param("references", "reference", lambda t: ["r", t], "r, {t}", id="reference"),
+    pytest.param("date", "date", lambda t: t, "{t}", id="date"),
+    pytest.param("tags", "tags", lambda t: [SigmaRuleTag("x", t)], "x.{t}", id="tag"),
+    pytest.param("level", "severity", lambda t: t, "{t}", id="level"),
+    pytest.param("falsepositives", "falsepositives", lambda t: [t, "f"], "{t}, f", id="falsepositive"),
+]
+
+
 @pytest.mark.parametrize(("line_break", "code_point"), LINE_BREAKS)
-@pytest.mark.parametrize("field", ["title", "description", "author", "reference", "tag", "falsepositive"])
-def test_line_break_set_after_parsing_is_rejected(field, line_break, code_point, tmp_path):
-    """#44: pySigma removes some line breaks when it parses a rule, but a field set on the rule
-    object afterwards isn't cleaned, so the writer rejects line breaks itself."""
+@pytest.mark.parametrize(("attribute", "key", "stored", "shown"), ASSIGNED_FIELDS)
+def test_line_break_set_after_parsing_is_rejected(attribute, key, stored, shown, line_break, code_point, tmp_path):
+    """#44: pySigma removes line breaks from most fields when it parses a rule, but not from id or
+    level, and a field set on the rule object afterwards isn't cleaned, so the writer rejects
+    line breaks itself. The message names the meta key."""
     collection = _parse()
     rule = collection.rules[0]
     source = SigmaRuleLocation(tmp_path / "rule.yml")
     rule.source = source
     text = f"a{line_break}b"
-    if field == "title":
-        rule.title = text
-    elif field == "description":
-        rule.description = text
-    elif field == "author":
-        rule.author = text
-    elif field == "reference":
-        rule.references = [text]
-    elif field == "tag":
-        rule.tags = [SigmaRuleTag("x", text)]
-        text = "x." + text
-    else:
-        rule.falsepositives = [text]
+    setattr(rule, attribute, stored(text))
     with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
         _convert(collection)
-    assert excinfo.value.args == (LINE_BREAK_ERROR.format(value=text, code_point=code_point),)
+    value = shown.replace("{t}", text)
+    assert excinfo.value.args == (LINE_BREAK_ERROR.format(key=key, value=value, code_point=code_point),)
     assert excinfo.value.source == source
+
+
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        pytest.param({"references": 5}, "Rule field 'references' must be a list, not int", id="references-number"),
+        pytest.param({"references": 'ab"c'}, "Rule field 'references' must be a list, not str", id="references-string"),
+        pytest.param(
+            {"falsepositives": "x"}, "Rule field 'falsepositives' must be a list, not str", id="falsepositives-string"
+        ),
+        pytest.param(
+            {"falsepositives": {"a": 1}},
+            "Rule field 'falsepositives' must be a list, not dict",
+            id="falsepositives-mapping",
+        ),
+    ],
+)
+def test_list_field_that_is_not_a_list_is_rejected(fields, message, tmp_path):
+    """pySigma keeps these values when a rule is parsed with collect_errors=True. A string used to
+    be split into its characters, and a number raised TypeError."""
+    source = SigmaRuleLocation(tmp_path / "rule.yml")
+    collection = SigmaCollection.from_dicts([_rule_dict(**fields)], collect_errors=True, source=source)
+    with pytest.raises(SigmaTransformationError) as excinfo:
+        _convert(collection)
+    assert excinfo.value.args == (message,)
+    assert excinfo.value.source == source
+
+
+@pytest.mark.parametrize(
+    ("attribute", "value", "message"),
+    [
+        pytest.param("tags", "x.y", "Rule field 'tags' must be a list, not str", id="tags-string"),
+        pytest.param("references", None, "Rule field 'references' must be a list, not NoneType", id="references-none"),
+    ],
+)
+def test_list_field_assigned_a_non_list_is_rejected(attribute, value, message):
+    collection = _parse()
+    setattr(collection.rules[0], attribute, value)
+    with pytest.raises(SigmaTransformationError) as excinfo:
+        _convert(collection)
+    assert excinfo.value.args == (message,)
+
+
+def test_list_field_may_be_a_tuple():
+    collection = _parse()
+    setattr(collection.rules[0], "references", ("a", "b"))  # noqa: B010 - a tuple isn't the declared type
+    assert _convert(collection) == _expected("hostile_meta", ['    title = "Hostile meta"', '    reference = "a, b"'])
 
 
 # Each case: the title, the rule name, and the title as written in the meta block.
@@ -344,6 +409,9 @@ RULE_NAMES = [
     pytest.param("-- Hello, World! --", "hello_world", "-- Hello, World! --", id="punctuation-at-both-ends"),
     pytest.param("_a_ __b__", "a____b", "_a_ __b__", id="underscores-kept-inside"),
     pytest.param("", "sigma_", "", id="empty"),
+    pytest.param("a/b", "a_b", "a/b", id="collides-slash"),
+    pytest.param("a b", "a_b", "a b", id="collides-space"),
+    pytest.param("A-B", "a_b", "A-B", id="collides-hyphen"),
     pytest.param("word " * 51 + "w", "word_" * 51 + "w", "word " * 51 + "w", id="256-characters"),
 ]
 
@@ -415,9 +483,17 @@ def test_quoted_string(text, written):
 
 @pytest.mark.parametrize(("line_break", "code_point"), LINE_BREAKS)
 def test_quoted_string_rejects_line_breaks(line_break, code_point, tmp_path):
-    """The message shows the escaped text, as the backend's value errors always have."""
+    """The message shows the escaped text, as the backend's value errors always have, and
+    starts with "Value" unless the caller gives another label."""
     source = SigmaRuleLocation(tmp_path / "rule.yml")
+    written = '\\"' + line_break
     with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
-        quoted_string(f'"{line_break}', source)
-    assert excinfo.value.args == (LINE_BREAK_ERROR.format(value=f'\\"{line_break}', code_point=code_point),)
+        quoted_string('"' + line_break, source)
+    assert excinfo.value.args == (
+        f"Value {written!r} contains the line break character U+{code_point},"
+        " which the SecOps backend can't write into a query",
+    )
     assert excinfo.value.source == source
+    with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
+        quoted_string('"' + line_break, source, "Meta value for 'k'")
+    assert excinfo.value.args == (LINE_BREAK_ERROR.format(key="k", value=written, code_point=code_point),)

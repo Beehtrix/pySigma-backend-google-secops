@@ -356,10 +356,11 @@ def test_secops_yara_l_output_format(secops_backend: SecOpsBackend):
         ),
         output_format="yara_l",
     )
-    assert "rule sigma_test {" in output[0]
-    assert "meta:" in output[0]
-    assert "events:" in output[0]
-    assert "condition:" in output[0]
+    assert output == [
+        '\nrule sigma_test {\n  meta:\n    title = "Test"\n\n  events:\n'
+        '    $event1.target.process.command_line = "valueA" nocase AND $event1.target.user.userid = "valueB" nocase\n\n'
+        "  condition:\n    $event1\n}\n    "
+    ]
 
 
 def test_secops_or_grouping_regex_escaping(secops_backend: SecOpsBackend):

@@ -9,9 +9,11 @@ from sigma.rule import SigmaRule
 _EVENT_TYPE_NAME = re.compile(r"[A-Z0-9_]+")
 
 # Characters a YARA-L rule name is built from. Google's YARA-L documentation gives no character
-# set for rule names, only examples such as "rule DailyFailedLoginAttempts"
-# (https://docs.cloud.google.com/chronicle/docs/yara-l/getting-started), so the name is limited
-# to lower-case ASCII letters, digits and underscores, starting with a letter or underscore.
+# set for rule names, only examples such as "rule failed_logins_from_new_location {"
+# (https://docs.cloud.google.com/chronicle/docs/yara-l/meta-syntax) and
+# "rule DailyFailedLoginAttempts" (https://docs.cloud.google.com/chronicle/docs/yara-l/getting-started),
+# so the name is limited to lower-case ASCII letters, digits and underscores, starting with a
+# letter or underscore.
 _RULE_NAME_OTHER_CHARS = re.compile(r"[^a-z0-9_]+")
 _RULE_NAME_PREFIX = "sigma_"
 
@@ -74,16 +76,19 @@ class YaraLPostprocessingTransformation(QueryPostprocessingTransformation):
             meta.append(("description", rule.description))
         if rule.author:
             meta.append(("author", rule.author))
-        if rule.references:
-            meta.append(("reference", ", ".join(str(item) for item in rule.references)))
+        references = self._list_field(rule, "references")
+        if references:
+            meta.append(("reference", ", ".join(str(item) for item in references)))
         if rule.date:
             meta.append(("date", rule.date))
-        if rule.tags:
-            meta.append(("tags", ", ".join(str(tag) for tag in rule.tags)))
+        tags = self._list_field(rule, "tags")
+        if tags:
+            meta.append(("tags", ", ".join(str(tag) for tag in tags)))
         if rule.level:
             meta.append(("severity", rule.level))
-        if rule.falsepositives:
-            meta.append(("falsepositives", ", ".join(str(item) for item in rule.falsepositives)))
+        falsepositives = self._list_field(rule, "falsepositives")
+        if falsepositives:
+            meta.append(("falsepositives", ", ".join(str(item) for item in falsepositives)))
 
         meta_block = "\n".join(self._meta_line(key, value, rule.source) for key, value in meta)
 
@@ -109,7 +114,23 @@ rule {name} {{
         written with str() as one double-quoted string, escaped by quoted_string, which also
         rejects line breaks. The keys are fixed names chosen by this class.
         """
-        return f"    {key} = {quoted_string(str(value), source)}"
+        label = f"Meta value for {key!r}"
+        return f"    {key} = {quoted_string(str(value), source, label)}"
+
+    @staticmethod
+    def _list_field(rule: SigmaRule, name: str) -> list[object] | tuple[object, ...]:
+        """Return a list field of the rule (references, tags or falsepositives), or raise if it isn't a list.
+
+        pySigma keeps a value that isn't a list when a rule is parsed with collect_errors=True, and a
+        caller can assign one. Joining a string would split it into its characters, and joining a
+        number raises TypeError, so anything but a list or tuple is rejected.
+        """
+        value: object = getattr(rule, name)
+        if not isinstance(value, list | tuple):
+            raise SigmaTransformationError(
+                f"Rule field {name!r} must be a list, not {type(value).__name__}", source=rule.source
+            )
+        return value
 
     @staticmethod
     def _rule_name(title: object, source: SigmaRuleLocation | None) -> str:

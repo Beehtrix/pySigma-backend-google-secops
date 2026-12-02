@@ -137,8 +137,10 @@ third. Read the detail page, not only an overview, because overviews leave out e
     [meta section](https://docs.cloud.google.com/chronicle/docs/yara-l/meta-syntax).
   - Where the documentation doesn't answer a question, say so and treat the behaviour as unverified rather than
     guessing. Known open questions: whether YARA-L accepts `!=` with a `/regex/` literal; which characters a rule
-    name may contain and how long it may be (the backend writes only lower-case ASCII letters, digits and `_`,
-    starting with a letter or `_`, and whether SecOps requires or accepts exactly that is untested); whether the
+    name may contain and how long it may be (Google's examples are `rule failed_logins_from_new_location {` on the
+    meta section page and `rule DailyFailedLoginAttempts` on the getting-started page; the backend writes only
+    lower-case ASCII letters, digits and `_`, starting with a letter or `_`, and whether SecOps requires or accepts
+    exactly that is untested); what SecOps does with two rules of the same name; whether the
     `\"` and `\\` escapes work inside `meta:` strings; and whether `//` inside a quoted string is read as a comment.
     Only a test on a SecOps tenant settles them.
 - **Sigma** (the input format): the [Sigma specification](https://github.com/SigmaHQ/sigma-specification), in
@@ -466,15 +468,18 @@ These rules come from bugs that reviews found in this package.
   ([#31](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/31)).
 - **YARA-L rule names and `meta:` values** (`YaraLPostprocessingTransformation` in `postprocessing.py`):
   - `_meta_line` is the only code that writes a `meta:` value. It writes `str()` of the value through
-    `quoted_string`, so `\` and `"` are escaped and a line break raises `SigmaFeatureNotSupportedByBackendError`.
-    List fields (references, tags, false positives) are joined with `", "` first. The keys are fixed names.
+    `quoted_string`, so `\` and `"` are escaped and a line break raises `SigmaFeatureNotSupportedByBackendError`
+    naming the meta key. List fields (references, tags, false positives) are joined with `", "` first; a value that
+    isn't a list or tuple raises `SigmaTransformationError`. The keys are fixed names.
   - `_rule_name` builds the rule name from the title: lower-cased, each run of characters other than ASCII letters,
     digits and `_` replaced by one `_`, and `_` removed from both ends. It adds `sigma_` in front when the result is
     empty, starts with a digit or has no `_` (a one-word name could be a YARA-L keyword). The name always matches
-    `[a-z_][a-z0-9_]*`. A title that isn't a string raises `SigmaTransformationError`.
+    `[a-z_][a-z0-9_]*`. A title that isn't a string raises `SigmaTransformationError`. Different titles can give the
+    same name (`a/b`, `a b` and `A-B` all give `a_b`); nothing makes names unique.
   - Not yet confirmed on a SecOps tenant: whether `\"` and `\\` work inside `meta:` strings (Google documents them
     for quoted strings in search and expressions, but the meta section page doesn't mention escapes), whether `//`
-    inside a quoted string is read as a comment, and the characters and length a rule name may have.
+    inside a quoted string is read as a comment, the characters and length a rule name may have, and what SecOps
+    does with two rules of the same name.
 
 ### Earlier advisories
 

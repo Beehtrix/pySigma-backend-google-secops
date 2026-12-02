@@ -98,7 +98,8 @@ by AttackIQ as `pysigma-backend-secops`.
   Every `meta:` value is now written by one helper, which puts a backslash before each `\` and `"`
   (`"Detects \"svchost\" renamed"`, and `C:\Users` becomes `C:\\Users`). This also covers `id` and `level`,
   which pySigma doesn't check when a rule is parsed with `collect_errors=True`. A value containing a line break (any
-  character in the list above) now raises `SigmaFeatureNotSupportedByBackendError`. pySigma removes line breaks from
+  character in the list above) now raises `SigmaFeatureNotSupportedByBackendError`, whose message names the meta
+  key (`Meta value for 'id' ...`). pySigma removes line breaks from
   the other fields when it reads a rule file, but not from `id` or `level` (an `id` of `abc" x` followed by a line
   break started a new line of the rule) or from a field set on a rule object after parsing.
   The `meta:` block of 594 of the 1,889 YARA-L rules converted from SigmaHQ's rules changes, mostly in
@@ -112,12 +113,18 @@ by AttackIQ as `pysigma-backend-secops`.
   `rename_svchost_via_cmd_powershell_test`. Letters outside ASCII are dropped too (`Café au lait` gives
   `caf_au_lait`). The name gets a `sigma_` prefix when it would otherwise be empty, start with a digit, or be a
   single word, which could be a YARA-L keyword: the title `Test` now gives `sigma_test`, not `test`. 821 of the
-  1,889 YARA-L rules converted from SigmaHQ's rules get a different name. Google doesn't document which characters
-  a rule name may contain or how long it may be, so this hasn't been confirmed on a SecOps tenant
+  1,889 YARA-L rules converted from SigmaHQ's rules get a different name. Different titles can now give the same
+  name: `a/b`, `a b` and `A-B` all give `a_b`. No two SigmaHQ rules share a name. Google doesn't document which
+  characters a rule name may contain or how long it may be, or what happens to rules with the same name, so this
+  hasn't been confirmed on a SecOps tenant
   ([#43](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/43)).
 - In YARA-L output, a number in a rule's `references` or `falsepositives` list raised `TypeError`; it is now written
-  as text. A title that isn't a string raised `AttributeError`; it now raises `SigmaTransformationError`. (sigma-cli
-  doesn't reach this: it stops at pySigma's own title check.)
+  as text. When one of these fields isn't a list at all (pySigma keeps such a value when a rule is parsed with
+  `collect_errors=True`), a number raised `TypeError` and a string was split into its characters
+  (`references: 'abc'` gave `reference = "a, b, c"`). Such a value, or a `tags` value that isn't a list, now raises
+  `SigmaTransformationError` (`Rule field 'references' must be a list, not str`). A title that isn't a string
+  raised `AttributeError`; it now raises `SigmaTransformationError`. (sigma-cli doesn't reach either case: it stops
+  at pySigma's own checks of these fields.)
 - A rule's own top-level `event_types` value was written into the query unescaped, so it could close the quotes and
   add conditions of its own (query injection), in both output formats
   ([#26](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/26)). For example,
