@@ -34,7 +34,7 @@ detection:
 INJECTION = """'X") OR (principal.hostname = "y'"""
 
 YARA_L_TEMPLATE = (
-    '\nrule sigma_t {{\n  meta:\n    title = "t"\n\n  events:\n    {events}\n'
+    '\nrule sigma_t {{\n  meta:\n    rule_name = "t"\n\n  events:\n    {events}\n'
     '    $event1.principal.hostname = "x" nocase'
     "\n\n  condition:\n    $event1\n}}\n    "
 )
@@ -144,7 +144,7 @@ detection:
     second = SecOpsBackend(secops_udm_pipeline()).convert(collection, "yara_l")
     assert first == ['(metadata.event_type = "FILE_ACCESS") AND (metadata.product_event_type = 4663)']
     assert second == [
-        '\nrule sigma_t {\n  meta:\n    title = "t"\n\n  events:\n    $event1.metadata.event_type = "FILE_ACCESS"\n'
+        '\nrule sigma_t {\n  meta:\n    rule_name = "t"\n\n  events:\n    $event1.metadata.event_type = "FILE_ACCESS"\n'
         "    $event1.metadata.product_event_type = 4663\n\n  condition:\n    $event1\n}\n    "
     ]
 

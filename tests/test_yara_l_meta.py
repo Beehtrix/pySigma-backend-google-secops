@@ -60,8 +60,8 @@ def _expected(name: str, meta_lines: list[str]) -> str:
 
 def test_expected_helper_builds_the_yara_l_template():
     """The helper above is checked against a literal, so the other tests can't share its mistakes."""
-    assert _expected("hostile_meta", ['    title = "Hostile meta"', '    author = "a"']) == (
-        '\nrule hostile_meta {\n  meta:\n    title = "Hostile meta"\n    author = "a"\n\n  events:\n'
+    assert _expected("hostile_meta", ['    rule_name = "Hostile meta"', '    author = "a"']) == (
+        '\nrule hostile_meta {\n  meta:\n    rule_name = "Hostile meta"\n    author = "a"\n\n  events:\n'
         '    $event1.metadata.event_type = "PROCESS_LAUNCH"\n'
         '    $event1.target.process.file.full_path = "x.exe" nocase\n\n'
         "  condition:\n    $event1\n}\n    "
@@ -97,29 +97,32 @@ def test_hostile_cases_written_forms():
 # collect_errors=True (pySigma rejects these values otherwise), and the meta lines it
 # gives, with {v} standing for the written value.
 FIELDS = [
-    pytest.param(lambda v: {"title": v}, False, ['    title = "{v}"'], id="title"),
-    pytest.param(lambda v: {"id": v}, True, ['    title = "Hostile meta"', '    id = "{v}"'], id="id"),
+    pytest.param(lambda v: {"title": v}, False, ['    rule_name = "{v}"'], id="title"),
+    pytest.param(lambda v: {"id": v}, True, ['    rule_name = "Hostile meta"', '    id = "{v}"'], id="id"),
     pytest.param(
-        lambda v: {"description": v}, False, ['    title = "Hostile meta"', '    description = "{v}"'], id="description"
+        lambda v: {"description": v},
+        False,
+        ['    rule_name = "Hostile meta"', '    description = "{v}"'],
+        id="description",
     ),
-    pytest.param(lambda v: {"author": v}, False, ['    title = "Hostile meta"', '    author = "{v}"'], id="author"),
+    pytest.param(lambda v: {"author": v}, False, ['    rule_name = "Hostile meta"', '    author = "{v}"'], id="author"),
     pytest.param(
         lambda v: {"references": ["https://a", v]},
         False,
-        ['    title = "Hostile meta"', '    reference = "https://a, {v}"'],
+        ['    rule_name = "Hostile meta"', '    reference = "https://a, {v}"'],
         id="reference",
     ),
     pytest.param(
         lambda v: {"tags": ["attack.t1059", "x." + v]},
         False,
-        ['    title = "Hostile meta"', '    tags = "attack.t1059, x.{v}"'],
+        ['    rule_name = "Hostile meta"', '    tags = "attack.t1059, x.{v}"', '    technique = "T1059"'],
         id="tag",
     ),
-    pytest.param(lambda v: {"level": v}, True, ['    title = "Hostile meta"', '    severity = "{v}"'], id="level"),
+    pytest.param(lambda v: {"level": v}, True, ['    rule_name = "Hostile meta"', '    severity = "{V}"'], id="level"),
     pytest.param(
         lambda v: {"falsepositives": [v, "Admins"]},
         False,
-        ['    title = "Hostile meta"', '    falsepositives = "{v}, Admins"'],
+        ['    rule_name = "Hostile meta"', '    false_positives = "{v}, Admins"'],
         id="falsepositive",
     ),
 ]
@@ -133,7 +136,10 @@ def test_hostile_meta_value_is_escaped(fields, collect_errors, meta_lines, raw, 
     set_fields = fields(raw)
     name = name_as_title if "title" in set_fields else "hostile_meta"
     output = _convert(_parse(collect_errors=collect_errors, **set_fields))
-    assert output == _expected(name, [line.replace("{v}", written) for line in meta_lines])
+    # The level is written capitalized ({V}); every other value is written as it is ({v}).
+    written_level = raw.capitalize().replace("\\", "\\\\").replace('"', '\\"')
+    lines = [line.replace("{v}", written).replace("{V}", written_level) for line in meta_lines]
+    assert output == _expected(name, lines)
 
 
 # pySigma turns a date it can't parse into None, so text can only reach the date field when a
@@ -146,7 +152,9 @@ def test_hostile_date_set_after_parsing_is_escaped(raw, written, name_as_title):
     """#44: the date is written through the same writer as every other meta value."""
     collection = _parse()
     setattr(collection.rules[0], DATE, raw)
-    assert _convert(collection) == _expected("hostile_meta", ['    title = "Hostile meta"', f'    date = "{written}"'])
+    assert _convert(collection) == _expected(
+        "hostile_meta", ['    rule_name = "Hostile meta"', f'    date = "{written}"']
+    )
 
 
 # Every hostile text above, in one string.
@@ -234,7 +242,7 @@ def test_hostile_text_in_every_meta_field_round_trips():
         description=COMBINED,
         author=COMBINED,
         references=[COMBINED, "b"],
-        tags=["x." + COMBINED, "y.z"],
+        tags=["attack.execution", "attack.t1059.001", "x." + COMBINED, "y.z"],
         level=COMBINED,
         falsepositives=[COMBINED, "c"],
     )
@@ -243,15 +251,17 @@ def test_hostile_text_in_every_meta_field_round_trips():
     m = _OUTPUT.fullmatch(output)
     assert m is not None, output
     assert _meta_block(m.group("meta")) == [
-        ("title", COMBINED),
+        ("rule_name", COMBINED),
         ("id", COMBINED),
         ("description", COMBINED),
         ("author", COMBINED),
         ("reference", COMBINED + ", b"),
         ("date", COMBINED),
-        ("tags", "x." + COMBINED + ", y.z"),
-        ("severity", COMBINED),
-        ("falsepositives", COMBINED + ", c"),
+        ("tags", "attack.execution, attack.t1059.001, x." + COMBINED + ", y.z"),
+        ("severity", COMBINED.capitalize()),
+        ("tactic", "TA0002"),
+        ("technique", "T1059.001"),
+        ("false_positives", COMBINED + ", c"),
     ]
     assert IDENTIFIER.fullmatch(m.group("name"))
 
@@ -262,8 +272,8 @@ LINE_BREAK_ERROR = (
 )
 
 
-@pytest.mark.parametrize(("field", "key"), [("id", "id"), ("level", "severity")])
-def test_id_and_level_with_line_break_are_rejected(field, key, tmp_path):
+@pytest.mark.parametrize(("field", "key", "shown"), [("id", "id", 'abc\\" x\ny'), ("level", "severity", 'Abc\\" x\ny')])
+def test_id_and_level_with_line_break_are_rejected(field, key, shown, tmp_path):
     """#44: pySigma doesn't check id or level when a rule is parsed with collect_errors=True,
     so these can carry a quote and a line break. This is the reproduction from the issue."""
     source = SigmaRuleLocation(tmp_path / "rule.yml")
@@ -277,7 +287,7 @@ def test_id_and_level_with_line_break_are_rejected(field, key, tmp_path):
     )
     with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
         _convert(collection)
-    assert excinfo.value.args == (LINE_BREAK_ERROR.format(key=key, value='abc\\" x\ny', code_point="000A"),)
+    assert excinfo.value.args == (LINE_BREAK_ERROR.format(key=key, value=shown, code_point="000A"),)
     assert excinfo.value.source == source
 
 
@@ -306,15 +316,15 @@ def test_line_break_cases_are_line_break_chars():
 # how it reads in the meta value. setattr lets id, date and level hold text, as a caller can make
 # them do.
 ASSIGNED_FIELDS = [
-    pytest.param("title", "title", lambda t: t, "{t}", id="title"),
+    pytest.param("title", "rule_name", lambda t: t, "{t}", id="title"),
     pytest.param("id", "id", lambda t: t, "{t}", id="id"),
     pytest.param("description", "description", lambda t: t, "{t}", id="description"),
     pytest.param("author", "author", lambda t: t, "{t}", id="author"),
     pytest.param("references", "reference", lambda t: ["r", t], "r, {t}", id="reference"),
     pytest.param("date", "date", lambda t: t, "{t}", id="date"),
     pytest.param("tags", "tags", lambda t: [SigmaRuleTag("x", t)], "x.{t}", id="tag"),
-    pytest.param("level", "severity", lambda t: t, "{t}", id="level"),
-    pytest.param("falsepositives", "falsepositives", lambda t: [t, "f"], "{t}, f", id="falsepositive"),
+    pytest.param("level", "severity", lambda t: t, "{T}", id="level"),
+    pytest.param("falsepositives", "false_positives", lambda t: [t, "f"], "{t}, f", id="falsepositive"),
 ]
 
 
@@ -332,7 +342,8 @@ def test_line_break_set_after_parsing_is_rejected(attribute, key, stored, shown,
     setattr(rule, attribute, stored(text))
     with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
         _convert(collection)
-    value = shown.replace("{t}", text)
+    # {T} is the text as the writer sees a level: capitalized.
+    value = shown.replace("{t}", text).replace("{T}", text.capitalize())
     assert excinfo.value.args == (LINE_BREAK_ERROR.format(key=key, value=value, code_point=code_point),)
     assert excinfo.value.source == source
 
@@ -394,16 +405,18 @@ def test_list_field_set_to_none_is_left_out(attribute):
     lines = {
         "references": '    reference = "r"',
         "tags": '    tags = "x.y"',
-        "falsepositives": '    falsepositives = "f"',
+        "falsepositives": '    false_positives = "f"',
     }
-    expected = ['    title = "Hostile meta"'] + [line for name, line in lines.items() if name != attribute]
+    expected = ['    rule_name = "Hostile meta"'] + [line for name, line in lines.items() if name != attribute]
     assert _convert(collection) == _expected("hostile_meta", expected)
 
 
 def test_list_field_may_be_a_tuple():
     collection = _parse()
     setattr(collection.rules[0], "references", ("a", "b"))  # noqa: B010 - a tuple isn't the declared type
-    assert _convert(collection) == _expected("hostile_meta", ['    title = "Hostile meta"', '    reference = "a, b"'])
+    assert _convert(collection) == _expected(
+        "hostile_meta", ['    rule_name = "Hostile meta"', '    reference = "a, b"']
+    )
 
 
 # Each case: the title, the rule name, and the title as written in the meta block.
@@ -445,7 +458,7 @@ def test_rule_name_is_an_identifier(title, name, written):
     assert IDENTIFIER.fullmatch(name)
     collection = _parse()
     collection.rules[0].title = title
-    assert _convert(collection) == _expected(name, [f'    title = "{written}"'])
+    assert _convert(collection) == _expected(name, [f'    rule_name = "{written}"'])
 
 
 def test_long_title_case_has_256_characters():
@@ -458,7 +471,7 @@ def test_non_string_list_items_are_written():
     output = _convert(_parse(references=[1, "x"], falsepositives=[2, 3.5]))
     assert output == _expected(
         "hostile_meta",
-        ['    title = "Hostile meta"', '    reference = "1, x"', '    falsepositives = "2, 3.5"'],
+        ['    rule_name = "Hostile meta"', '    reference = "1, x"', '    false_positives = "2, 3.5"'],
     )
 
 
