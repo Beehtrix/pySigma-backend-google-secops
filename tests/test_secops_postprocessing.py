@@ -1,3 +1,6 @@
+from sigma.backends.secops import SecOpsBackend
+from sigma.collection import SigmaCollection
+from sigma.pipelines.secops import secops_udm_pipeline
 from sigma.pipelines.secops.postprocessing import (
     PrependMetadataPostprocessingTransformation,
     YaraLPostprocessingTransformation,
@@ -117,3 +120,97 @@ def test_yara_l_meta_preserves_set_optional_fields():
     assert '    tags = "attack.execution, attack.t1059"' in result
     assert '    severity = "high"' in result
     assert '    falsepositives = "Admin activity, Testing"' in result
+
+
+def _convert_yara_l(rule_yaml: str) -> str:
+    """Convert one rule to YARA-L through the full backend and SecOps pipeline."""
+    backend = SecOpsBackend(processing_pipeline=secops_udm_pipeline())
+    return backend.convert(SigmaCollection.from_yaml(rule_yaml), output_format="yara_l")[0]
+
+
+def test_yara_l_full_output_with_all_meta_fields():
+    """Pin the complete YARA-L text, so the template's layout and meta order can't change unnoticed."""
+    result = _convert_yara_l(
+        """
+        title: Full Metadata Rule
+        id: 0e1f2a3b-4c5d-6e7f-8091-a2b3c4d5e6f7
+        status: test
+        description: Detects the full template
+        references:
+            - https://example.com/a
+            - https://example.com/b
+        author: Alice, Bob
+        date: 2024-01-02
+        tags:
+            - attack.execution
+            - attack.t1059.001
+        logsource:
+            category: process_creation
+            product: windows
+        detection:
+            sel:
+                CommandLine|contains: mimikatz.exe
+            condition: sel
+        falsepositives:
+            - Admin activity
+            - Testing
+        level: high
+        """
+    )
+
+    assert result == (
+        "\n"
+        "rule full_metadata_rule {\n"
+        "  meta:\n"
+        '    title = "Full Metadata Rule"\n'
+        '    id = "0e1f2a3b-4c5d-6e7f-8091-a2b3c4d5e6f7"\n'
+        '    description = "Detects the full template"\n'
+        '    author = "Alice, Bob"\n'
+        '    reference = "https://example.com/a, https://example.com/b"\n'
+        '    date = "2024-01-02"\n'
+        '    tags = "attack.execution, attack.t1059.001"\n'
+        '    severity = "high"\n'
+        '    falsepositives = "Admin activity, Testing"\n'
+        "\n"
+        "  events:\n"
+        '    $event1.metadata.event_type = "PROCESS_LAUNCH"\n'
+        "    $event1.target.process.command_line = /mimikatz\\.exe/ nocase\n"
+        "\n"
+        "  condition:\n"
+        "    $event1\n"
+        "}\n"
+        "    "
+    )
+
+
+def test_yara_l_full_output_with_only_a_title():
+    """With no optional metadata, the meta section holds only the title line."""
+    result = _convert_yara_l(
+        """
+        title: Bare Rule
+        status: test
+        logsource:
+            category: process_creation
+            product: windows
+        detection:
+            sel:
+                CommandLine|contains: mimikatz.exe
+            condition: sel
+        """
+    )
+
+    assert result == (
+        "\n"
+        "rule bare_rule {\n"
+        "  meta:\n"
+        '    title = "Bare Rule"\n'
+        "\n"
+        "  events:\n"
+        '    $event1.metadata.event_type = "PROCESS_LAUNCH"\n'
+        "    $event1.target.process.command_line = /mimikatz\\.exe/ nocase\n"
+        "\n"
+        "  condition:\n"
+        "    $event1\n"
+        "}\n"
+        "    "
+    )
