@@ -19,6 +19,7 @@ from sigma.conversion.base import TextQueryBackend
 from sigma.conversion.deferred import DeferredQueryExpression
 from sigma.conversion.state import ConversionState
 from sigma.exceptions import SigmaFeatureNotSupportedByBackendError, SigmaPlaceholderError, SigmaRuleLocation
+from sigma.pipelines.secops.quoting import _check_no_line_break, quoted_string
 from sigma.pipelines.secops.yara_l import yara_l_pipeline
 from sigma.processing.pipeline import ProcessingPipeline
 from sigma.rule import SigmaRule
@@ -47,7 +48,8 @@ FIELD_NAME_PATTERN = re.compile(r"(?:\$[A-Za-z_][A-Za-z0-9_]*\.)?[A-Za-z_][A-Za-
 
 # Where text from a rule's values is written into the query, so that a value can't close its
 # quotes or its /.../ delimiters and add query syntax of its own:
-# - a string value without wildcards: _string_literal;
+# - a string value without wildcards: _string_literal, which writes it through quoted_string
+#   (sigma/pipelines/secops/quoting.py);
 # - a string value with wildcards: _regex_body and _anchored;
 # - one value of a value list: SecOpsBackend.convert_value_for_in_expression (through
 #   _regex_body for a value with wildcards);
@@ -59,7 +61,8 @@ FIELD_NAME_PATTERN = re.compile(r"(?:\$[A-Za-z_][A-Za-z0-9_]*\.)?[A-Za-z_][A-Za-
 # - a |cidr value: SecOpsBackend.convert_condition_field_eq_val_cidr, which writes the network
 #   in Python's notation and rejects an IPv6 scope ID.
 # Every pattern reaches the query through _regex_literal, the only code that adds the /
-# delimiters, and quoted strings and patterns are checked for line breaks.
+# delimiters, and quoted strings and patterns are checked for line breaks (LINE_BREAK_CHARS in
+# quoting.py).
 #
 # What Google documents, for both UDM search and YARA-L 2.0:
 # - Quoted strings escape a backslash and a double quote with a backslash
@@ -81,41 +84,15 @@ FIELD_NAME_PATTERN = re.compile(r"(?:\$[A-Za-z_][A-Za-z0-9_]*\.)?[A-Za-z_][A-Za-
 _REGEX_SPECIAL_CHARS = frozenset(".*+?^$[](){}\\|/")
 
 
-# Every character Python's str.splitlines() treats as a line boundary
-# (https://docs.python.org/3/library/stdtypes.html#str.splitlines): line feed, carriage
-# return, line tabulation (\v), form feed (\f), the file, group and record separators,
-# next line (U+0085), and the Unicode line and paragraph separators. Google doesn't document
-# which characters UDM search or YARA-L treat as the end of a line, so values containing
-# any of them are rejected.
-LINE_BREAK_CHARS = frozenset("\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029")
-
-
-def _check_no_line_break(text: str, source: SigmaRuleLocation | None) -> None:
-    """Reject value text containing a character from LINE_BREAK_CHARS.
-
-    The query must stay on the lines the backend writes: the YARA-L template splits the
-    query into lines, and a "//" comment runs to the end of a line.
-    """
-    for c in text:
-        if c in LINE_BREAK_CHARS:
-            raise SigmaFeatureNotSupportedByBackendError(
-                f"Value {text!r} contains the line break character U+{ord(c):04X}, which the SecOps backend "
-                "can't write into a query",
-                source=source,
-            )
-
-
 def _string_literal(value: SigmaString, source: SigmaRuleLocation | None = None) -> str:
-    """Write a value without wildcards as a double-quoted string.
+    """Write a value without wildcards as a double-quoted string, through quoted_string.
 
-    Backslashes and double quotes are escaped with a backslash, the only escapes Google
-    documents for quoted strings. A literal "*" or "?" is written as it is.
+    A literal "*" or "?" is written as it is.
     """
     # The wildcard arguments are None because the value has none; a placeholder no pipeline
-    # replaced raises pySigma's SigmaPlaceholderError.
-    text = value.convert(escape_char="\\", wildcard_multi=None, wildcard_single=None, add_escaped='"\\')
-    _check_no_line_break(text, source)
-    return f'"{text}"'
+    # replaced raises pySigma's SigmaPlaceholderError. With no wildcards and nothing in
+    # add_escaped, convert() returns the value's text unchanged, and quoted_string escapes it.
+    return quoted_string(value.convert(wildcard_multi=None, wildcard_single=None), source)
 
 
 def _regex_body(value: SigmaString) -> tuple[str, bool, bool]:
