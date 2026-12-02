@@ -136,8 +136,9 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   - **Base revision:** the default is `origin/main`, so fetch first. A local `main` may be out of date. The script
     prints the commit it compared against.
   - **Your checkout is untouched:** the base revision is checked out into a temporary git worktree, which is removed
-    afterwards, also on Ctrl-C, SIGTERM or SIGHUP. If the script is killed outright, remove a leftover with
-    `git worktree list` and `git worktree remove --force <path>`.
+    afterwards, also on Ctrl-C, SIGTERM or SIGHUP. If removing it fails, the script prints the path. If the script is
+    killed outright, find a leftover with `git worktree list`. Either way, remove it with
+    `git worktree remove --force --force <path>`.
   - **Fair comparison:** both conversions run with the same Python and dependencies, and the script sets
     `PYTHONHASHSEED` itself (see #3 above). A conversion refuses to run if any of the package's modules came from the
     wrong tree. Because both sides share the installed dependencies, a dependency change isn't compared this way.
@@ -247,6 +248,7 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
 
   ```python
   import sigma.backends.secops
+
   print(sigma.backends.secops.__file__)  # must be inside the checkout, not site-packages
   ```
 

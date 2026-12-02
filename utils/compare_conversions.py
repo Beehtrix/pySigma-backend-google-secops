@@ -17,7 +17,9 @@ How it keeps the comparison fair:
 
 - The base revision is checked out into a temporary git worktree, so your own
   checkout is never switched or modified. The worktree is removed afterwards, also
-  on Ctrl-C, SIGTERM or SIGHUP.
+  on Ctrl-C, SIGTERM or SIGHUP. If removing it fails, or the script is killed with
+  SIGKILL, it prints (or leaves) the path to remove with
+  ``git worktree remove --force --force <path>``.
 - Both conversions run in child processes of the same Python, with the same
   installed dependencies, each loading the package from its own tree. A child
   refuses to run if any of the package's modules came from anywhere else, and
@@ -126,6 +128,28 @@ def run_child(code_root: pathlib.Path, rules_dir: pathlib.Path, output: pathlib.
     return json.loads(output.read_text(encoding="utf-8"))
 
 
+def remove_worktree(repo: pathlib.Path, worktree: pathlib.Path) -> None:
+    """Remove the temporary worktree, saying how to do it by hand if git refuses.
+
+    Two ``--force`` options also remove a worktree that git still has locked as
+    "initializing", which happens when a signal arrives during ``git worktree add``.
+    """
+    result = subprocess.run(
+        ["git", "worktree", "remove", "--force", "--force", str(worktree)],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    # A worktree that was never registered (the add failed early) needs no removal.
+    if result.returncode != 0 and str(worktree) in git("worktree", "list", "--porcelain", cwd=repo):
+        print(
+            f"Could not remove the temporary worktree: {result.stderr.strip()}\n"
+            f"Remove it with: git worktree remove --force --force {worktree}",
+            file=sys.stderr,
+        )
+
+
 def git(*args: str, cwd: pathlib.Path) -> str:
     """Run a git command and return its standard output."""
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
@@ -139,7 +163,11 @@ def raise_on_signal(signum: int, frame: FrameType | None) -> None:
 def main() -> int:
     if len(sys.argv) == 5 and sys.argv[1] == "--child":
         code_root, rules_dir, output = (pathlib.Path(arg) for arg in sys.argv[2:])
-        output.write_text(json.dumps(convert_tree(code_root, rules_dir), sort_keys=True), encoding="utf-8")
+        try:
+            run = convert_tree(code_root, rules_dir)
+        except KeyboardInterrupt:  # Ctrl-C reaches the child too; the parent reports it
+            return EXIT_INTERRUPTED
+        output.write_text(json.dumps(run, sort_keys=True), encoding="utf-8")
         return EXIT_MATCH
 
     parser = argparse.ArgumentParser(description="Check that a change doesn't alter the generated queries.")
@@ -176,7 +204,11 @@ def main() -> int:
         running = args.base
         try:
             # Inside the try, so a signal during `worktree add` still reaches the cleanup below.
-            git("worktree", "add", "--detach", str(base_tree), base_commit, cwd=repo)
+            try:
+                git("worktree", "add", "--detach", str(base_tree), base_commit, cwd=repo)
+            except subprocess.CalledProcessError as error:
+                print(f"Could not check out {args.base}: {error.stderr.strip()}", file=sys.stderr)
+                return EXIT_FAILED
             print(f"Converting with {args.base} ({base_commit[:12]})...", file=sys.stderr)
             base = run_child(base_tree, rules_dir, scratch / "base.json")
             running = "the working directory"
@@ -192,10 +224,9 @@ def main() -> int:
             print("Interrupted.", file=sys.stderr)
             return EXIT_INTERRUPTED
         finally:
-            subprocess.run(
-                ["git", "worktree", "remove", "--force", str(base_tree)], cwd=repo, capture_output=True, check=False
-            )
-            subprocess.run(["git", "worktree", "prune"], cwd=repo, capture_output=True, check=False)
+            # No `git worktree prune`: it would also drop the user's own worktrees whose
+            # directories happen to be missing, for example on an unmounted drive.
+            remove_worktree(repo, base_tree)
 
     if args.report is not None:
         report = {
