@@ -6,6 +6,10 @@ on:
     branches: [ "**" ]
   workflow_dispatch:
 
+# The jobs only check out the code and run tests and lint, so the GITHUB_TOKEN needs read access only.
+permissions:
+  contents: read
+
 jobs:
   test:
     strategy:
