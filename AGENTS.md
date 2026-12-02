@@ -210,7 +210,7 @@ third. Read the detail page, not only an overview, because overviews leave out e
        the agent that started it, which relays it). Otherwise use GitHub's private vulnerability reporting, as
        `SECURITY.md` describes.
      - **Until the maintainer decides,** keep the details out of issues, PRs, review comments, commit messages,
-       code, tests, changelog entries and branch names, in this repository, in AttackIQ's and upstream, and don't
+       code, tests, changelog entries and branch names, in this repository, in AttackIQ's and in dependencies', and don't
        fix it in the PR that turned it up. Keep any reproduction outside the repository ("Validation setup" in the
        profile).
      - **What happens next:** before the first release, a confirmed vulnerability is normally filed and fixed in
