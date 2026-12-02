@@ -197,6 +197,18 @@ third. Read the detail page, not only an overview, because overviews leave out e
 - **Test claims about pip or sigma-cli behaviour in fresh virtual environments, on every supported pySigma version,
   before writing them into the README.** Two versions of the README's plugin warning were wrong because they
   described one pySigma version's behaviour as universal.
+- **Bugs found along the way get their own issue.** When work on one thing turns up an unrelated bug (in a review,
+  while planning, or a type-checker error that turns out to be a real bug), reproduce it on the current `main`, then
+  file a separate issue on this repository with the steps, the actual and expected output, the cause if known, where
+  it was found, and the commit you reproduced it on. Don't fix it silently inside an unrelated PR, and don't leave it
+  only in a review comment or a PR description.
+  - **Except a possible vulnerability.** If the bug could be one under the
+    [Security triage profile](#security-triage-profile) (for example, a rule that escapes the generated query's
+    quoting or structure), don't open a public issue or put the details in a PR: tell the maintainer, who decides how
+    to handle it. The profile's out-of-scope list says which security-looking bugs are regular bugs and can be filed
+    publicly.
+  - **Upstream bugs** in pySigma, sigma-cli or another project belong in that project's tracker, and an upstream
+    vulnerability in its private reporting channel. Check with the maintainer before filing either.
 
 ## Python coding standards
 
@@ -238,12 +250,6 @@ These apply to all Python code in the repository, including tests and `utils/`.
   code, a docstring and AGENTS.md), update both.
 - **Markdown** passes markdownlint's default rules with MD013 (line length) disabled. Keep each inline code span and
   each link's `[text](target)` on one line.
-- **Bugs found along the way get their own issue.** When work on one thing turns up an unrelated bug (in a review,
-  while planning, or from a type checker), reproduce it on the current `main`, then file a separate issue on this
-  repository with the steps, the actual and expected output, the cause if known, and where it was found. Don't fix it
-  silently inside an unrelated PR, and don't leave it only in a review comment or a PR description. A bug in pySigma,
-  sigma-cli or another upstream project belongs in that project's tracker; check with the maintainer before filing
-  there.
 - **Changelog:** a change users would notice (behaviour, output, supported versions, dependencies, documented
   usage) adds an entry to the top section of `CHANGELOG.md` in the same PR, under Added, Changed or Fixed.
   The top section stays marked `(unreleased)` until the release.
