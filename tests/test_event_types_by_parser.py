@@ -229,6 +229,52 @@ CASES = {
             '$event1.target.file.names = "a.txt" nocase',
         ),
     ),
+    # Sysmon event ID 12 gets no type (Google's row is unreadable) but keeps the registry mappings it had in 1.0.0, so
+    # TargetObject is still mapped.
+    "sysmon-12-keeps-registry-mappings": (
+        _rule(_windows_service("sysmon"), "    selection:\n        EventID: 12\n        TargetObject: k"),
+        _expected(
+            [],
+            'metadata.product_event_type = 12 AND target.registry.registry_key = "k" nocase',
+            '$event1.metadata.product_event_type = 12 AND $event1.target.registry.registry_key = "k" nocase',
+        ),
+    ),
+    # Sysmon 1 (process mappings) and 3 (network mappings): merged as in 1.0.0, so CommandLine, which only the process
+    # mappings have, is mapped, and Image takes the network mapping, which wins. Same output as 1.0.0.
+    "sysmon-1-3-commandline": (
+        _rule(_windows_service("sysmon"), "    selection:\n        EventID: [1, 3]\n        CommandLine: x"),
+        _expected(
+            ["NETWORK_CONNECTION", "PROCESS_LAUNCH"],
+            'metadata.product_event_type = /1|3/ nocase AND target.process.command_line = "x" nocase',
+            '$event1.metadata.product_event_type = /1|3/ nocase AND $event1.target.process.command_line = "x" nocase',
+        ),
+    ),
+    "sysmon-1-3-image": (
+        _rule(_windows_service("sysmon"), "    selection:\n        EventID: [1, 3]\n        Image: a.exe"),
+        _expected(
+            ["NETWORK_CONNECTION", "PROCESS_LAUNCH"],
+            'metadata.product_event_type = /1|3/ nocase AND principal.process.file.full_path = "a.exe" nocase',
+            "$event1.metadata.product_event_type = /1|3/ nocase"
+            ' AND $event1.principal.process.file.full_path = "a.exe" nocase',
+        ),
+    ),
+    # Kept as in 1.0.0: powershell on another product, apache as a Windows service, file_access on another product.
+    "linux-powershell": (
+        _rule("{product: linux, service: powershell}", "    selection:\n        CommandLine: x"),
+        _expected(
+            ["PROCESS_LAUNCH"],
+            'target.process.command_line = "x" nocase',
+            '$event1.target.process.command_line = "x" nocase',
+        ),
+    ),
+    "windows-service-apache": (
+        _rule(_windows_service("apache"), "    selection:\n        DestinationIp: 1.2.3.4"),
+        _expected(["NETWORK_HTTP"], 'target.ip = "1.2.3.4" nocase', '$event1.target.ip = "1.2.3.4" nocase'),
+    ),
+    "linux-file_access": (
+        _rule(_category("file_access", "linux"), "    selection:\n        TargetFilename: a"),
+        _expected(["FILE_READ"], 'target.file.names = "a" nocase', '$event1.target.file.names = "a" nocase'),
+    ),
 }
 
 
@@ -293,7 +339,7 @@ def test_an_invalid_field_is_still_rejected_after_another_rule(output_format):
 def test_a_table_type_outside_the_enum_is_rejected(monkeypatch, output_format):
     # #31's cause: types from the pipeline's own tables used to be written without a check against the UDM enum.
     monkeypatch.setitem(
-        event_types.WINDOWS_CATEGORIES, "process_creation", EventSource(frozenset({"NOT_A_UDM_TYPE"}), "process")
+        event_types.WINDOWS_CATEGORIES, "process_creation", EventSource(frozenset({"NOT_A_UDM_TYPE"}), ("process",))
     )
     with pytest.raises(SigmaTransformationError) as excinfo:
         _convert(RULE_A, output_format)

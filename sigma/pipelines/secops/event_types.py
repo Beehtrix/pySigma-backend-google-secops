@@ -15,12 +15,17 @@ Both pages were read as last updated on 2026-12-01. Where no single documented t
 (an empty `event_types`), and the rest of the query selects the events.
 
 A field group is a key of `get_field_mappings()` in `mappings.py`: the Sigma-to-UDM field mappings used for the rule
-besides the common ones. Every category, product and Windows event ID that had a type before these tables keeps the
-field group it had, even where its event type changed (`pipe_created` keeps `file`), so the change of type doesn't
-also change how fields are mapped. The exceptions are lookups #51 removed: `dns`, `firewall`, `proxy` and `webserver`
-as Windows services, and `firewall`, `proxy` and `webserver` as other services, no longer get a type or a field group.
+besides the common ones. Every log source and event ID that 1.0.0 mapped keeps the field mappings it had, even where
+its event type changed (`pipe_created` keeps `file`), so a change of type doesn't also change how fields are mapped.
+`tests/test_event_sources_1_0_0.py` checks this against a copy of 1.0.0's tables, and lists the intended changes:
 
-`resolve_event_source` is the only code that decides a rule's types and field group from these tables.
+- event IDs count only on the logs whose tables are here, `service: sysmon` and `service: security` with
+  `product: windows`; 1.0.0 read every log's event IDs in Sysmon's numbering (#46);
+- `firewall`, `proxy` and `webserver` are categories, not services, and a category, service or product name is only
+  looked up among names of its own kind (#51).
+
+`resolve_event_source` decides a rule's types and field groups from these tables. A rule's own top-level `event_types`
+value replaces them (see `SetRuleEventSourceTransformation` in `transformations.py`).
 """
 
 from collections.abc import Iterator
@@ -38,28 +43,47 @@ from sigma.types import SigmaNumber, SigmaString
 
 @dataclass(frozen=True)
 class EventSource:
-    """The UDM event types and the field group for one kind of log.
+    """The UDM event types and the field groups for one kind of log.
 
-    An empty `event_types` means no `metadata.event_type` filter is written. `field_group` is a key of
-    `get_field_mappings()`, or `None` when only the common field mappings apply.
+    An empty `event_types` means no `metadata.event_type` filter is written. `field_groups` are keys of
+    `get_field_mappings()`, usually one. When there are several, their mappings are merged, and where two map the same
+    field differently, the earlier group in the tuple wins. An empty tuple means only the common mappings apply.
     """
 
     event_types: frozenset[str]
-    field_group: str | None
+    field_groups: tuple[str, ...]
 
 
-NO_EVENT_SOURCE = EventSource(frozenset(), None)
+NO_EVENT_SOURCE = EventSource(frozenset(), ())
 
 
 def _source(field_group: str | None, *event_types: str) -> EventSource:
-    return EventSource(frozenset(event_types), field_group)
+    return EventSource(frozenset(event_types), (field_group,) if field_group else ())
+
+
+def _unique(items: list[str]) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(items))
+
+
+# The order in which field groups win when the event IDs a rule pins have different ones. 1.0.0 let the
+# alphabetically first event type win, and its types for each group start with the same word (FILE_, NETWORK_,
+# PROCESS_, REGISTRY_, STATUS_ for the common mappings, USER_ for authentication), so this is the order it used. It
+# doesn't follow the types in these tables, some of which changed, so the merged mappings stay as they were.
+FIELD_GROUP_PRECEDENCE: tuple[str, ...] = ("file", "network", "process", "registry", "common", "authentication")
 
 
 def _combined(sources: list[EventSource]) -> EventSource:
-    """Every type of every source, and their field group if they all have the same one (otherwise `None`)."""
-    event_types = frozenset().union(*(source.event_types for source in sources))
-    field_groups = {source.field_group for source in sources}
-    return EventSource(event_types, field_groups.pop() if len(field_groups) == 1 else None)
+    """The sources of several event IDs a rule pins together.
+
+    The types are those of every source, or none if any source has no documented type (its events could have any
+    type). The field groups are all kept and merged, in the order of `FIELD_GROUP_PRECEDENCE`.
+    """
+    if any(not source.event_types for source in sources):
+        event_types: frozenset[str] = frozenset()
+    else:
+        event_types = frozenset().union(*(source.event_types for source in sources))
+    field_groups = {group for source in sources for group in source.field_groups}
+    return EventSource(event_types, tuple(sorted(field_groups, key=FIELD_GROUP_PRECEDENCE.index)))
 
 
 # Sysmon event IDs, from Google's WINDOWS_SYSMON page, "Field mapping reference: Event Identifier to Event Type"
@@ -71,11 +95,12 @@ def _combined(sources: list[EventSource]) -> EventSource:
 # if the Message log field value matches the regular expression pattern DeleteKey|DeleteValue then, the
 # target.resource.name UDM field is set to REGISTRY_DELETION. Else, the target.resource.name UDM field is set to
 # REGISTRY_MODIFICATION." The last two sentences name `target.resource.name`, not `metadata.event_type`. A rule
-# filtering on Sysmon event ID 12 therefore gets no filter. The registry categories below read the row as meaning
-# `metadata.event_type` throughout.
+# filtering on Sysmon event ID 12 therefore gets no type filter, but keeps the registry mappings it had in 1.0.0. The
+# registry categories below read the row as meaning `metadata.event_type` throughout.
 #
-# The field groups are the ones these IDs had before (from the type the backend used to give them); ID 2 is new and
-# gets the group of its category, `file_change`. IDs with no group (4, 16, 255) use only the common mappings.
+# The field groups are the ones these IDs had in 1.0.0 (from the type the backend used to give them). IDs 2 and 255
+# are new: 2 gets the group of its category, `file_change`, and 255 none. IDs with no group (4, 16, 255) use only the
+# common mappings, which is what 1.0.0's STATUS_UNCATEGORIZED and STATUS_UPDATE gave 4 and 16.
 SYSMON_EVENT_IDS: dict[str, EventSource] = {
     "1": _source("process", "PROCESS_LAUNCH"),  # 1 | PROCESS_LAUNCH
     "2": _source("file", "FILE_MODIFICATION"),  # 2 | FILE_MODIFICATION
@@ -88,6 +113,7 @@ SYSMON_EVENT_IDS: dict[str, EventSource] = {
     "9": _source("file", "FILE_READ"),  # 9 | FILE_READ
     "10": _source("process", "PROCESS_OPEN"),  # 10 | PROCESS_OPEN
     "11": _source("file", "FILE_CREATION"),  # 11 | FILE_CREATION
+    "12": _source("registry"),  # 12 | (unreadable, see above)
     "13": _source("registry", "REGISTRY_MODIFICATION"),  # 13 | REGISTRY_MODIFICATION
     "14": _source("registry", "REGISTRY_MODIFICATION"),  # 14 | REGISTRY_MODIFICATION
     "15": _source("file", "FILE_CREATION"),  # 15 | FILE_CREATION
@@ -108,7 +134,8 @@ SYSMON_EVENT_IDS: dict[str, EventSource] = {
 
 def _sysmon(field_group: str | None, *event_ids: str) -> EventSource:
     """The types of the given Sysmon event IDs, with the field group of the category that uses them."""
-    return EventSource(_combined([SYSMON_EVENT_IDS[event_id] for event_id in event_ids]).event_types, field_group)
+    event_types = frozenset().union(*(SYSMON_EVENT_IDS[event_id].event_types for event_id in event_ids))
+    return EventSource(event_types, (field_group,) if field_group else ())
 
 
 # Windows categories, by the Sysmon event IDs the Sigma taxonomy gives them (Windows folder, "Category" table:
@@ -125,7 +152,7 @@ WINDOWS_CATEGORIES: dict[str, EventSource] = {
     "image_load": _sysmon("process", "7"),
     # Google's row says PROCESS_MODULE_LOAD; PROCESS_INJECTION ("Process injecting into another process" in the UDM
     # enum) is what a CreateRemoteThread event is, and what this category had before, so both are written.
-    "create_remote_thread": EventSource(SYSMON_EVENT_IDS["8"].event_types | {"PROCESS_INJECTION"}, "process"),
+    "create_remote_thread": EventSource(SYSMON_EVENT_IDS["8"].event_types | {"PROCESS_INJECTION"}, ("process",)),
     "raw_access_thread": _sysmon("file", "9"),
     "process_access": _sysmon("process", "10"),
     "file_event": _sysmon("file", "11"),
@@ -135,7 +162,7 @@ WINDOWS_CATEGORIES: dict[str, EventSource] = {
     "registry_add": _source("registry", "REGISTRY_CREATION"),
     "registry_delete": _source("registry", "REGISTRY_DELETION"),
     "registry_event": EventSource(
-        frozenset({"REGISTRY_CREATION", "REGISTRY_DELETION"}) | _sysmon(None, "13", "14").event_types, "registry"
+        frozenset({"REGISTRY_CREATION", "REGISTRY_DELETION"}) | _sysmon(None, "13", "14").event_types, ("registry",)
     ),
     "registry_set": _sysmon("registry", "13"),
     "registry_rename": _sysmon("registry", "14"),
@@ -148,9 +175,10 @@ WINDOWS_CATEGORIES: dict[str, EventSource] = {
     "process_tampering": _sysmon("process", "25"),
     "file_delete_detected": _sysmon("file", "26"),
     "sysmon_error": _sysmon(None, "255"),
-    # The taxonomy gives these to the ETW provider Microsoft-Windows-Kernel-File, which neither parser page covers.
-    "file_access": _source("file"),
-    "file_rename": _source("file"),
+    # The taxonomy gives these to the ETW provider Microsoft-Windows-Kernel-File, which neither parser page covers;
+    # they keep 1.0.0's types.
+    "file_access": _source("file", "FILE_READ"),
+    "file_rename": _source("file", "FILE_MOVE"),
 }
 
 # Categories for any product other than Windows, and the four product-independent categories of the taxonomy's
@@ -170,8 +198,8 @@ GENERIC_CATEGORIES: dict[str, EventSource] = {
     "file_event": _source("file"),
     "file_change": _source("file", "FILE_MODIFICATION"),
     "file_delete": _source("file", "FILE_DELETION"),
-    "file_access": _source("file"),
-    "file_rename": _source("file"),
+    "file_access": _source("file", "FILE_READ"),
+    "file_rename": _source("file", "FILE_MOVE"),
     "create_stream_hash": _source("file", "FILE_CREATION"),
     "registry_add": WINDOWS_CATEGORIES["registry_add"],
     "registry_delete": WINDOWS_CATEGORIES["registry_delete"],
@@ -185,13 +213,19 @@ GENERIC_CATEGORIES: dict[str, EventSource] = {
     "webserver": _source("network", "NETWORK_HTTP"),
 }
 
-# Services of products other than Windows (a Windows service is looked up by its event IDs instead).
+# Services, for any product. A Windows service whose rule pins event IDs documented for its log uses those instead.
 SERVICES: dict[str, EventSource] = {
     "dns": _source("network", "NETWORK_DNS"),
     # The taxonomy's "Product Folder" table lists `service: apache` (Apache error.log). It and `nginx` used to get
     # NETWORK_HTTP only because the service name was looked up in the product table (#51); kept as they were.
     "apache": _source("network", "NETWORK_HTTP"),
     "nginx": _source("network", "NETWORK_HTTP"),
+    # Kept from 1.0.0. Google's WINEVTLOG parser gives PROCESS_LAUNCH to event IDs 4103 and 4104 under "Provider:
+    # Microsoft-Windows-PowerShell".
+    "powershell": _source("process", "PROCESS_LAUNCH"),
+    # 1.0.0 gave `wmi` PROCESS_LAUNCH, which Google's parser never gives the WMI-Activity log (#51); it keeps the
+    # process mappings.
+    "wmi": _source("process"),
 }
 
 PRODUCTS: dict[str, EventSource] = {
@@ -199,14 +233,6 @@ PRODUCTS: dict[str, EventSource] = {
     "nginx": _source("network", "NETWORK_HTTP"),
     "mysql": _source(None, "RESOURCE_READ"),
     "postgresql": _source(None, "RESOURCE_READ"),
-}
-
-# Field groups for Windows services that used to have a type of their own (PROCESS_LAUNCH, and so the process
-# mappings). `wmi`'s type was wrong (#51), and `powershell`'s channel has no single type, so neither gets a filter
-# unless its event IDs are documented; the field group is kept.
-WINDOWS_SERVICE_FIELD_GROUPS: dict[str, str] = {
-    "powershell": "process",
-    "wmi": "process",
 }
 
 # The provider that writes each built-in Windows channel, by Sigma service name. Only `security` for now.
@@ -284,13 +310,20 @@ EVENT_TYPE_FIELD_GROUPS: dict[str, str] = {
 }
 
 
+def field_groups_for_event_types(event_types: frozenset[str] | set[str]) -> tuple[str, ...]:
+    """The field groups for a rule's own `event_types`, in sorted order of the types, so the alphabetically first
+    type's mappings win where two disagree (as in 1.0.0, but independent of Python's string hashing, #3)."""
+    return _unique([EVENT_TYPE_FIELD_GROUPS[name] for name in sorted(event_types) if name in EVENT_TYPE_FIELD_GROUPS])
+
+
 def _plain_value(value: object) -> str | None:
     """The value as text when it is a plain equality match (a number, or a string without wildcards or placeholders),
-    otherwise `None`."""
+    otherwise `None`. Strings are case-folded, because the backend compares strings without regard to case
+    (`nocase`)."""
     if isinstance(value, SigmaNumber):
         return str(value.number)
     if isinstance(value, SigmaString) and not value.contains_special() and not value.contains_placeholder():
-        return value.to_plain(regex=True)
+        return value.to_plain(regex=True).casefold()
     return None
 
 
@@ -324,7 +357,8 @@ def pinned_values(rule: SigmaRule, field: str) -> frozenset[str] | None:
     - an OR pins the field only if every branch does, to the union of their values;
     - an AND pins it to the values all its pinning branches share (an empty set if they share none);
     - a NOT pins nothing, and neither does anything but a plain equality match: a number, or a string without
-      wildcards or placeholders. Modifiers such as `|contains` add wildcards, and `|re` or `|cidr` give other types.
+      wildcards or placeholders (compared without regard to case, and returned case-folded). Modifiers such as
+      `|contains` add wildcards, and `|re` or `|cidr` give other types.
 
     A rule with several conditions pins the field only if each of them does, to the union of their values. Section
     names don't matter, and a list of maps, `1 of`, `all of` and `|all` are all covered, because pySigma expands
@@ -336,19 +370,21 @@ def pinned_values(rule: SigmaRule, field: str) -> frozenset[str] | None:
     return frozenset().union(*(values for values in per_condition if values is not None))
 
 
-def _windows_service_source(rule: SigmaRule, service: str) -> EventSource:
-    """The types for a Windows service, from the event IDs the rule pins, when every one of them is documented for
-    that log. Otherwise no type, with the service's own field group if it has one."""
+def _windows_event_id_source(rule: SigmaRule, service: str) -> EventSource | None:
+    """The source for a Windows service from the event IDs the rule pins, when its log has a table here and every one
+    of them is in it; otherwise `None`."""
     if service == "sysmon":
         table: dict[str, EventSource] | None = SYSMON_EVENT_IDS
     elif service in CHANNEL_PROVIDERS:
         table = WINEVTLOG_EVENT_TYPES.get(CHANNEL_PROVIDERS[service])
     else:
         table = None
+    if table is None:
+        return None
     event_ids = pinned_values(rule, "EventID")
-    if table is not None and event_ids and all(event_id in table for event_id in event_ids):
+    if event_ids and all(event_id in table for event_id in event_ids):
         return _combined([table[event_id] for event_id in sorted(event_ids)])
-    return EventSource(frozenset(), WINDOWS_SERVICE_FIELD_GROUPS.get(service))
+    return None
 
 
 def resolve_event_source(rule: SigmaRule) -> EventSource:
@@ -356,8 +392,13 @@ def resolve_event_source(rule: SigmaRule) -> EventSource:
     IDs its condition pins.
 
     The lookups are kept apart by kind (a category name is only looked up among categories, and so on), in this
-    order: a Windows category, a generic category, a Windows service, any other service, the product. A rule that
-    none of them covers gets `NO_EVENT_SOURCE`.
+    order: a Windows category, a generic category, a Windows service by the event IDs its condition pins, the
+    service, the product. A rule that none of them covers gets `NO_EVENT_SOURCE`.
+
+    Event IDs are read only for `product: windows` with `service: sysmon` (Google's WINDOWS_SYSMON table) or
+    `service: security` (its WINEVTLOG rows). Event IDs on any other log, or with `product: windows` and no service,
+    give no type, where 1.0.0 looked them up in Sysmon's numbering whatever the log (#46). A pinned ID without a row
+    in its log's table means the event IDs give nothing, and the service and product are looked up instead.
     """
     logsource = rule.logsource
     category, service, product = logsource.category, logsource.service, logsource.product
@@ -365,8 +406,12 @@ def resolve_event_source(rule: SigmaRule) -> EventSource:
         return WINDOWS_CATEGORIES[category]
     if category in GENERIC_CATEGORIES:
         return GENERIC_CATEGORIES[category]
-    if product == "windows" and service is not None:
-        return _windows_service_source(rule, service)
+    if (
+        product == "windows"
+        and service is not None
+        and (from_event_ids := _windows_event_id_source(rule, service)) is not None
+    ):
+        return from_event_ids
     if service in SERVICES:
         return SERVICES[service]
     if product in PRODUCTS:
@@ -388,7 +433,5 @@ def all_event_sources() -> Iterator[tuple[str, EventSource]]:
     for provider, event_ids in WINEVTLOG_EVENT_TYPES.items():
         for event_id, source in event_ids.items():
             yield f"WINEVTLOG_EVENT_TYPES[{provider!r}][{event_id!r}]", source
-    for service, field_group in WINDOWS_SERVICE_FIELD_GROUPS.items():
-        yield f"WINDOWS_SERVICE_FIELD_GROUPS[{service!r}]", EventSource(frozenset(), field_group)
     for event_type, field_group in EVENT_TYPE_FIELD_GROUPS.items():
         yield f"EVENT_TYPE_FIELD_GROUPS[{event_type!r}]", _source(field_group, event_type)

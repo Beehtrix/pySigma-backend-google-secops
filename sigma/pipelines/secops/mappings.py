@@ -1,7 +1,5 @@
 from functools import lru_cache
 
-from .event_types import EVENT_TYPE_FIELD_GROUPS
-
 # TODO: EventType field in sysmon logs, ensure value is valid for metadata.event_type
 # TODO: Add mappings/transformations for LogonType to Authentication.Mechanism enum conversion for logon events
 
@@ -112,25 +110,6 @@ def get_field_mappings() -> dict[str, dict[str, str]]:
             "answers": "network.dns.answers.name",
         },
     }
-
-
-def get_field_mappings_by_event_type(metadata_event_type: str) -> dict[str, str]:
-    """
-    Get the field mappings for a given event type
-
-    Args:
-        metadata_event_type (str): The event type to get the field mappings for
-
-    Returns:
-        Dict[str, str]: The field mappings for the given event type
-    """
-
-    event_type = EVENT_TYPE_FIELD_GROUPS.get(metadata_event_type)
-    if not event_type:
-        return {}
-
-    all_mappings = get_field_mappings()
-    return all_mappings.get(event_type, {})
 
 
 enum_mappings = {

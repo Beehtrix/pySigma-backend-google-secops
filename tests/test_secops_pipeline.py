@@ -1,7 +1,6 @@
 import pytest
 
 from sigma.backends.secops import SecOpsBackend
-from sigma.pipelines.secops.mappings import get_field_mappings_by_event_type
 from sigma.pipelines.secops.secops import secops_udm_pipeline
 from sigma.pipelines.secops.utils import get_rule_detection_fields
 from sigma.rule import SigmaRule
@@ -84,12 +83,6 @@ def test_utils_get_rule_detection_fields():
 
     fields = sorted(get_rule_detection_fields(rule))
     assert fields == ["CommandLine", "Image", "ParentProcessImage"]
-
-
-def test_get_field_mappings_by_event_type():
-    mappings = get_field_mappings_by_event_type("PROCESS_LAUNCH")
-    assert "CommandLine" in mappings
-    assert mappings["CommandLine"] == "target.process.command_line"
 
 
 def test_add_metadata_postprocessing(secops_pipeline):

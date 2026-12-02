@@ -16,7 +16,7 @@ from sigma.rule import SigmaDetectionItem, SigmaRule
 from sigma.types import SigmaString, SigmaType
 
 from .errors import InvalidUDMFieldError
-from .event_types import EVENT_TYPE_FIELD_GROUPS, NO_EVENT_SOURCE, EventSource, resolve_event_source
+from .event_types import NO_EVENT_SOURCE, EventSource, field_groups_for_event_types, resolve_event_source
 from .mappings import enum_mappings, get_field_mappings
 from .validators import is_valid_udm_field
 
@@ -120,7 +120,7 @@ def _snapshot(value: object) -> object:
 
 @dataclass
 class SetRuleEventSourceTransformation(PreprocessingTransformation):
-    """Sets the rule's `event_types` custom attribute, and records its field group for the field-mapping step.
+    """Sets the rule's `event_types` custom attribute, and records its field groups for the field-mapping step.
 
     `event_types` is the set of UDM event types written in front of the query as `metadata.event_type = ...`. An
     empty set means no such filter is written.
@@ -130,12 +130,12 @@ class SetRuleEventSourceTransformation(PreprocessingTransformation):
     raises `SigmaTransformationError`, including an empty list, an empty string, `0`, `false` and an empty mapping,
     because the names are written into the generated query and a value that is not a known UDM event type could
     change the query's structure. Only a missing `event_types` key, or one set to `null`, means the rule sets none;
-    then `resolve_event_source` (`event_types.py`) works out the types and field group from the rule's log source and,
+    then `resolve_event_source` (`event_types.py`) works out the types and field groups from the rule's log source and,
     for a Windows service, the event IDs its condition pins. Those types are checked against the enum too.
 
     The rule's own value is copied to a plain attribute of the rule object the first time the rule is seen, and
     every later pass checks that copy. Changing `custom_attributes["event_types"]` in code after the first conversion
-    therefore has no effect: the first value is kept. The types and field group worked out from the tables are also
+    therefore has no effect: the first value is kept. The types and field groups worked out from the tables are also
     kept on a plain attribute after the first pass, because the event IDs they come from have been renamed by the
     field mappings by the time of a second pass. A rule can be converted again after a `default` conversion. After a
     `yara_l` conversion it can't be, on this code or on 1.0.0, because that conversion has already added the
@@ -179,8 +179,12 @@ class SetRuleEventSourceTransformation(PreprocessingTransformation):
             setattr(rule, _OWN_EVENT_TYPES_ATTRIBUTE, own_value)
         if own_value is not None:
             event_types = self._validated_event_types(own_value)
-            # The field group comes from the types themselves (see EventTypeFieldMappingTransformation).
-            setattr(rule, _EVENT_SOURCE_ATTRIBUTE, EventSource(frozenset(event_types), None))
+            # The field groups come from the types themselves, the alphabetically first type's winning (#3).
+            setattr(
+                rule,
+                _EVENT_SOURCE_ATTRIBUTE,
+                EventSource(frozenset(event_types), field_groups_for_event_types(event_types)),
+            )
         else:
             source = getattr(rule, _EVENT_SOURCE_ATTRIBUTE, None)
             if not isinstance(source, EventSource):
@@ -193,7 +197,7 @@ class SetRuleEventSourceTransformation(PreprocessingTransformation):
 
 
 class EventTypeFieldMappingTransformation(FieldMappingTransformation):
-    """Maps field names with the field group that `SetRuleEventSourceTransformation` recorded for the rule.
+    """Maps field names with the field groups that `SetRuleEventSourceTransformation` recorded for the rule.
 
     The mapping is built fresh for each rule, so one rule's mappings never carry over to the next (#32).
     """
@@ -211,22 +215,14 @@ class EventTypeFieldMappingTransformation(FieldMappingTransformation):
 
     @staticmethod
     def _mapping_for(rule: SigmaRule | SigmaCorrelationRule) -> dict[str | None, str | list[str]]:
-        """Return the field mapping for the rule's field group.
-
-        For a rule's own `event_types`, the group comes from each type (`EVENT_TYPE_FIELD_GROUPS`). When several of
-        its types have different mappings for the same field, the mapping of the alphabetically first type wins. The
-        types are sorted, so the winner doesn't depend on Python's string hashing (#3).
-        """
+        """Return the merged field mapping of the rule's field groups. Where two groups map the same field
+        differently, the earlier group in `EventSource.field_groups` wins."""
         source = getattr(rule, _EVENT_SOURCE_ATTRIBUTE, None)
         if not isinstance(source, EventSource):
             return {}
         all_mappings = get_field_mappings()
         mapping: dict[str | None, str | list[str]] = {}
-        if getattr(rule, _OWN_EVENT_TYPES_ATTRIBUTE, None) is not None:
-            # Reversed, so the first name in sorted order is applied last and wins.
-            for event_type in sorted(source.event_types, reverse=True):
-                if field_group := EVENT_TYPE_FIELD_GROUPS.get(event_type):
-                    mapping.update(all_mappings.get(field_group, {}))
-        elif source.field_group is not None:
-            mapping.update(all_mappings[source.field_group])
+        # Reversed, so the first group is applied last and wins.
+        for field_group in reversed(source.field_groups):
+            mapping.update(all_mappings[field_group])
         return mapping

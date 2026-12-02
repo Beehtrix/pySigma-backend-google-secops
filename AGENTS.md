@@ -75,7 +75,7 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
     `secops_udm_pipeline()`, or `-p secops_udm` in sigma-cli.
 - `sigma/pipelines/secops/secops.py`: `secops_udm_pipeline(prepend_metadata=True)`. In order, it:
   1. records the `prepend_metadata` option;
-  2. sets the event types and field-mapping group from the log source and, for a Windows service, the event IDs
+  2. sets the event types and field-mapping groups from the log source and, for a Windows service, the event IDs
      the rule's condition requires (`SetRuleEventSourceTransformation`, using `resolve_event_source` in
      `event_types.py`);
   3. maps Sigma field names to UDM fields;
@@ -103,7 +103,9 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
     `meta:` block, and `LINE_BREAK_CHARS`. It imports nothing from the backend, so the pipeline modules can use it;
   - `mappings.py`: field mappings;
   - `event_types.py`: the event-type tables, which follow Google's WINDOWS_SYSMON and WINEVTLOG parser pages, and
-    `resolve_event_source`, the only code that chooses a rule's event types and field-mapping group;
+    `resolve_event_source`, which chooses a rule's event types and field-mapping groups from its log source and
+    event IDs. A rule's own top-level `event_types` value replaces them; `SetRuleEventSourceTransformation` in
+    `transformations.py` handles that value;
   - `utils.py`: `get_rule_detection_fields`;
   - `validators.py`: UDM field-name checks;
   - `errors.py`: the package's error type.
