@@ -62,20 +62,20 @@ def test_yara_l_meta_omits_unset_optional_fields():
 
     result = transform.apply(rule, '$event1.target.process.command_line = "valueA"')
 
-    assert '    rule_name = "Meta Omission Test"' in result
-    assert "    title =" not in result
-    assert "    falsepositives =" not in result
-    assert '= "None"' not in result
-    assert "    id =" not in result
-    assert "    description =" not in result
-    assert "    author =" not in result
-    assert "    reference =" not in result
-    assert "    date =" not in result
-    assert "    tags =" not in result
-    assert "    severity =" not in result
-    assert "    tactic =" not in result
-    assert "    technique =" not in result
-    assert "    false_positives =" not in result
+    assert result == (
+        "\n"
+        "rule meta_omission_test {\n"
+        "  meta:\n"
+        '    rule_name = "Meta Omission Test"\n'
+        "\n"
+        "  events:\n"
+        '    $event1.target.process.command_line = "valueA"\n'
+        "\n"
+        "  condition:\n"
+        "    $event1\n"
+        "}\n"
+        "    "
+    )
 
 
 def test_yara_l_meta_preserves_set_optional_fields():
@@ -115,17 +115,30 @@ def test_yara_l_meta_preserves_set_optional_fields():
 
     result = transform.apply(rule, '$event1.target.process.command_line = "valueA"')
 
-    assert '    id = "11111111-1111-1111-1111-111111111111"' in result
-    assert '    rule_name = "Meta Complete Test"' in result
-    assert '    description = "Test description"' in result
-    assert '    author = "Anwesh Mahapatra"' in result
-    assert '    reference = "https://example.com/ref1, https://example.com/ref2"' in result
-    assert '    date = "2026-07-07"' in result
-    assert '    tags = "attack.execution, attack.t1059"' in result
-    assert '    severity = "High"' in result
-    assert '    tactic = "TA0002"' in result
-    assert '    technique = "T1059"' in result
-    assert '    false_positives = "Admin activity, Testing"' in result
+    assert result == (
+        "\n"
+        "rule meta_complete_test {\n"
+        "  meta:\n"
+        '    rule_name = "Meta Complete Test"\n'
+        '    id = "11111111-1111-1111-1111-111111111111"\n'
+        '    description = "Test description"\n'
+        '    author = "Anwesh Mahapatra"\n'
+        '    reference = "https://example.com/ref1, https://example.com/ref2"\n'
+        '    date = "2026-07-07"\n'
+        '    tags = "attack.execution, attack.t1059"\n'
+        '    severity = "High"\n'
+        '    tactic = "TA0002"\n'
+        '    technique = "T1059"\n'
+        '    false_positives = "Admin activity, Testing"\n'
+        "\n"
+        "  events:\n"
+        '    $event1.target.process.command_line = "valueA"\n'
+        "\n"
+        "  condition:\n"
+        "    $event1\n"
+        "}\n"
+        "    "
+    )
 
 
 def _convert_yara_l(rule_yaml: str) -> str:
@@ -192,7 +205,7 @@ def test_yara_l_full_output_with_all_meta_fields():
 
 
 def test_yara_l_full_output_with_only_a_title():
-    """With no optional metadata, the meta section holds only the title line."""
+    """With no optional metadata, the meta section holds only the rule_name line."""
     result = _convert_yara_l(
         """
         title: Bare Rule

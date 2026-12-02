@@ -92,8 +92,9 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   - `postprocessing.py`: the `metadata.event_type` prefix and the YARA-L rule template, with the rule name built by
     `_rule_name` and each `meta:` line written by `_meta_line`. The `meta:` keys are `rule_name`, `id`,
     `description`, `author`, `reference`, `date`, `tags`, `severity`, `tactic`, `technique` and `false_positives`,
-    each left out when the rule has no value. `ATTACK_TACTIC_IDS` maps the `attack.` tactic tags to MITRE tactic IDs
-    for `tactic`, and `_attack_ids` also finds the `technique` IDs;
+    each left out when the rule has no value, except `rule_name`, which is always written.
+    `ATTACK_TACTIC_IDS` maps the `attack.` tactic tags to MITRE tactic IDs for `tactic`,
+    and `_attack_ids` also finds the `technique` IDs;
   - `quoting.py`: `quoted_string`, which writes text between double quotes for both the backend and the YARA-L
     `meta:` block, and `LINE_BREAK_CHARS`. It imports nothing from the backend, so the pipeline modules can use it;
   - `mappings.py`: field mappings;

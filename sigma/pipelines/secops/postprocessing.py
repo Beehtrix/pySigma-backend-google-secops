@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from sigma.exceptions import SigmaRuleLocation, SigmaTransformationError
 from sigma.pipelines.secops.quoting import quoted_string
 from sigma.processing.postprocessing import QueryPostprocessingTransformation
-from sigma.rule import SigmaRule, SigmaRuleTag
+from sigma.rule import SigmaRule
 
 # UDM event type names are upper-case letters, digits and underscores only.
 _EVENT_TYPE_NAME = re.compile(r"[A-Z0-9_]+")
@@ -21,10 +21,10 @@ _RULE_NAME_PREFIX = "sigma_"
 # MITRE ATT&CK enterprise tactic IDs by Sigma tag name, for the meta: "tactic" line.
 # - The first 12 entries are the slugs in the Sigma tags appendix, under "attack":
 #   https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-appendix-tags.md
-# - The other four are the tactics on MITRE's enterprise tactics page that the appendix leaves out, and that
-#   SigmaHQ's rules use: https://attack.mitre.org/tactics/enterprise/. "stealth" is MITRE's current name for
-#   TA0005, which the appendix still calls defense-evasion, so both slugs map to TA0005; "defense-impairment" is
-#   the separate tactic TA0112.
+# - The other four slugs are ones SigmaHQ's rules use, taken from MITRE's enterprise tactics page
+#   (https://attack.mitre.org/tactics/enterprise/). Three are tactics the appendix leaves out: reconnaissance
+#   (TA0043), resource-development (TA0042) and defense-impairment (TA0112). "stealth" is MITRE's current name
+#   for TA0005, which the appendix still calls defense-evasion, so both slugs map to TA0005.
 ATTACK_TACTIC_IDS: dict[str, str] = {
     "initial-access": "TA0001",
     "execution": "TA0002",
@@ -145,24 +145,34 @@ rule {name} {{
     def _attack_ids(tags: Sequence[object]) -> tuple[list[str], list[str]]:
         """Return the ATT&CK tactic IDs and technique IDs named by the rule's tags, each in tag order without repeats.
 
-        Only tags in the "attack" namespace count. A tactic tag's name is lower-cased and has "_" turned into "-"
-        before it is looked up in ATTACK_TACTIC_IDS. A technique tag is a name of the form t1234 or t1234.567,
-        written in upper case. Group, software and data-source tags, unknown names, and tags from other namespaces
-        are in neither list; they remain in the "tags" line.
+        Each tag is read as the text that the "tags" line writes for it, str(tag), split at the first ".": the
+        namespace before it and the name after it. A tag with no "." counts for neither list. Only tags in the
+        "attack" namespace count, whatever the case of the namespace ("Attack.Execution" and "ATTACK.T1059" do). A
+        tactic tag's name is lower-cased and has "_" turned into "-" before it is looked up in ATTACK_TACTIC_IDS. A
+        technique tag is a name of the form t1234 or t1234.567, written in upper case. Other ATT&CK IDs (groups,
+        software, data sources, mitigations, assets), unknown names, and tags from other namespaces are in neither
+        list; they remain in the "tags" line.
         """
         tactics: list[str] = []
         techniques: list[str] = []
+        # Sets beside the lists, so that a rule with very many tags doesn't take time that grows with the
+        # square of the tag count.
+        seen_tactics: set[str] = set()
+        seen_techniques: set[str] = set()
         for tag in tags:
-            if not isinstance(tag, SigmaRuleTag) or tag.namespace != "attack":
+            namespace, dot, name = str(tag).partition(".")
+            if not dot or namespace.lower() != "attack":
                 continue
-            name = tag.name.lower().replace("_", "-")
+            name = name.lower().replace("_", "-")
             tactic = ATTACK_TACTIC_IDS.get(name)
             if tactic is not None:
-                if tactic not in tactics:
+                if tactic not in seen_tactics:
+                    seen_tactics.add(tactic)
                     tactics.append(tactic)
             elif _ATTACK_TECHNIQUE.fullmatch(name):
                 technique = name.upper()
-                if technique not in techniques:
+                if technique not in seen_techniques:
+                    seen_techniques.add(technique)
                     techniques.append(technique)
         return tactics, techniques
 

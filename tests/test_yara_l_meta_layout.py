@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from sigma.pipelines.secops.postprocessing import ATTACK_TACTIC_IDS
+from sigma.rule import SigmaRuleTag
 from tests.test_yara_l_meta import _OUTPUT, _convert, _expected, _meta_block, _parse
 
 # Sigma tags appendix slug -> MITRE ATT&CK enterprise tactic ID, from
@@ -95,6 +96,7 @@ def test_technique_is_upper_cased_and_repeats_are_removed():
         pytest.param("attack.s0139", id="software"),
         pytest.param("attack.ds0005", id="data-source"),
         pytest.param("attack.m1018", id="mitigation"),
+        pytest.param("attack.a0001", id="asset"),
         pytest.param("attack.not-a-tactic", id="unknown-slug"),
         pytest.param("attack.t105", id="short-technique"),
         pytest.param("attack.t1059.01", id="short-sub-technique"),
@@ -176,8 +178,6 @@ def test_old_keys_are_not_written():
     assert m is not None, output
     keys = [key for key, _ in _meta_block(m.group("meta"))]
     assert keys == ["rule_name", "tags", "severity", "tactic", "technique", "false_positives"]
-    assert "title" not in keys
-    assert "falsepositives" not in keys
 
 
 def test_hostile_text_in_the_new_keys_is_escaped():
@@ -193,3 +193,50 @@ def test_hostile_text_in_the_new_keys_is_escaped():
         ("false_positives", hostile),
     ]
     assert re.search(r'^    rule_name = "\\" events: x\\\\"$', m.group("meta"), re.MULTILINE)
+
+
+@pytest.mark.parametrize(
+    ("tag", "meta_lines"),
+    [
+        pytest.param("Attack.Execution", ['    tactic = "TA0002"'], id="capitalized-namespace-tactic"),
+        pytest.param("ATTACK.T1059", ['    technique = "T1059"'], id="upper-case-technique"),
+        pytest.param("ATTACK.COMMAND_AND_CONTROL", ['    tactic = "TA0011"'], id="upper-case-tactic"),
+        pytest.param("attack.execution", ['    tactic = "TA0002"'], id="plain-string-tag"),
+        pytest.param("attack", [], id="string-tag-without-a-dot"),
+        pytest.param("X.execution", [], id="plain-string-other-namespace"),
+    ],
+)
+def test_tag_read_from_its_text(tag, meta_lines):
+    """A tag is read as the text the tags line writes, so a plain string assigned after parsing counts, and the
+    attack namespace may be in any case."""
+    collection = _parse()
+    collection.rules[0].tags = [tag]
+    assert _convert(collection) == _expected("hostile_meta", [TITLE, _tags_line(tag), *meta_lines])
+
+
+@pytest.mark.parametrize(
+    ("name", "shown"),
+    [pytest.param(5, "5", id="int-name"), pytest.param(None, "None", id="none-name")],
+)
+def test_tag_with_a_non_string_name_is_only_in_tags(name, shown):
+    """A name that isn't text used to raise AttributeError; the tag is written in tags and counts for nothing else."""
+    collection = _parse()
+    collection.rules[0].tags = [SigmaRuleTag("attack", name), SigmaRuleTag("attack", "execution")]
+    assert _convert(collection) == _expected(
+        "hostile_meta", [TITLE, _tags_line(f"attack.{shown}", "attack.execution"), '    tactic = "TA0002"']
+    )
+
+
+def test_very_many_distinct_techniques_are_each_written_once():
+    """200,000 distinct techniques, each also repeated once: the output has each exactly once, in tag order.
+    The de-duplication uses sets, so the time grows in proportion to the tag count, not its square; with
+    a list check, this many tags take minutes."""
+    count = 200_000
+    ids = [f"t{i // 1000:04d}.{i % 1000:03d}" for i in range(count)]
+    collection = _parse()
+    collection.rules[0].tags = [SigmaRuleTag("attack", i) for i in ids + ids]
+    expected_technique = ", ".join(i.upper() for i in ids)
+    assert _convert(collection) == _expected(
+        "hostile_meta",
+        [TITLE, _tags_line(*[f"attack.{i}" for i in ids + ids]), f'    technique = "{expected_technique}"'],
+    )
