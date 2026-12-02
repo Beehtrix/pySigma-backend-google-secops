@@ -86,13 +86,12 @@ by AttackIQ as `pysigma-backend-secops`.
     feed), U+001C to U+001E (file, group and record separators), U+0085 (next line), U+2028 (line separator) and
     U+2029 (paragraph separator) ([#36](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/36));
   - a value with a literal `*` or `?` (escaped in the rule) and no wildcards was written without quotes. It is now a
-    quoted string, with only backslashes and double quotes escaped. One SigmaHQ rule is affected.
-
+    quoted string, with only backslashes and double quotes escaped. One SigmaHQ rule is affected;
   - a `|cidr` value with an IPv6 scope ID (the part after `%`, such as `fe80::%eth0/64`) was written inside the
     quotes of `net.ip_in_range_cidr(field, "...")` unchanged, so `fe80::%x") OR principal.hostname = ("y/64` added
     a condition and a scope ID could hold a line break. Python's `ipaddress` module accepts almost any text in a
     scope ID. CIDR values with a scope ID now raise `SigmaFeatureNotSupportedByBackendError`; other CIDR values
-    convert as before ([#38](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/38));
+    convert as before ([#38](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/38)).
 
   These checks don't cover YARA-L rule names and `meta:` values, which are still written unescaped
   ([AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11),

@@ -360,23 +360,27 @@ def _query_lines(output: str, output_format: str) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    "line",
+    ("line", "reason"),
     [
-        "target.process.command_line = // nocase",
-        "target.process.command_line = /*x/ nocase",
-        'target.process.command_line = "x" // c',
-        "target.process.command_line = /a/ OR principal.user.userid = /root/ nocase",
-        'target.process.command_line = ""a" OR target.process.command_line = "b""',
-        'target.process.command_line = "x',
-        "target.process.command_line = /x\\/",
-        "target.process.command_line = x.*y nocase",
-        "target.process.command_line = 'x'",
+        ("target.process.command_line = // nocase", "comment start at 30 "),
+        ("target.process.command_line = /*x/ nocase", "comment start at 30 "),
+        ('target.process.command_line = "x" // c', "comment start at 34 "),
+        (
+            "target.process.command_line = /a/ OR principal.user.userid = /root/ nocase",
+            "unexpected word 'principal.user.userid' ",
+        ),
+        ('target.process.command_line = ""a" OR target.process.command_line = "b""', "unexpected word 'a' "),
+        ('target.process.command_line = "x', "literal starting at 30 doesn't end "),
+        ("target.process.command_line = /x\\/", "literal starting at 30 doesn't end "),
+        ("target.process.command_line = x.*y nocase", "unexpected word 'x.' "),
+        ("target.process.command_line = 'x'", 'unexpected character "\'" at 30 '),
     ],
 )
-def test_query_structure_rejects(line):
+def test_query_structure_rejects(line, reason):
     """The checker fails on comment starts, unknown words, unterminated literals and text
-    that is neither a literal nor query syntax, so a property test built on it can fail."""
-    with pytest.raises(AssertionError):
+    that is neither a literal nor query syntax, so a property test built on it can fail.
+    Each case is matched against its own reason."""
+    with pytest.raises(AssertionError, match="^" + re.escape(reason)):
         _query_structure(line)
 
 
