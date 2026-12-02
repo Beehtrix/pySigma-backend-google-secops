@@ -99,7 +99,7 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
 
    # Load your Sigma rule
    rule = SigmaRule.from_yaml(
-      """
+       """
       title: Mimikatz CommandLine
       status: test
       logsource:

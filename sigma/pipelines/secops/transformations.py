@@ -146,10 +146,7 @@ class SetRuleEventTypeFromEventIDTransformation(DetectionItemTransformation):
         super().apply(rule)
         if isinstance(rule, SigmaRule):
             for section_title, detection in rule.detection.detections.items():
-                if (
-                    re.match(r"^sel.*", section_title)
-                    and (r := self.apply_detection(detection)) is not None
-                ):
+                if re.match(r"^sel.*", section_title) and (r := self.apply_detection(detection)) is not None:
                     rule.custom_attributes["event_types"].update(r)
 
 
