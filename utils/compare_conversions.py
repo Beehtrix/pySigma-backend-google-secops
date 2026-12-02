@@ -155,13 +155,31 @@ def remove_worktree(repo: pathlib.Path, worktree: pathlib.Path) -> None:
     listing = subprocess.run(
         ["git", "worktree", "list", "--porcelain"], cwd=repo, capture_output=True, text=True, check=False
     )
-    spellings = {str(worktree), os.path.realpath(worktree)}
-    if listing.returncode != 0 or any(f"worktree {path}\n" in listing.stdout + "\n" for path in spellings):
-        logger.warning(
-            "Could not remove the temporary worktree: %s\nRemove it with: git worktree remove --force --force %s",
-            result.stderr.strip(),
-            worktree,
-        )
+    if listing.returncode == 0:
+        path = registered_path(listing.stdout, worktree)
+        if path is None:
+            return
+    else:
+        path = os.path.realpath(worktree)
+    logger.warning(
+        "Could not remove the temporary worktree: %s\nRemove it with: git worktree remove --force --force %s",
+        result.stderr.strip(),
+        path,
+    )
+
+
+def registered_path(porcelain: str, worktree: pathlib.Path) -> str | None:
+    """Return the spelling of ``worktree`` that ``git worktree list --porcelain`` shows, or None.
+
+    git records the path with symlinks resolved, which differs from the path the script
+    created when the temporary directory is under a symlink (as on macOS). The removal
+    command printed for the user only works with the recorded spelling.
+    """
+    listed = "\n" + porcelain + "\n"
+    for path in (os.path.realpath(worktree), str(worktree)):
+        if f"\nworktree {path}\n" in listed:
+            return path
+    return None
 
 
 def git(*args: str, cwd: pathlib.Path) -> str:

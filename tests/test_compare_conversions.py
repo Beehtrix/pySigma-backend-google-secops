@@ -1,0 +1,228 @@
+"""Tests for utils/compare_conversions.py, the before/after comparison script."""
+
+import logging
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import types
+
+import pytest
+
+from utils import compare_conversions as cc
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+RULE = REPO / "tests" / "files" / "sigma_rule.yml"
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("sigma.backends.secops", True),
+        ("sigma.backends.secops.secops", True),
+        ("sigma.pipelines.secops", True),
+        ("sigma.pipelines.secops.transformations", True),
+        ("sigma.backends.secops_other", False),
+        ("sigma.pipelines.secopsx.y", False),
+        ("sigma.backends", False),
+        ("sigma.pipelines", False),
+        ("sigma.conversion.base", False),
+    ],
+)
+def test_in_package_matches_only_this_package(name: str, expected: bool) -> None:
+    assert cc.in_package(name) is expected
+
+
+def test_registered_path_finds_the_resolved_spelling(tmp_path: pathlib.Path) -> None:
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(real)
+    worktree = link / "base"
+    porcelain = f"worktree /repo\nHEAD abc\n\nworktree {real / 'base'}\nHEAD def\ndetached\n"
+
+    assert cc.registered_path(porcelain, worktree) == str(real / "base")
+
+
+def test_registered_path_finds_the_unresolved_spelling(tmp_path: pathlib.Path) -> None:
+    worktree = tmp_path / "base"
+    porcelain = f"worktree {worktree}\nHEAD def\ndetached"
+
+    assert cc.registered_path(porcelain, worktree) == str(worktree)
+
+
+def test_registered_path_ignores_paths_that_only_share_a_prefix(tmp_path: pathlib.Path) -> None:
+    worktree = tmp_path / "base"
+    porcelain = f"worktree {worktree}-other\nHEAD def\n\nworktree /x{worktree}\nHEAD abc\n"
+
+    assert cc.registered_path(porcelain, worktree) is None
+
+
+def test_check_loaded_from_rejects_a_module_from_another_tree(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stray = types.ModuleType("sigma.pipelines.secops.stray")
+    stray.__file__ = str(tmp_path / "elsewhere" / "stray.py")
+    monkeypatch.setitem(sys.modules, "sigma.pipelines.secops.stray", stray)
+
+    with pytest.raises(SystemExit, match=r"sigma\.pipelines\.secops\.stray was loaded from"):
+        cc.check_loaded_from(REPO)
+
+
+def test_check_loaded_from_accepts_this_checkout() -> None:
+    import sigma.backends.secops  # noqa: F401 - loads the package under test
+    import sigma.pipelines.secops  # noqa: F401
+
+    assert cc.check_loaded_from(REPO) == str(REPO / "sigma" / "backends" / "secops")
+
+
+def _fake_git(results: dict[str, subprocess.CompletedProcess[str]]):  # noqa: ANN202 - test helper
+    """Return a stand-in for subprocess.run that answers git subcommands from ``results``."""
+
+    def run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        return results[command[2]]
+
+    return run
+
+
+def test_remove_worktree_warns_with_the_recorded_path(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    real = tmp_path / "real"
+    real.mkdir()
+    (tmp_path / "link").symlink_to(real)
+    worktree = tmp_path / "link" / "base"
+    monkeypatch.setattr(
+        cc.subprocess,
+        "run",
+        _fake_git(
+            {
+                "remove": subprocess.CompletedProcess([], 128, "", "fatal: refused"),
+                "list": subprocess.CompletedProcess([], 0, f"worktree {real / 'base'}\nHEAD abc\n", ""),
+            }
+        ),
+    )
+
+    with caplog.at_level(logging.WARNING):
+        cc.remove_worktree(tmp_path, worktree)
+
+    assert caplog.messages == [
+        "Could not remove the temporary worktree: fatal: refused\n"
+        f"Remove it with: git worktree remove --force --force {real / 'base'}"
+    ]
+
+
+def test_remove_worktree_is_quiet_when_nothing_was_registered(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(
+        cc.subprocess,
+        "run",
+        _fake_git(
+            {
+                "remove": subprocess.CompletedProcess([], 128, "", "fatal: not a working tree"),
+                "list": subprocess.CompletedProcess([], 0, "worktree /repo\nHEAD abc\n", ""),
+            }
+        ),
+    )
+
+    with caplog.at_level(logging.WARNING):
+        cc.remove_worktree(tmp_path, tmp_path / "base")
+
+    assert caplog.messages == []
+
+
+def test_remove_worktree_warns_when_listing_fails(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(
+        cc.subprocess,
+        "run",
+        _fake_git(
+            {
+                "remove": subprocess.CompletedProcess([], 128, "", "fatal: refused"),
+                "list": subprocess.CompletedProcess([], 128, "", "fatal: broken"),
+            }
+        ),
+    )
+
+    with caplog.at_level(logging.WARNING):
+        cc.remove_worktree(tmp_path, tmp_path / "base")
+
+    assert caplog.messages == [
+        "Could not remove the temporary worktree: fatal: refused\n"
+        f"Remove it with: git worktree remove --force --force {os.path.realpath(tmp_path / 'base')}"
+    ]
+
+
+def _git(repo: pathlib.Path, *args: str) -> None:
+    subprocess.run(
+        ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", *args],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+
+
+@pytest.fixture
+def scratch_repo(tmp_path: pathlib.Path) -> pathlib.Path:
+    """A git repository with a commit that has no package, then one with this checkout's package and script."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "--quiet", "--initial-branch=main")
+    (repo / "README.md").write_text("empty\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "--quiet", "-m", "no package yet")
+    _git(repo, "tag", "no-package")
+    shutil.copytree(REPO / "sigma", repo / "sigma", ignore=shutil.ignore_patterns("__pycache__"))
+    (repo / "utils").mkdir()
+    shutil.copy2(REPO / "utils" / "compare_conversions.py", repo / "utils" / "compare_conversions.py")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "--quiet", "-m", "package")
+    return repo
+
+
+def _compare(repo: pathlib.Path, rules: pathlib.Path, base: str) -> subprocess.CompletedProcess[str]:
+    script = repo / "utils" / "compare_conversions.py"
+    return subprocess.run(
+        [sys.executable, str(script), str(rules), "--base", base],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+@pytest.fixture
+def rules(tmp_path: pathlib.Path) -> pathlib.Path:
+    directory = tmp_path / "rules"
+    directory.mkdir()
+    shutil.copy2(RULE, directory / RULE.name)
+    return directory
+
+
+def test_end_to_end_exit_statuses(scratch_repo: pathlib.Path, rules: pathlib.Path) -> None:
+    unchanged = _compare(scratch_repo, rules, "HEAD")
+    assert (unchanged.returncode, unchanged.stdout) == (0, "All 2 conversions match HEAD.\n")
+
+    template = scratch_repo / "sigma" / "pipelines" / "secops" / "postprocessing.py"
+    template.write_text(template.read_text(encoding="utf-8").replace("  condition:", "  condition: "), "utf-8")
+    changed = _compare(scratch_repo, rules, "HEAD")
+    assert (changed.returncode, changed.stdout) == (
+        1,
+        f"differs: {RULE.name}:yara_l\n1 of 2 conversions differ from HEAD.\n",
+    )
+
+    failed = _compare(scratch_repo, rules, "no-package")
+    assert failed.returncode == 3
+    assert failed.stdout == ""
+    assert "The conversion with no-package failed" in failed.stderr
+
+
+def test_end_to_end_leaves_no_worktree(scratch_repo: pathlib.Path, rules: pathlib.Path) -> None:
+    _compare(scratch_repo, rules, "HEAD")
+    listing = subprocess.run(
+        ["git", "worktree", "list", "--porcelain"], cwd=scratch_repo, capture_output=True, text=True, check=True
+    )
+
+    assert listing.stdout.count("worktree ") == 1

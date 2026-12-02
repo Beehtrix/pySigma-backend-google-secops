@@ -43,6 +43,7 @@ uvx --python 3.14 --from 'poetry==2.5.2' poetry install
 uvx --python 3.14 --from 'poetry==2.5.2' poetry run python -W error::DeprecationWarning -m pytest
 uvx --python 3.14 --from 'poetry==2.5.2' poetry run ruff check .
 uvx --python 3.14 --from 'poetry==2.5.2' poetry run ruff format --check .
+uvx --python 3.14 --from 'poetry==2.5.2' poetry run pyright
 uvx --python 3.14 --from 'poetry==2.5.2' poetry check --lock
 npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
 ```
@@ -51,8 +52,7 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   with `-W error::DeprecationWarning`, so a new deprecation warning fails the build.
 - **Ruff** is pinned to an exact version in the dev dependencies, because its formatting changes between versions.
   Use the pinned one, through Poetry, not a globally installed ruff.
-- **Pyright** is also pinned, but CI doesn't run it yet. The code has about 110 known errors, which a planned typing
-  change will fix before CI starts enforcing it.
+- **Pyright** is also pinned. CI doesn't run it yet: see "Python coding standards" for its status.
 - **Lock file:** the Poetry lock range is `python = ">=3.11.5,<4.0"` (in `[tool.poetry.dependencies]`), narrower
   than the published `requires-python = ">=3.11"`. That lets the dev-only `soupsieve` resolve to a version with
   its security fixes. A contributor environment therefore needs Python 3.11.5 or newer.
@@ -213,7 +213,10 @@ These apply to all Python code in the repository, including tests and `utils/`.
 - **pytest** for tests. The package builds with Poetry (`poetry-core`), which this project already uses.
 - **Logging:** one module-level logger per module, `logger = logging.getLogger(__name__)`. Library code doesn't
   `print`; scripts in `utils/` print only their results to standard output and send progress and warnings through
-  their logger. Adding loggers to the existing `sigma/` modules is part of the planned typing change.
+  their logger.
+  - Existing code doesn't follow this yet: the `sigma/` modules have no loggers, and
+    `utils/get_field_schema_from_docs.py` prints its progress messages. The planned typing change will fix both.
+    Don't copy them as a pattern.
 - **Errors:** raise pySigma's own error types, for example `sigma.exceptions.SigmaTransformationError`, rather than
   plain `Exception`. This project deliberately departs from the general rule that project-defined errors subclass
   `RuntimeError`: sigma-cli catches only `SigmaError` and `NotImplementedError` and turns them into a clean message,
@@ -241,15 +244,20 @@ These apply to all Python code in the repository, including tests and `utils/`.
   passes on the new.
 - **Prove a regression test against the unfixed code:** revert the fix, watch the test fail, restore it, watch it
   pass. Confirm the revert actually happened; a stash with nothing to stash succeeds quietly and proves nothing.
-- **Assert on observable behaviour,** not on whether a mock was called. For this backend that means the generated
-  query or YARA-L text: compare whole strings, not substrings (a template layout bug once passed every substring
-  test).
+- **Assert on observable behaviour,** not on whether a mock was called. Mock only at the boundary where the code
+  hands off to an external system (for example `git` in `tests/test_compare_conversions.py`), then assert on what was
+  sent or returned. For this backend that means the generated query or YARA-L text: compare whole strings, not
+  substrings (a template layout bug once passed every substring test).
+  - Many existing tests in `tests/test_backend_secops.py` and `tests/test_secops_postprocessing.py` check substrings
+    (for example `assert "condition:" in output[0]`). Don't copy that pattern; new and changed tests compare whole
+    strings.
 - **A test named for an exclusive claim proves both halves.** "Only", "never" and "exactly once" each assert a
-  negative as well as a positive.
+  negative as well as a positive. If the shared setup can't observe the negative half, build a fresh one.
 - **A test that compares two values pins down what they may agree on.** Assert against the expected value directly,
   not only that two outputs match each other.
 - **No coverage padding:** no `# pragma: no cover`, no widening the coverage `omit` list, no trivial passthrough
-  tests. Delete an unreachable branch; write the test for a reachable but awkward one.
+  tests. Delete an unreachable branch; write the test for a reachable but awkward one. If a branch can only be
+  reached by faking it, accept the honest lower coverage and say where the effort stopped.
 - **Tests are hermetic:** no real network, credentials or sleeps, and no dependence on the host's accounts, the uid
   the suite runs as, or the umask.
 - **Build fixtures with what the usual samples lack:** optional fields, oversized values, malformed input,
