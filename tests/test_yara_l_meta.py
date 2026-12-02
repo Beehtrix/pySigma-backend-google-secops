@@ -367,15 +367,37 @@ def test_list_field_that_is_not_a_list_is_rejected(fields, message, tmp_path):
     ("attribute", "value", "message"),
     [
         pytest.param("tags", "x.y", "Rule field 'tags' must be a list, not str", id="tags-string"),
-        pytest.param("references", None, "Rule field 'references' must be a list, not NoneType", id="references-none"),
+        pytest.param("references", {"a", "b"}, "Rule field 'references' must be a list, not set", id="references-set"),
+        pytest.param(
+            "references",
+            (r for r in ["a"]),
+            "Rule field 'references' must be a list, not generator",
+            id="references-generator",
+        ),
     ],
 )
 def test_list_field_assigned_a_non_list_is_rejected(attribute, value, message):
+    """A non-list tags value can only be assigned: pySigma drops one when it parses a rule. A set
+    is rejected because its order depends on Python's string hashing."""
     collection = _parse()
     setattr(collection.rules[0], attribute, value)
     with pytest.raises(SigmaTransformationError) as excinfo:
         _convert(collection)
     assert excinfo.value.args == (message,)
+
+
+@pytest.mark.parametrize("attribute", ["references", "tags", "falsepositives"])
+def test_list_field_set_to_none_is_left_out(attribute):
+    """None means the rule has no value, as for author or description, so no line is written."""
+    collection = _parse(references=["r"], tags=["x.y"], falsepositives=["f"])
+    setattr(collection.rules[0], attribute, None)
+    lines = {
+        "references": '    reference = "r"',
+        "tags": '    tags = "x.y"',
+        "falsepositives": '    falsepositives = "f"',
+    }
+    expected = ['    title = "Hostile meta"'] + [line for name, line in lines.items() if name != attribute]
+    assert _convert(collection) == _expected("hostile_meta", expected)
 
 
 def test_list_field_may_be_a_tuple():

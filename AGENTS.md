@@ -469,8 +469,9 @@ These rules come from bugs that reviews found in this package.
 - **YARA-L rule names and `meta:` values** (`YaraLPostprocessingTransformation` in `postprocessing.py`):
   - `_meta_line` is the only code that writes a `meta:` value. It writes `str()` of the value through
     `quoted_string`, so `\` and `"` are escaped and a line break raises `SigmaFeatureNotSupportedByBackendError`
-    naming the meta key. List fields (references, tags, false positives) are joined with `", "` first; a value that
-    isn't a list or tuple raises `SigmaTransformationError`. The keys are fixed names.
+    naming the meta key. List fields (references, tags, false positives) are joined with `", "` first. `None` counts as
+    empty and leaves the line out; any other value that isn't a list or tuple (a set included, since its order
+    depends on string hashing) raises `SigmaTransformationError`. The keys are fixed names.
   - `_rule_name` builds the rule name from the title: lower-cased, each run of characters other than ASCII letters,
     digits and `_` replaced by one `_`, and `_` removed from both ends. It adds `sigma_` in front when the result is
     empty, starts with a digit or has no `_` (a one-word name could be a YARA-L keyword). The name always matches

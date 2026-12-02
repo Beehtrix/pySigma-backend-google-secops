@@ -113,7 +113,7 @@ by AttackIQ as `pysigma-backend-secops`.
   `rename_svchost_via_cmd_powershell_test`. Letters outside ASCII are dropped too (`Café au lait` gives
   `caf_au_lait`). The name gets a `sigma_` prefix when it would otherwise be empty, start with a digit, or be a
   single word, which could be a YARA-L keyword: the title `Test` now gives `sigma_test`, not `test`. 821 of the
-  1,889 YARA-L rules converted from SigmaHQ's rules get a different name. Different titles can now give the same
+  1,889 YARA-L rules converted from SigmaHQ's rules get a different name. More titles now give the same
   name: `a/b`, `a b` and `A-B` all give `a_b`. No two SigmaHQ rules share a name. Google doesn't document which
   characters a rule name may contain or how long it may be, or what happens to rules with the same name, so this
   hasn't been confirmed on a SecOps tenant
@@ -121,8 +121,10 @@ by AttackIQ as `pysigma-backend-secops`.
 - In YARA-L output, a number in a rule's `references` or `falsepositives` list raised `TypeError`; it is now written
   as text. When one of these fields isn't a list at all (pySigma keeps such a value when a rule is parsed with
   `collect_errors=True`), a number raised `TypeError` and a string was split into its characters
-  (`references: 'abc'` gave `reference = "a, b, c"`). Such a value, or a `tags` value that isn't a list, now raises
-  `SigmaTransformationError` (`Rule field 'references' must be a list, not str`). A title that isn't a string
+  (`references: 'abc'` gave `reference = "a, b, c"`). Such a value now raises `SigmaTransformationError`
+  (`Rule field 'references' must be a list, not str`), and so does a `tags` value that isn't a list, which can only
+  be assigned to a parsed rule (pySigma drops one when it reads a rule). `None` in any of the three still leaves the
+  line out, and a tuple is accepted; anything else, a set included, is rejected. A title that isn't a string
   raised `AttributeError`; it now raises `SigmaTransformationError`. (sigma-cli doesn't reach either case: it stops
   at pySigma's own checks of these fields.)
 - A rule's own top-level `event_types` value was written into the query unescaped, so it could close the quotes and

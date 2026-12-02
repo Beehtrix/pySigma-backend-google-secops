@@ -121,11 +121,16 @@ rule {name} {{
     def _list_field(rule: SigmaRule, name: str) -> list[object] | tuple[object, ...]:
         """Return a list field of the rule (references, tags or falsepositives), or raise if it isn't a list.
 
-        pySigma keeps a value that isn't a list when a rule is parsed with collect_errors=True, and a
-        caller can assign one. Joining a string would split it into its characters, and joining a
-        number raises TypeError, so anything but a list or tuple is rejected.
+        None counts as empty, as it does for the other meta fields, so the line is left out. When a
+        rule is parsed with collect_errors=True, pySigma keeps a references or falsepositives value
+        that isn't a list (it records an error and drops a tags value that isn't a list), and a
+        caller can assign any value to any of the three. Joining a string would split it into its
+        characters, joining a number raises TypeError, and a set's order depends on Python's string
+        hashing, so anything but None, a list or a tuple is rejected.
         """
         value: object = getattr(rule, name)
+        if value is None:
+            return ()
         if not isinstance(value, list | tuple):
             raise SigmaTransformationError(
                 f"Rule field {name!r} must be a list, not {type(value).__name__}", source=rule.source
