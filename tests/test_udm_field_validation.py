@@ -269,3 +269,55 @@ def test_field_validation_edge_cases(udm_schema):
 
     # Test non-existent top-level field
     assert not is_valid_udm_field("nonexistent.field", udm_schema)
+
+
+INJECTION_FIELD = 'principal.hostname.x = "a" OR principal.hostname'
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        # A string field ends the path; the old check stopped there and ignored the rest.
+        "principal.hostname.anything",
+        "target.process.command_line.x.y",
+        # An enum field ends the path too.
+        "metadata.event_type.x",
+        # A field name that would add a condition to the query.
+        INJECTION_FIELD,
+        # These two were already rejected before the fix; they pin the same rule for
+        # a number field (uint64) and for a type with no listed fields.
+        "network.sent_bytes.x",
+        "security_result.action.x",
+    ],
+)
+def test_parts_after_a_leaf_field_are_rejected(field, udm_schema):
+    assert not is_valid_udm_field(field, udm_schema)
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        # parent_process is a process, which has its own parent_process.
+        "principal.process.parent_process.parent_process.pid",
+        # labels is a "label" type, whose fields are listed under Subtypes.
+        "principal.labels.key",
+        # managers is a "@user" type.
+        "principal.user.managers.userid",
+    ],
+)
+def test_deep_paths_through_message_types_stay_valid(field, udm_schema):
+    assert is_valid_udm_field(field, udm_schema)
+
+
+def test_fields_listed_inline_lead_to_the_next_level():
+    # The bundled schema lists every message type's fields under "Subtypes", but the check
+    # also accepts fields written inline, and a leaf inside them still ends the path.
+    schema = {
+        "Nouns": [],
+        "GroupedFields": {},
+        "Subtypes": {},
+        "TopLevelFields": {"extensions": {"auth": {"type": "string"}}},
+    }
+    assert is_valid_udm_field("extensions.auth.type", schema)
+    assert not is_valid_udm_field("extensions.auth.type.x", schema)
+    assert not is_valid_udm_field("extensions.auth.missing", schema)

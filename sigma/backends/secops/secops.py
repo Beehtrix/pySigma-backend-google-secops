@@ -1,8 +1,9 @@
 import json
+import re
 from contextlib import contextmanager
 from dataclasses import dataclass
 from importlib import resources
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from sigma.conditions import (
     ConditionAND,
@@ -16,6 +17,7 @@ from sigma.conditions import (
 from sigma.conversion.base import TextQueryBackend
 from sigma.conversion.deferred import DeferredQueryExpression
 from sigma.conversion.state import ConversionState
+from sigma.exceptions import SigmaFeatureNotSupportedByBackendError, SigmaRuleLocation
 from sigma.pipelines.secops.yara_l import yara_l_pipeline
 from sigma.processing.pipeline import ProcessingPipeline
 from sigma.rule import SigmaRule
@@ -34,6 +36,13 @@ from sigma.types import (
     SigmaString,
     SpecialChars,
 )
+
+# A field name the backend may write into a query: dot-separated names made of ASCII letters,
+# digits and underscores, each starting with a letter or underscore. The optional first
+# part ("$event1.") is the event variable that the yara_l output pipeline puts in front
+# of every field. Google's UDM search and YARA-L documentation describe no way to quote
+# or escape a field name, so the backend rejects any other name instead of quoting it.
+FIELD_NAME_PATTERN = re.compile(r"(?:\$[A-Za-z_][A-Za-z0-9_]*\.)?[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 
 
 @dataclass
@@ -144,6 +153,32 @@ class SecOpsBackend(TextQueryBackend):
 
     def __init__(self, processing_pipeline=None, **kwargs):
         super().__init__(processing_pipeline, **kwargs)
+
+    @staticmethod
+    def _check_field_name(field_name: str, source: SigmaRuleLocation | None = None) -> None:
+        """Reject a field name that could change the structure of the query.
+
+        The backend writes field names into the query without quoting, so a name with
+        spaces, quotes, operators or brackets could add conditions of its own. This check
+        runs whatever processing pipeline was used, including none.
+        """
+        if FIELD_NAME_PATTERN.fullmatch(field_name) is None:
+            raise SigmaFeatureNotSupportedByBackendError(
+                f"Field name {field_name!r} can't be used in a SecOps query: field names may contain only "
+                "ASCII letters, digits and underscores, in dot-separated parts that don't start with a digit",
+                source=source,
+            )
+
+    def escape_and_quote_field(self, field_name: str) -> str:
+        """Check a field name before pySigma writes it into the query.
+
+        pySigma 2.2.0 passes field names through this method for every condition type
+        except CIDR, including both fields of a field reference (fieldref). The CIDR
+        conversion writes the field name directly, so convert_condition_field_eq_val
+        checks the name itself before dispatching.
+        """
+        self._check_field_name(field_name)
+        return super().escape_and_quote_field(field_name)
 
     def decide_string_quoting(self, s: SigmaString) -> bool:
         """
@@ -270,6 +305,11 @@ class SecOpsBackend(TextQueryBackend):
         self, cond: ConditionFieldEqualsValueExpression, state: ConversionState, negation: bool = False
     ) -> Any:
         """Conversion dispatcher of field = value conditions. Dispatches to value-specific methods."""
+        # pySigma's CIDR conversion (convert_condition_field_eq_val_cidr in pySigma 2.2.0)
+        # writes cond.field without calling escape_and_quote_field, so check the field name
+        # here, before any value-specific method runs. A condition that pySigma builds during
+        # conversion, such as one value of a windash expansion, has no "source" attribute.
+        self._check_field_name(cond.field, source=getattr(cond, "source", None))
         with self._negated_expressions(negation):
             if isinstance(cond.value, SigmaCasedString):
                 return self.convert_condition_field_eq_val_str_case_sensitive(cond, state)
@@ -463,8 +503,12 @@ class SecOpsBackend(TextQueryBackend):
         Replace wildcards with .* and add nocase.
         """
 
+        # Check here, where the condition's source location is known, so the error names
+        # the rule file; escape_and_quote_field is the fallback and has no location.
+        first_arg = cast(ConditionFieldEqualsValueExpression, cond.args[0])
+        self._check_field_name(first_arg.field, source=getattr(first_arg, "source", None))
         return self.field_in_list_expression.format(
-            field=self.escape_and_quote_field(cond.args[0].field),
+            field=self.escape_and_quote_field(first_arg.field),
             op=self.or_in_operator if isinstance(cond, ConditionOR) else self.and_in_operator,
             list=self.list_separator.join(self.convert_value_for_in_expression(arg.value, state) for arg in cond.args),
         )
@@ -477,10 +521,13 @@ class SecOpsBackend(TextQueryBackend):
         Overridden since UDM doesn't support IN operator - we use eq_token with regex.
         We also separate each expression with AND instead of using | regex in one expression.
         """
+        # Check here so the error carries the rule's source location (see the in-list method).
+        first_arg = cast(ConditionFieldEqualsValueExpression, cond.args[0])
+        self._check_field_name(first_arg.field, source=getattr(first_arg, "source", None))
         joiner = self.token_separator + self.and_token + self.token_separator
         converted = [
             self.re_not_expression.format(
-                field=self.escape_and_quote_field(cond.args[0].field),
+                field=self.escape_and_quote_field(first_arg.field),
                 regex=self.convert_value_for_in_expression(arg.value, state),
             )
             for arg in cond.args

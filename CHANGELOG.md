@@ -38,6 +38,18 @@ by AttackIQ as `pysigma-backend-secops`.
 - README: the Python example said the backend applies the SecOps pipeline by itself, which it doesn't; it now
   passes the pipeline explicitly. The installation instructions now explain the upgrade from `pysigma-backend-secops`,
   and warn that `sigma plugin install secops` installs AttackIQ's old package over this one.
+- A field name could add structure of its own to the generated query, in both output formats. The UDM field check
+  stopped at the first string or enum field it recognised and ignored the rest of the name, and the backend writes
+  field names into the query unchanged. So the rule field `'principal.hostname.x = "a" OR principal.hostname'`
+  passed the check and produced a query containing `principal.hostname.x = "a" OR principal.hostname = "evil" nocase`.
+  Two checks now prevent this:
+  - `secops_udm_pipeline()` checks every part of a field name against the UDM schema, so a name that continues after
+    a field with no fields of its own, such as `principal.hostname.x`, fails with `InvalidUDMFieldError`;
+  - the backend itself rejects any field name that isn't dot-separated parts made of ASCII letters, digits and
+    underscores, where no part starts with a digit (optionally after one `$name.` event variable, such as the `$event1.`
+    that YARA-L output adds), with `SigmaFeatureNotSupportedByBackendError`. This applies whatever processing pipeline
+    is used. Custom pipelines that map fields to names the pattern doesn't allow, such as map syntax
+    (`additional.fields["k"]`) or names with hyphens, now fail at the backend instead of producing a query.
 
 ### Added
 
