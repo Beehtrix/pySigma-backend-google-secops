@@ -72,14 +72,17 @@ by AttackIQ as `pysigma-backend-secops`.
     `NotImplementedError`, and `not` is kept for all `|cased` values instead of being dropped (the `|cased` part of
     [#30](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/30))
     ([#35](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/35));
-  - an empty regular expression was written as `//`, which starts a comment in UDM search and YARA-L. A value made
-    only of `*` wildcards is written as `/^/`, as a single `*` already was; an empty `|re` pattern raises
-    `SigmaFeatureNotSupportedByBackendError`; and in a negated list, an empty string is written as `/^$/` and a value
-    of only `*` wildcards as `/^/`. Five SigmaHQ rules with an empty string in a negated list are affected
+  - several values were written as the empty regular expression `//`, which starts a comment in UDM search and
+    YARA-L: a value of two or more `*` wildcards, an empty `|re` pattern, and an empty string or a value of only `*`
+    wildcards in a negated list. Now a value of only `*` wildcards is written as `/^/`, as a single `*` already was;
+    an empty `|re` pattern raises `SigmaFeatureNotSupportedByBackendError`; and an empty string in a negated list is
+    written as `/^$/`. Five SigmaHQ rules with an empty string in a negated list are affected
     ([#36](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/36));
-  - a value containing a line break or carriage return was written unchanged, so rule text could start a new line of
-    the query. It now raises `SigmaFeatureNotSupportedByBackendError`
-    ([#36](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/36));
+  - a value containing a line break was written unchanged, so rule text could start a new line of the query. A value
+    containing any character Python's `str.splitlines()` treats as a line boundary now raises
+    `SigmaFeatureNotSupportedByBackendError`: line feed, carriage return, U+000B (line tabulation), U+000C (form
+    feed), U+001C to U+001E (file, group and record separators), U+0085 (next line), U+2028 (line separator) and
+    U+2029 (paragraph separator) ([#36](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/36));
   - a value with a literal `*` or `?` (escaped in the rule) and no wildcards was written without quotes. It is now a
     quoted string, with only backslashes and double quotes escaped. One SigmaHQ rule is affected.
 

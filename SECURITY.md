@@ -40,8 +40,6 @@ they're unfixed:
 - every issue in this repository labelled
   [`security`](https://github.com/seanthegeek/pySigma-backend-google-secops/issues?q=label%3Asecurity) that is
   still open or was closed without a fix;
-- field names that add query structure, being fixed in pull request
-  [#13](https://github.com/seanthegeek/pySigma-backend-google-secops/pull/13);
 - YARA-L rule names keep the title's punctuation, including quotes and braces
   ([AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11));
 - YARA-L `meta:` values don't escape double quotes

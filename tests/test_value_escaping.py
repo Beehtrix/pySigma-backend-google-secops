@@ -229,36 +229,59 @@ def test_empty_regex_is_rejected(condition, output_format):
     assert str(excinfo.value) == EMPTY_REGEX_ERROR
 
 
+# Each character Python's str.splitlines() splits on, the form repr() writes it in inside
+# the error message, and its code point.
+LINE_BREAKS = [
+    pytest.param("\n", r"\n", "000A", id="U+000A"),
+    pytest.param("\r", r"\r", "000D", id="U+000D"),
+    pytest.param("\x0b", r"\x0b", "000B", id="U+000B"),
+    pytest.param("\x0c", r"\x0c", "000C", id="U+000C"),
+    pytest.param("\x1c", r"\x1c", "001C", id="U+001C"),
+    pytest.param("\x1d", r"\x1d", "001D", id="U+001D"),
+    pytest.param("\x1e", r"\x1e", "001E", id="U+001E"),
+    pytest.param("\x85", r"\x85", "0085", id="U+0085"),
+    pytest.param("\u2028", r"\u2028", "2028", id="U+2028"),
+    pytest.param("\u2029", r"\u2029", "2029", id="U+2029"),
+]
+
+
+def test_line_break_cases_cover_every_splitlines_boundary():
+    """The cases above are exactly the characters str.splitlines() splits a line on."""
+    expected = {chr(c) for c in range(0x110000) if len(f"a{chr(c)}b".splitlines()) == 2}
+    assert {case.values[0] for case in LINE_BREAKS} == expected
+
+
 @FORMATS
-@pytest.mark.parametrize("condition", ["sel", "not sel"])
-@pytest.mark.parametrize("line_break", ["\n", "\r"], ids=["newline", "carriage-return"])
+@pytest.mark.parametrize(("line_break", "escaped", "code_point"), LINE_BREAKS)
 @pytest.mark.parametrize(
-    ("modifier", "value", "written"),
+    ("modifier", "value", "condition", "written"),
     [
-        pytest.param(
-            "",
-            "x{br}/foo/ or principal.user.userid = /root/",
-            "x{br}/foo/ or principal.user.userid = /root/",
-            id="string",
-        ),
-        pytest.param("|contains", "x{br}y.", "x{br}y\\.", id="contains"),
-        pytest.param("", ["x{br}y", "z"], "x{br}y|z", id="list"),
-        pytest.param("|re", "x{br}y", "x{br}y", id="re"),
+        pytest.param("", "x{br}y", "sel", "x{br}y", id="string"),
+        pytest.param("", "x{br}y", "not sel", "x{br}y", id="negated-string"),
+        pytest.param("|cased", "x{br}y", "sel", "x{br}y", id="cased-string"),
+        pytest.param("|contains", "x{br}/", "sel", "x{br}\\\\/", id="contains"),
+        pytest.param("|contains", "x{br}/", "not sel", "x{br}\\\\/", id="negated-contains"),
+        pytest.param("|contains|cased", "x{br}/", "sel", "x{br}\\\\/", id="cased-contains"),
+        pytest.param("", ["x{br}y", "z"], "sel", "x{br}y|z", id="list"),
+        pytest.param("", ["x{br}y", "z"], "not sel", "x{br}y", id="negated-list"),
+        pytest.param("", ["*x{br}y", "z"], "sel", "x{br}y|z", id="wildcard-list"),
+        pytest.param("|re", "x{br}y", "sel", "x{br}y", id="re"),
+        pytest.param("|re", "x{br}y", "not sel", "x{br}y", id="negated-re"),
     ],
 )
-def test_line_break_in_value_is_rejected(modifier, value, written, line_break, condition, output_format):
-    """#36: a line break in a value would put rule text on a line of its own."""
-    if isinstance(value, list):
-        value = [v.format(br=line_break) for v in value]
-        if condition == "not sel":
-            written = "x{br}y"  # each value of a negated list is its own regex
-    else:
-        value = value.format(br=line_break)
-    written = written.format(br=line_break)
+def test_line_break_in_value_is_rejected(
+    modifier, value, condition, written, line_break, escaped, code_point, output_format
+):
+    """#36: a line break in a value could put rule text on a line of its own.
+
+    Each value of a negated list is its own regex, so the error names only the first value.
+    """
+    values = [v.format(br=line_break) for v in value] if isinstance(value, list) else value.format(br=line_break)
     with pytest.raises(SigmaFeatureNotSupportedByBackendError) as excinfo:
-        _convert({"sel": {"CommandLine" + modifier: value}}, condition, output_format)
+        _convert({"sel": {"CommandLine" + modifier: values}}, condition, output_format)
     assert str(excinfo.value) == (
-        f"Value {written!r} contains a line break or carriage return, which the SecOps backend can't write into a query"
+        f"Value '{written.format(br=escaped)}' contains the line break character U+{code_point},"
+        " which the SecOps backend can't write into a query"
     )
 
 

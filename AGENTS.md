@@ -391,8 +391,10 @@ These apply to all Python code in the repository, including tests and `utils/`.
   - `|re` patterns are escaped by pySigma's `convert_value_re`, with the class attributes `re_escape_char` and
     `re_escape`;
   - `_regex_literal` is the only code that adds the `/` delimiters. It rejects an empty pattern and one starting
-    with `*`, which would be written as the comment starts `//` and `/*`, and it and `_string_literal` reject
-    line breaks and carriage returns.
+    with `*`, which would be written as the comment starts `//` and `/*`;
+  - `_regex_literal` and `_string_literal` reject values containing a character in `LINE_BREAK_CHARS`: every
+    character Python's `str.splitlines()` treats as a line boundary (U+000A to U+000D, U+001C to U+001E, U+0085,
+    U+2028 and U+2029). Google doesn't document which characters SecOps treats as the end of a line.
 
   Keywords (values without a field) raise `NotImplementedError`. Google doesn't document how to write `/` inside a
   regex; the backend writes `\/`, which only a test on a SecOps tenant can confirm.
@@ -426,8 +428,6 @@ These apply to all Python code in the repository, including tests and `utils/`.
   - every issue in this repository labelled
     [`security`](https://github.com/seanthegeek/pySigma-backend-google-secops/issues?q=label%3Asecurity) that is
     still open or was closed without a fix (a bug that came back after a fix is a new report, as above);
-  - field names that add query structure, being fixed by PR
-    [#13](https://github.com/seanthegeek/pySigma-backend-google-secops/pull/13);
   - [AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11): YARA-L rule names keep the title's
     punctuation, including quotes and braces;
   - [AttackIQ#12](https://github.com/AttackIQ/pySigma-backend-secops/issues/12): YARA-L `meta:` values don't escape
