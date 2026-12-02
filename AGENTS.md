@@ -218,15 +218,15 @@ third. Read the detail page, not only an overview, because overviews leave out e
      search that project's issues, then check with the maintainer before filing there or adding to an issue there.
   3. **A bug that a PR you are reviewing adds** (in that PR's diff): report it as a finding in that review. A bug
      the review turns up that is already on `main` goes on to the next items.
-  4. **A bug already filed or being fixed here:** search this repository's issues (open and closed) and open PRs,
-     and follow an issue closed as a duplicate to the one it points to. Then:
+  4. **A bug already filed or being fixed here:** search this repository's issues (open and closed) and open PRs, and
+     follow an issue closed as a duplicate to the one it points to. Then take the first of these that applies:
      - if an open PR already fixes it, add what you found to that PR;
-     - if an open issue covers it, add what you found there. If it's in code your own PR already changes, you may
-       also fix it there and reference the issue ("Fixes #N");
-     - if the issue was closed because the bug was fixed and it has come back, file a new issue that links the old
-       one. If it's in code your own PR already changes, you may also fix it there and reference the new issue;
-     - if the issue was closed for another reason (for example as not planned), add what you found there and tell
-       the maintainer. Don't fix it unless the maintainer agrees.
+     - otherwise, if an open issue covers it, add what you found there. If it's in code your own PR already changes, you
+       may also fix it there and reference the issue ("Fixes #N");
+     - otherwise, if the issue was closed because the bug was fixed and it has come back, file a new issue that links
+       the old one. If it's in code your own PR already changes, you may also fix it there and reference the new issue;
+     - otherwise, if the issue was closed for another reason (for example as not planned), add what you found there and
+       tell the maintainer. Don't fix it unless the maintainer agrees.
   5. **A bug in code your own PR already changes:** fix it in that PR, with its own test and, where the changelog
      rule applies, a changelog entry.
   6. **Otherwise file it here,** after reproducing it on the current `main`, with the steps, the actual and expected
@@ -397,8 +397,8 @@ These apply to all Python code in the repository, including tests and `utils/`.
   comes back after a fix, is a new report. (Agents that find something that restates, adds to or reopens one of
   these follow step 1 of "Handle bugs found along the way".)
   - every issue in this repository labelled
-    [`security`](https://github.com/seanthegeek/pySigma-backend-google-secops/issues?q=label%3Asecurity) that
-    isn't fixed on `main`, which includes every open one;
+    [`security`](https://github.com/seanthegeek/pySigma-backend-google-secops/issues?q=label%3Asecurity) that is
+    still open or was closed without a fix (a bug that came back after a fix is a new report, as above);
   - field names that add query structure, being fixed by PR
     [#13](https://github.com/seanthegeek/pySigma-backend-google-secops/pull/13);
   - [AttackIQ#11](https://github.com/AttackIQ/pySigma-backend-secops/issues/11): YARA-L rule names keep the title's
