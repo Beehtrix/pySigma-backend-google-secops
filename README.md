@@ -71,10 +71,14 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
    pip install --upgrade sigma-cli pysigma-backend-google-secops
    ```
 
-   This installs sigma-cli, or upgrades an older sigma-cli to a version that works with pySigma 2.x, which this
-   package needs. If you only use the backend from Python, `pip install pysigma-backend-google-secops` is enough. If
-   other pySigma backends are installed in the same environment, upgrade them too: `pip check` lists any that still
-   need an older pySigma.
+   This installs sigma-cli, or upgrades an older sigma-cli to one that works with pySigma 2.2 or newer, which this
+   package needs. To use the backend only from Python, in an environment where sigma-cli isn't installed,
+   `pip install pysigma-backend-google-secops` is enough.
+
+   All pySigma backends in one environment share a single pySigma, so run `pip check` afterwards. It lists any other
+   backend that still needs pySigma 1.x. Upgrade such a backend only if it has a release that supports pySigma 2;
+   check its requirements on PyPI first. If it has no such release, keep it in a separate virtual environment.
+   Upgrading it anyway installs pySigma 1.x again, which breaks sigma-cli and this package.
 
    > **Warning:** Don't manage this backend with sigma-cli's plugin commands. pySigma's plugin directory still points
    > `secops` at the old AttackIQ package, so `sigma plugin install secops` replaces this package with an old release
