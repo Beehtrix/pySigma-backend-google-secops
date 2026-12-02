@@ -98,11 +98,7 @@ class YaraLPostprocessingTransformation(QueryPostprocessingTransformation):
     def apply(self, rule: SigmaRule, query: str) -> str:  # type: ignore
         name = self._rule_name(rule.title, rule.source)
 
-        # Split the query into lines and remove any leading/trailing whitespace
-        query_lines = [line.strip() for line in query.split("\n") if line.strip()]
-
-        # Join the lines with proper indentation
-        indented_query = "\n    ".join(query_lines)
+        indented_query = "\n    ".join(self._grouped_predicates(query))
 
         meta: list[tuple[str, object]] = [("rule_name", rule.title)]
         if rule.id:
@@ -144,6 +140,26 @@ rule {name} {{
     $event1
 }}
     """
+
+    @staticmethod
+    def _grouped_predicates(query: str) -> list[str]:
+        """Return the text for the events: section as parenthesised groups, one per blank-line-separated part.
+
+        PrependMetadataPostprocessingTransformation puts the event-type condition first and the rule's query after
+        it, separated by a blank line. With prepend_metadata=False there is only the query. Each part is written
+        as one line in parentheses, so a top-level OR inside it stays inside the group. Google documents that
+        predicates on separate lines are joined with "and", and that a predicate on either side of an explicit
+        "or" is grouped with it (https://docs.cloud.google.com/chronicle/docs/yara-l/expressions, "Logical
+        expressions"), but not how a line with an OR in the middle groups with the line before it (#40).
+        Line breaks inside a part are joined with a single space, so the output doesn't depend on where the
+        backend broke the query (it writes one line: values with line breaks are rejected).
+        """
+        groups: list[str] = []
+        for part in re.split(r"\n[ \t]*\n", query):
+            text = " ".join(line.strip() for line in part.split("\n") if line.strip())
+            if text:
+                groups.append(f"({text})")
+        return groups
 
     @staticmethod
     def _attack_ids(tags: Sequence[object]) -> tuple[list[str], list[str]]:
