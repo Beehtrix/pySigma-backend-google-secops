@@ -313,13 +313,15 @@ to `metadata.event_type`, which only holds UDM names. A `registry_set` rule with
 - `CreateKey` and `CreateValue` become `REGISTRY_CREATION`.
 - `DeleteKey` and `DeleteValue` become `REGISTRY_DELETION`.
 - `SetValue` and `RenameKey` become `REGISTRY_MODIFICATION`.
-- A list of values becomes each type once, so `[CreateKey, CreateValue, DeleteKey]` tests for `REGISTRY_CREATION` or
+- A list of values becomes each type once, also with `|all`: `EventType|all: [SetValue, RenameKey]` becomes one
+  `REGISTRY_MODIFICATION` condition. For example, `[CreateKey, CreateValue, DeleteKey]` tests for `REGISTRY_CREATION` or
   `REGISTRY_DELETION`.
-- Case doesn't matter, as everywhere in Sigma.
-- Any other value (another name, a wildcard, a regular expression, the `cased` modifier, a number) is an error.
+- Case doesn't matter, as everywhere in Sigma, but only ASCII letters count.
+- Any other value (another name, a wildcard, a regular expression, the `cased` modifier, a number, an empty list, or a
+  spelling with non-ASCII letters) is an error.
 - A negated `EventType` (`|neq`, `not`, or a section that a `not` in the condition excludes) is an error, because
   several words give one type: excluding `REGISTRY_MODIFICATION` would also exclude `RenameKey` events when the rule
-  meant only `SetValue`.
+  meant only `SetValue`. A double negation (`not (not selection)`) is rejected too.
 - A match is also wider than the Sysmon word: `EventType: SetValue` matches `RenameKey` events too, and
   `CreateKey` matches `CreateValue` events.
 - The converted value is joined to the log source's filter with AND, as the rule says. A `registry_add` rule that
@@ -331,7 +333,7 @@ The source of the first four words is Google's
 EventID 12 in "Field mapping reference: Event Identifier to Event Type". `SetValue` and `RenameKey` have no source:
 Microsoft's [Sysmon page](https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon) doesn't give the words, and
 Google's page maps Sysmon EventIDs 13 and 14 (value set, key and value rename) to `REGISTRY_MODIFICATION`. Treat these
-two as unverified until a SecOps tenant confirms them (#55).
+two as unverified until a SecOps tenant confirms them ([#55](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/55)).
 
 #### Windows categories
 

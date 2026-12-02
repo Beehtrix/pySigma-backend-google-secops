@@ -135,13 +135,13 @@ enum_mappings = {
 # Else, the target.resource.name UDM field is set to REGISTRY_MODIFICATION." (The last two sentences name
 # `target.resource.name`; this reads all three as `metadata.event_type`, like the registry categories in
 # `event_types.py`.) Rows 13 and 14 are "REGISTRY_MODIFICATION". That page names only the four Create and Delete
-# words, and so does nothing else it links to.
+# words.
 #
 # UNVERIFIED: `setvalue` and `renamekey`. No source names them. Google's page gives "Else" (anything that is not one
 # of the four words) for REGISTRY_MODIFICATION, and event IDs 13 and 14, which Microsoft's Sysmon page
 # (https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon) calls "RegistryEvent (Value Set)" and
 # "RegistryEvent (Key and Value Rename)", for the same type. Microsoft's page doesn't give the `EventType` words.
-# Only SigmaHQ's rules use these two spellings.
+# The only evidence relied on for them is SigmaHQ's rules, which use these spellings.
 sysmon_registry_event_types = {
     "createkey": "REGISTRY_CREATION",
     "createvalue": "REGISTRY_CREATION",

@@ -67,7 +67,7 @@ by AttackIQ as `pysigma-backend-secops`.
   page gives the first four; no source names `SetValue` and `RenameKey`, so those two are unverified. The match is
   wider than the Sysmon word, because several words give one type: `SetValue` also matches `RenameKey` events. Two
   kinds of rule now raise an error instead of writing a query that could not match: one with any other value (a
-  different name, a wildcard, a regular expression, a number), which raises `SigmaTransformationError`, and one with a
+  different name, a wildcard, a regular expression, the `cased` modifier, a number, an empty list), which raises `SigmaTransformationError`, and one with a
   negated `EventType` (`|neq`, `not`, or a section that the condition excludes), which raises `NotImplementedError`,
   because excluding one type would also exclude the other words that give it. Of the nine SigmaHQ rules that use
   `EventType`, eight now convert to a query that can match, and `registry_event_shell_open_keys_manipulation` fails with

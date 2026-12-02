@@ -9,8 +9,15 @@ from sigma.backends.secops import SecOpsBackend
 from sigma.collection import SigmaCollection
 from sigma.exceptions import SigmaTransformationError
 from sigma.pipelines.secops import secops_udm_pipeline
+from sigma.pipelines.secops.errors import InvalidUDMFieldError
 from sigma.pipelines.secops.mappings import sysmon_registry_event_types
 from sigma.pipelines.secops.secops import udm_schema
+from sigma.pipelines.secops.transformations import (
+    ConvertSysmonRegistryEventTypeTransformation,
+    SetRuleEventSourceTransformation,
+)
+from sigma.processing.pipeline import ProcessingItem, ProcessingPipeline
+from sigma.rule import SigmaRule
 
 RULE = """
 title: t
@@ -193,7 +200,8 @@ NEGATED_MESSAGE = (
         RULE.format(category="registry_set", value="SetValue").replace(
             "condition: selection", "condition: not selection"
         ),
-        # A section in a filter, as in SigmaHQ's registry_event_shell_open_keys_manipulation.
+        # A section that a `not` over a group excludes, as in SigmaHQ's registry_event_shell_open_keys_manipulation
+        # (`not 1 of filter_main_*`); this one names the section.
         """
 title: t
 logsource: {category: registry_event, product: windows}
@@ -258,15 +266,119 @@ def test_every_udm_name_in_the_table_is_a_metadata_event_type():
     ]
 
 
+PIPE_RULE = """
+title: t
+logsource: {category: pipe_created, product: windows}
+detection:
+    selection:
+        EventType: CreatePipe
+    condition: selection
+"""
+
+
 @pytest.mark.parametrize("output_format", ["default", "yara_l"])
-def test_a_rule_without_registry_field_mappings_keeps_eventtype_as_it_is(output_format):
-    # EventType isn't mapped for this rule, so it is not a UDM field. Nothing here changes that.
-    rule = RULE.format(category="process_creation", value="SetValue")
-    with pytest.raises(Exception) as excinfo:  # noqa: PT011 - only the type and message are asserted
+@pytest.mark.parametrize(
+    "rule",
+    [
+        PIPE_RULE,  # The `file` field group, and a value that the registry step would reject.
+        RULE.format(category="process_creation", value="SetValue"),  # The `process` group.
+    ],
+    ids=["pipe_created", "process_creation"],
+)
+def test_the_conversion_only_applies_to_rules_with_the_registry_field_group(rule, output_format):
+    # EventType isn't mapped for these rules, so the pipeline's usual field check rejects it. Without the registry
+    # gate, the pipe_created rule would get the registry step's SigmaTransformationError instead.
+    with pytest.raises(InvalidUDMFieldError) as excinfo:
         _convert(rule, output_format)
     assert str(excinfo.value) == (
         "Invalid UDM field: Field EventType is not a valid UDM field (while applying processing pipeline on rule None)"
     )
+
+
+@pytest.mark.parametrize("output_format", ["default", "yara_l"])
+def test_an_empty_list_is_rejected(output_format):
+    with pytest.raises(SigmaTransformationError) as excinfo:
+        _convert(RULE.format(category="registry_set", value="[]"), output_format)
+    assert str(excinfo.value) == (
+        "EventType has no value. Write it as one of the Sysmon registry event types CreateKey, CreateValue, "
+        "DeleteKey, DeleteValue, RenameKey and SetValue"
+    )
+
+
+@pytest.mark.parametrize("output_format", ["default", "yara_l"])
+@pytest.mark.parametrize(
+    ("value", "shown"),
+    [
+        ("\u017fetValue", "'\u017fetValue'"),
+        ("create\u212aey", "'create\u212aey'"),
+        ("Cr\u0435ateKey", "'Cr\u0435ateKey'"),
+    ],
+    ids=["long-s", "kelvin-sign", "cyrillic-e"],
+)
+def test_only_ascii_spellings_are_accepted(value, shown, output_format):
+    # str.casefold() would turn the long s into "s" and the Kelvin sign into "k", and match the names.
+    rule = RULE.format(category="registry_set", value=f"'{value}'")
+    with pytest.raises(SigmaTransformationError) as excinfo:
+        _convert(rule, output_format)
+    assert str(excinfo.value) == f"EventType has the value {shown}, {ERROR_TAIL}"
+
+
+@pytest.mark.parametrize("output_format", ["default", "yara_l"])
+@pytest.mark.parametrize(
+    ("conditions", "message"),
+    [
+        ("[selection, not selection]", NEGATED_MESSAGE),
+        ("[not selection, selection]", NEGATED_MESSAGE),
+        ("[selection, selection]", None),
+    ],
+    ids=["negated-second", "negated-first", "none-negated"],
+)
+def test_every_condition_of_a_list_is_checked_for_negation(conditions, message, output_format):
+    rule = RULE.format(category="registry_set", value="SetValue").replace(
+        "condition: selection", f"condition: {conditions}"
+    )
+    if message is None:
+        assert len(_convert(rule, output_format)) == 2
+        return
+    with pytest.raises(NotImplementedError) as excinfo:
+        _convert(rule, output_format)
+    assert str(excinfo.value) == f"{message} (while applying processing pipeline on rule None)"
+
+
+@pytest.mark.parametrize("output_format", ["default", "yara_l"])
+def test_a_double_negation_is_rejected_too(output_format):
+    rule = RULE.format(category="registry_set", value="SetValue").replace(
+        "condition: selection", "condition: not (not selection)"
+    )
+    with pytest.raises(NotImplementedError) as excinfo:
+        _convert(rule, output_format)
+    assert str(excinfo.value) == f"{NEGATED_MESSAGE} (while applying processing pipeline on rule None)"
+
+
+@pytest.mark.parametrize("output_format", ["default", "yara_l"])
+def test_all_values_with_one_udm_name_become_one_condition(output_format):
+    # `|all` joins the values with AND, and SetValue and RenameKey are the same UDM name.
+    expected = _expected(
+        FILTER["registry_set"],
+        f'metadata.event_type = "REGISTRY_MODIFICATION" AND {KEY}',
+        f'$event1.metadata.event_type = "REGISTRY_MODIFICATION" AND $event1.{KEY}',
+    )
+    rule = RULE.format(category="registry_set", value="[SetValue, RenameKey]").replace("EventType:", "EventType|all:")
+    assert _convert(rule, output_format) == expected[output_format]
+
+
+def test_a_name_missing_from_the_udm_enum_is_rejected():
+    schema = {**udm_schema, "Enums": {**udm_schema["Enums"], "metadata.event_type": ["REGISTRY_CREATION"]}}
+    rule = SigmaRule.from_yaml(RULE.format(category="registry_set", value="SetValue"))
+    pipeline = ProcessingPipeline(
+        items=[
+            ProcessingItem(transformation=SetRuleEventSourceTransformation(udm_schema)),
+            ProcessingItem(transformation=ConvertSysmonRegistryEventTypeTransformation(schema)),
+        ]
+    )
+    with pytest.raises(SigmaTransformationError) as excinfo:
+        pipeline.apply(rule)
+    assert str(excinfo.value) == (f"EventType has the value 'SetValue', {ERROR_TAIL}")
 
 
 @pytest.mark.parametrize("output_format", ["default", "yara_l"])

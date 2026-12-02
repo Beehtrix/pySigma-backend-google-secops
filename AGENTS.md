@@ -83,8 +83,8 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   3. for a rule with the `registry` field group, replaces the values of Sysmon's `EventType` field (`SetValue`,
      `CreateKey` and so on) with UDM event types, because the registry field mappings map `EventType` to
      `metadata.event_type` (`ConvertSysmonRegistryEventTypeTransformation`, using `sysmon_registry_event_types` in
-     `mappings.py`). Any other value, and a negated `EventType`, is an error, because several Sysmon words give one
-     UDM type;
+     `mappings.py`). Any other value is an error. A negated `EventType` is an error too, because several Sysmon
+     words give one UDM type, so excluding one would exclude the others;
   4. maps Sigma field names to UDM fields;
   5. checks field names against the UDM schema;
   6. converts enum values;

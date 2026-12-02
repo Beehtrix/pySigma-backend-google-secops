@@ -267,8 +267,11 @@ class ConvertSysmonRegistryEventTypeTransformation(PreprocessingTransformation):
     `RenameKey` events that the rule never excluded.
 
     Any value that isn't one of the six names raises `SigmaTransformationError`: another name, a wildcard, a regular
-    expression, a `|cased` string, a placeholder, or a number. Every UDM name written is also checked against the
-    `metadata.event_type` list of `udm_schema`.
+    expression, a `|cased` string, a placeholder, a number, a non-ASCII spelling or an empty
+    list. Every UDM name written is also checked against the `metadata.event_type` list of `udm_schema`.
+
+    Several values that give the same UDM name become one value, also with `|all` (`EventType|all: [SetValue,
+    RenameKey]` becomes one `REGISTRY_MODIFICATION` condition).
     """
 
     udm_schema: dict
@@ -304,15 +307,18 @@ class ConvertSysmonRegistryEventTypeTransformation(PreprocessingTransformation):
 
     def _udm_names(self, item: SigmaDetectionItem) -> list[str]:
         """The UDM names for an item's values, each once, in the order they first appear."""
+        if not item.value:
+            raise SigmaTransformationError(
+                "EventType has no value. Write it as one of the Sysmon registry event types CreateKey, CreateValue, "
+                "DeleteKey, DeleteValue, RenameKey and SetValue"
+            )
         valid_names = set(self.udm_schema["Enums"]["metadata.event_type"])
         names: dict[str, None] = {}
         for value in item.value:
-            plain = (
-                value.to_plain().casefold()
-                if type(value) is SigmaString and not value.contains_special() and not value.contains_placeholder()
-                else None
-            )
-            name = sysmon_registry_event_types.get(plain) if plain is not None else None
+            # Only plain ASCII spellings count: str.casefold() would also match "\u017fetValue" (long s) and a Kelvin
+            # sign. A string with a wildcard or a placeholder isn't in the table either, so it is rejected below.
+            plain = value.to_plain() if type(value) is SigmaString and value.to_plain().isascii() else None
+            name = sysmon_registry_event_types.get(plain.lower()) if plain is not None else None
             if name is None or name not in valid_names:
                 raise SigmaTransformationError(
                     f"EventType has {_describe_value(value)}, which is not one of the Sysmon registry event types "
