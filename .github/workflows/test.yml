@@ -12,17 +12,20 @@ jobs:
       fail-fast: false
       matrix:
         os: [ 'ubuntu-24.04' ]
-        python-version: [ '3.10', '3.11', '3.12', '3.13' ]
-        pysigma-version: [ '1', '2' ]
-        exclude:
-          # pySigma 2.x requires Python 3.11 or newer
-          - python-version: '3.10'
-            pysigma-version: '2'
+        python-version: [ '3.11', '3.12', '3.13', '3.14' ]
+        upgrade-pysigma: [ false ]
+        include:
+          # Also test against the newest pySigma 2.x, not only the locked one.
+          - os: 'ubuntu-24.04'
+            python-version: '3.14'
+            upgrade-pysigma: true
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - name: Install Poetry
-        run: pipx install poetry
+        run: pipx install poetry==2.5.2
+      - name: Check that poetry.lock matches pyproject.toml
+        run: poetry check --lock
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
@@ -30,7 +33,26 @@ jobs:
           cache: poetry
       - name: Install dependencies
         run: poetry install
-      - name: Install latest pySigma ${{ matrix.pysigma-version }}.x
-        run: poetry run pip install --upgrade "pysigma==${{ matrix.pysigma-version }}.*"
+      - name: Install latest pySigma 2.x
+        if: matrix.upgrade-pysigma
+        run: poetry run pip install --upgrade "pysigma==2.*"
       - name: Run tests
-        run: poetry run pytest --cov=sigma --cov-report term -vv
+        run: poetry run python -W error::DeprecationWarning -m pytest --cov=sigma --cov-report term -vv
+
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Poetry
+        run: pipx install poetry==2.5.2
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+          cache: poetry
+      - name: Install dependencies
+        run: poetry install
+      - name: Check lint rules
+        run: poetry run ruff check .
+      - name: Check formatting
+        run: poetry run ruff format --check .

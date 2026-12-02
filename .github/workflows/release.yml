@@ -12,23 +12,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install Poetry
-        run: pipx install poetry
+        run: pipx install poetry==2.5.2
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: "3.14"
           cache: poetry
+      - name: Check that poetry.lock matches pyproject.toml
+        run: poetry check --lock
       - name: Verify versioning
         run: |
             [ "$(poetry version -s)" == "${GITHUB_REF#refs/tags/v}" ]
       - name: Install dependencies
         run: poetry install
-      - name: Run tests with the locked pySigma version
-        run: poetry run pytest
+      - name: Run tests with the pySigma version in poetry.lock
+        run: poetry run python -W error::DeprecationWarning -m pytest
       - name: Install latest pySigma 2.x
         run: poetry run pip install --upgrade "pysigma==2.*"
-      - name: Run tests with pySigma 2.x
-        run: poetry run pytest
+      - name: Run tests with the latest pySigma 2.x
+        run: poetry run python -W error::DeprecationWarning -m pytest
       - name: Build packages
         run: poetry build
       - name: Store the built packages
