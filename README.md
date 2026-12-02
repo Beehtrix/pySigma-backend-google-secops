@@ -260,9 +260,10 @@ rule mimikatz_commandline {
 
 When an event type applies, the query starts with a `metadata.event_type` filter, so that it only looks at the kind of
 events the rule is about. For example, a `process_creation` rule gets
-`(metadata.event_type = "PROCESS_LAUNCH") AND (...)`. The same choice also decides which group of field mappings the
-rule uses (see [Field mappings by event source](#field-mappings-by-event-source)).
-`resolve_event_source` in `sigma/pipelines/secops/event_types.py` makes both choices.
+`(metadata.event_type = "PROCESS_LAUNCH") AND (...)`. The rule's field mappings (which UDM field each Sigma field
+becomes) are chosen separately, so a rule that gets no filter keeps its field mappings. `resolve_event_types` and
+`resolve_field_groups` in `sigma/pipelines/secops/event_types.py` make the two choices. A rule's own `event_types` key
+replaces both; `SetRuleEventSourceTransformation` in `sigma/pipelines/secops/transformations.py` handles it.
 
 #### How the filter is chosen
 
@@ -285,10 +286,10 @@ log:
   `EventID: [4624, 4625]`. These don't count: a condition like `selection or other` where `other` doesn't test
   `EventID`, a `not`, a value with a wildcard, and a modifier such as `|re`.
 - If one required EventID isn't in the table, none of them is used, and the service and then the product are tried.
-- If the EventIDs have several event types, the filter lists them joined with `OR`. A Sysmon EventID that has no
-  documented type (12) leaves the whole filter out, because the events could have any type.
-- EventIDs are read only for `service: sysmon` and `service: security` with `product: windows`. On any other log they
-  give nothing, even though the same number means something else on another channel.
+  The field mappings don't change.
+- If the EventIDs have several event types, the filter lists them joined with `OR`.
+- EventIDs are read only for `service: sysmon` and `service: security` with `product: windows`, because the same
+  number means something else on another channel. `service: sysmon` with no product gets no filter from its EventIDs.
 
 The event type tables follow Google's parser documentation:
 
@@ -302,154 +303,241 @@ The event type tables follow Google's parser documentation:
   reference: device event field to UDM field by EventID", for the provider Microsoft-Windows-Security-Auditing. Where
   a row names several types (EventID 4663, by object type), the filter lists all of them.
 
-The "Field mappings" column names the group of field mappings used (see below).
-
 #### Windows categories
 
 For `product: windows`. `registry_add`, `registry_delete` and `registry_event` read Google's row for Sysmon EventID 12
 as setting `metadata.event_type`. Google's text for that row names `target.resource.name` in two of its three
-sentences, so the Sysmon EventID 12 row below has no type.
+sentences, so EventID 12 isn't in the Sysmon EventID table below, and a `service: sysmon` rule for it gets no filter.
 
-| Windows category | Sysmon event IDs | Event types | Field mappings |
-| --- | --- | --- | --- |
-| `process_creation` | 1 | `PROCESS_LAUNCH` | `process` |
-| `file_change` | 2 | `FILE_MODIFICATION` | `file` |
-| `network_connection` | 3 | `NETWORK_CONNECTION` | `network` |
-| `sysmon_status` | 4, 16 | `SETTING_MODIFICATION` | common only |
-| `process_termination` | 5 | `PROCESS_TERMINATION` | `process` |
-| `driver_load` | 6 | `PROCESS_MODULE_LOAD` | `process` |
-| `image_load` | 7 | `PROCESS_MODULE_LOAD` | `process` |
-| `create_remote_thread` | 8 | `PROCESS_INJECTION`, `PROCESS_MODULE_LOAD` | `process` |
-| `raw_access_thread` | 9 | `FILE_READ` | `file` |
-| `process_access` | 10 | `PROCESS_OPEN` | `process` |
-| `file_event` | 11 | `FILE_CREATION` | `file` |
-| `registry_add` | 12 | `REGISTRY_CREATION` | `registry` |
-| `registry_delete` | 12 | `REGISTRY_DELETION` | `registry` |
-| `registry_event` | 12, 13, 14 | `REGISTRY_CREATION`, `REGISTRY_DELETION`, `REGISTRY_MODIFICATION` | `registry` |
-| `registry_set` | 13 | `REGISTRY_MODIFICATION` | `registry` |
-| `registry_rename` | 14 | `REGISTRY_MODIFICATION` | `registry` |
-| `create_stream_hash` | 15 | `FILE_CREATION` | `file` |
-| `pipe_created` | 17, 18 | `PROCESS_UNCATEGORIZED` | `file` |
-| `wmi_event` | 19, 20, 21 | `USER_RESOURCE_ACCESS` | `process` |
-| `dns_query` | 22 | `NETWORK_DNS` | `network` |
-| `file_delete` | 23 | `FILE_DELETION` | `file` |
-| `clipboard_capture` | 24 | `RESOURCE_READ` | `process` |
-| `process_tampering` | 25 | `PROCESS_LAUNCH` | `process` |
-| `file_delete_detected` | 26 | `FILE_DELETION` | `file` |
-| `sysmon_error` | 255 | `SERVICE_UNSPECIFIED` | common only |
-| `file_access` | none | `FILE_READ` | `file` |
-| `file_rename` | none | `FILE_MOVE` | `file` |
+| Windows category | Sysmon event IDs | Event types |
+| --- | --- | --- |
+| `process_creation` | 1 | `PROCESS_LAUNCH` |
+| `file_change` | 2 | `FILE_MODIFICATION` |
+| `network_connection` | 3 | `NETWORK_CONNECTION` |
+| `sysmon_status` | 4, 16 | `SETTING_MODIFICATION` |
+| `process_termination` | 5 | `PROCESS_TERMINATION` |
+| `driver_load` | 6 | `PROCESS_MODULE_LOAD` |
+| `image_load` | 7 | `PROCESS_MODULE_LOAD` |
+| `create_remote_thread` | 8 | `PROCESS_INJECTION`, `PROCESS_MODULE_LOAD` |
+| `raw_access_thread` | 9 | `FILE_READ` |
+| `process_access` | 10 | `PROCESS_OPEN` |
+| `file_event` | 11 | `FILE_CREATION` |
+| `registry_add` | 12 | `REGISTRY_CREATION` |
+| `registry_delete` | 12 | `REGISTRY_DELETION` |
+| `registry_event` | 12, 13, 14 | `REGISTRY_CREATION`, `REGISTRY_DELETION`, `REGISTRY_MODIFICATION` |
+| `registry_set` | 13 | `REGISTRY_MODIFICATION` |
+| `registry_rename` | 14 | `REGISTRY_MODIFICATION` |
+| `create_stream_hash` | 15 | `FILE_CREATION` |
+| `pipe_created` | 17, 18 | `PROCESS_UNCATEGORIZED` |
+| `wmi_event` | 19, 20, 21 | `USER_RESOURCE_ACCESS` |
+| `dns_query` | 22 | `NETWORK_DNS` |
+| `file_delete` | 23 | `FILE_DELETION` |
+| `clipboard_capture` | 24 | `RESOURCE_READ` |
+| `process_tampering` | 25 | `PROCESS_LAUNCH` |
+| `file_delete_detected` | 26 | `FILE_DELETION` |
+| `sysmon_error` | 255 | `SERVICE_UNSPECIFIED` |
+| `file_access` | none | `FILE_READ` |
+| `file_rename` | none | `FILE_MOVE` |
 
 #### Sysmon EventIDs
 
 For `product: windows` and `service: sysmon`, when the rule requires these EventIDs.
 
-| Sysmon event ID | Event types | Field mappings |
-| --- | --- | --- |
-| 1 | `PROCESS_LAUNCH` | `process` |
-| 2 | `FILE_MODIFICATION` | `file` |
-| 3 | `NETWORK_CONNECTION` | `network` |
-| 4 | `SETTING_MODIFICATION` | common only |
-| 5 | `PROCESS_TERMINATION` | `process` |
-| 6 | `PROCESS_MODULE_LOAD` | `process` |
-| 7 | `PROCESS_MODULE_LOAD` | `process` |
-| 8 | `PROCESS_MODULE_LOAD` | `process` |
-| 9 | `FILE_READ` | `file` |
-| 10 | `PROCESS_OPEN` | `process` |
-| 11 | `FILE_CREATION` | `file` |
-| 12 | none | `registry` |
-| 13 | `REGISTRY_MODIFICATION` | `registry` |
-| 14 | `REGISTRY_MODIFICATION` | `registry` |
-| 15 | `FILE_CREATION` | `file` |
-| 16 | `SETTING_MODIFICATION` | common only |
-| 17 | `PROCESS_UNCATEGORIZED` | `file` |
-| 18 | `PROCESS_UNCATEGORIZED` | `file` |
-| 19 | `USER_RESOURCE_ACCESS` | `process` |
-| 20 | `USER_RESOURCE_ACCESS` | `process` |
-| 21 | `USER_RESOURCE_ACCESS` | `process` |
-| 22 | `NETWORK_DNS` | `network` |
-| 23 | `FILE_DELETION` | `file` |
-| 24 | `RESOURCE_READ` | `process` |
-| 25 | `PROCESS_LAUNCH` | `process` |
-| 26 | `FILE_DELETION` | `file` |
-| 255 | `SERVICE_UNSPECIFIED` | common only |
+| Sysmon event ID | Event types |
+| --- | --- |
+| 1 | `PROCESS_LAUNCH` |
+| 2 | `FILE_MODIFICATION` |
+| 3 | `NETWORK_CONNECTION` |
+| 4 | `SETTING_MODIFICATION` |
+| 5 | `PROCESS_TERMINATION` |
+| 6 | `PROCESS_MODULE_LOAD` |
+| 7 | `PROCESS_MODULE_LOAD` |
+| 8 | `PROCESS_MODULE_LOAD` |
+| 9 | `FILE_READ` |
+| 10 | `PROCESS_OPEN` |
+| 11 | `FILE_CREATION` |
+| 13 | `REGISTRY_MODIFICATION` |
+| 14 | `REGISTRY_MODIFICATION` |
+| 15 | `FILE_CREATION` |
+| 16 | `SETTING_MODIFICATION` |
+| 17 | `PROCESS_UNCATEGORIZED` |
+| 18 | `PROCESS_UNCATEGORIZED` |
+| 19 | `USER_RESOURCE_ACCESS` |
+| 20 | `USER_RESOURCE_ACCESS` |
+| 21 | `USER_RESOURCE_ACCESS` |
+| 22 | `NETWORK_DNS` |
+| 23 | `FILE_DELETION` |
+| 24 | `RESOURCE_READ` |
+| 25 | `PROCESS_LAUNCH` |
+| 26 | `FILE_DELETION` |
+| 255 | `SERVICE_UNSPECIFIED` |
 
 #### Security log EventIDs
 
 For `product: windows` and `service: security`, when the rule requires these EventIDs.
 
-| Security event ID | Event types | Field mappings |
-| --- | --- | --- |
-| 4624 | `USER_LOGIN` | `authentication` |
-| 4625 | `USER_LOGIN` | `authentication` |
-| 4656 | `USER_RESOURCE_ACCESS` | common only |
-| 4657 | `REGISTRY_MODIFICATION` | common only |
-| 4660 | `USER_RESOURCE_DELETION` | common only |
-| 4663 | `FILE_OPEN`, `PROCESS_OPEN`, `REGISTRY_UNCATEGORIZED`, `USER_RESOURCE_ACCESS` | common only |
-| 4688 | `PROCESS_LAUNCH` | `process` |
-| 4697 | `SERVICE_UNSPECIFIED` | common only |
-| 4720 | `USER_CREATION` | `authentication` |
-| 4728 | `GROUP_MODIFICATION` | common only |
-| 4732 | `GROUP_MODIFICATION` | common only |
-| 4756 | `GROUP_MODIFICATION` | common only |
-| 5156 | `NETWORK_CONNECTION` | `network` |
+| Security event ID | Event types |
+| --- | --- |
+| 4624 | `USER_LOGIN` |
+| 4625 | `USER_LOGIN` |
+| 4656 | `USER_RESOURCE_ACCESS` |
+| 4657 | `REGISTRY_MODIFICATION` |
+| 4660 | `USER_RESOURCE_DELETION` |
+| 4663 | `FILE_OPEN`, `PROCESS_OPEN`, `REGISTRY_UNCATEGORIZED`, `USER_RESOURCE_ACCESS` |
+| 4688 | `PROCESS_LAUNCH` |
+| 4697 | `SERVICE_UNSPECIFIED` |
+| 4720 | `USER_CREATION` |
+| 4728 | `GROUP_MODIFICATION` |
+| 4732 | `GROUP_MODIFICATION` |
+| 4756 | `GROUP_MODIFICATION` |
+| 5156 | `NETWORK_CONNECTION` |
 
 #### Other log sources
 
-No Google parser table covers these. They keep the types and field mappings of version 1.0.0, except where the
+No Google parser table covers these. They keep the types of version 1.0.0, except where the
 [changelog](CHANGELOG.md) says otherwise (for example `service: wmi` and `category: file_event` have no type). The
-Windows categories above come first for `product: windows`, so these rows are for other products and for the four
-product-independent categories (`dns`, `firewall`, `proxy`, `webserver`), which also apply on Windows.
+Windows categories above come first for `product: windows`, so these rows are for other products, for rules with no
+product, and for the four product-independent categories (`dns`, `firewall`, `proxy`, `webserver`), which also apply
+on Windows.
 
-| Log source | Event types | Field mappings |
-| --- | --- | --- |
-| `category: process_creation` | `PROCESS_LAUNCH` | `process` |
-| `category: process_access` | `PROCESS_OPEN` | `process` |
-| `category: process_termination` | `PROCESS_TERMINATION` | `process` |
-| `category: image_load` | `PROCESS_MODULE_LOAD` | `process` |
-| `category: driver_load` | `PROCESS_MODULE_LOAD` | `process` |
-| `category: network_connection` | `NETWORK_CONNECTION` | `network` |
-| `category: dns_query` | `NETWORK_DNS` | `network` |
-| `category: file_event` | none | `file` |
-| `category: file_change` | `FILE_MODIFICATION` | `file` |
-| `category: file_delete` | `FILE_DELETION` | `file` |
-| `category: file_access` | `FILE_READ` | `file` |
-| `category: file_rename` | `FILE_MOVE` | `file` |
-| `category: create_stream_hash` | `FILE_CREATION` | `file` |
-| `category: registry_add` | `REGISTRY_CREATION` | `registry` |
-| `category: registry_delete` | `REGISTRY_DELETION` | `registry` |
-| `category: registry_set` | `REGISTRY_MODIFICATION` | `registry` |
-| `category: registry_event` | `REGISTRY_CREATION`, `REGISTRY_DELETION`, `REGISTRY_MODIFICATION` | `registry` |
-| `category: create_remote_thread` | `PROCESS_INJECTION`, `PROCESS_MODULE_LOAD` | `process` |
-| `category: pipe_created` | `PROCESS_UNCATEGORIZED` | `file` |
-| `category: dns` | `NETWORK_DNS` | `network` |
-| `category: firewall` | `NETWORK_CONNECTION` | `network` |
-| `category: proxy` | `NETWORK_HTTP` | `network` |
-| `category: webserver` | `NETWORK_HTTP` | `network` |
-| `service: dns` | `NETWORK_DNS` | `network` |
-| `service: apache` | `NETWORK_HTTP` | `network` |
-| `service: nginx` | `NETWORK_HTTP` | `network` |
-| `service: powershell` | `PROCESS_LAUNCH` | `process` |
-| `service: wmi` | none | `process` |
-| `product: apache` | `NETWORK_HTTP` | `network` |
-| `product: nginx` | `NETWORK_HTTP` | `network` |
-| `product: mysql` | `RESOURCE_READ` | common only |
-| `product: postgresql` | `RESOURCE_READ` | common only |
+Categories whose only Sysmon source is an event that exists only on Windows (the registry, named pipes, remote
+threads, driver and image loads, alternate data streams, file creation time changes and DNS queries) have no type on
+other products. Sysmon for Linux exists, but the Sigma taxonomy lists it only for `process_creation`,
+`network_connection` and `file_event`.
 
-#### Field mappings by event source
+| Log source | Event types |
+| --- | --- |
+| `category: process_creation` | `PROCESS_LAUNCH` |
+| `category: process_access` | `PROCESS_OPEN` |
+| `category: process_termination` | `PROCESS_TERMINATION` |
+| `category: network_connection` | `NETWORK_CONNECTION` |
+| `category: file_event` | none |
+| `category: file_delete` | `FILE_DELETION` |
+| `category: file_access` | `FILE_READ` |
+| `category: file_rename` | `FILE_MOVE` |
+| `category: image_load` | none |
+| `category: driver_load` | none |
+| `category: dns_query` | none |
+| `category: file_change` | none |
+| `category: create_stream_hash` | none |
+| `category: registry_add` | none |
+| `category: registry_delete` | none |
+| `category: registry_set` | none |
+| `category: registry_event` | none |
+| `category: create_remote_thread` | none |
+| `category: pipe_created` | none |
+| `category: dns` | `NETWORK_DNS` |
+| `category: firewall` | `NETWORK_CONNECTION` |
+| `category: proxy` | `NETWORK_HTTP` |
+| `category: webserver` | `NETWORK_HTTP` |
+| `service: dns` | `NETWORK_DNS` |
+| `service: apache` | `NETWORK_HTTP` |
+| `service: nginx` | `NETWORK_HTTP` |
+| `service: powershell` | `PROCESS_LAUNCH` |
+| `service: wmi` | none |
+| `product: apache` | `NETWORK_HTTP` |
+| `product: nginx` | `NETWORK_HTTP` |
+| `product: mysql` | `RESOURCE_READ` |
+| `product: postgresql` | `RESOURCE_READ` |
 
-Each row's field mappings name a group from `mappings.py`: `process`, `file`, `network`, `registry` or
-`authentication`. The group maps Sigma field names to UDM fields for that kind of event, and the common mappings
-(shared by every kind) are applied to the fields the group doesn't map.
+#### Field mappings
 
-- "common only" means the rule has no group of its own, so only the common mappings apply.
-- When a rule requires several EventIDs that have different groups, the groups are merged. Where two groups map the
-  same Sigma field differently, the first of `file`, `network`, `process`, `registry`, `authentication` wins, as in
-  1.0.0.
-- For a rule's own `event_types`, the groups follow the type names: `PROCESS_*` gives `process`, `FILE_*` gives
-  `file`, `NETWORK_*` gives `network`, `REGISTRY_*` gives `registry`, `USER_LOGIN`, `USER_LOGOUT`, `USER_CREATION`
-  and similar give `authentication`, and a type with no group (such as `SERVICE_CREATION`) gives common only. Where
-  two groups map the same field differently, the group of the alphabetically first type wins.
+Field mappings are chosen as in version 1.0.0, apart from the changes the [changelog](CHANGELOG.md) lists:
+
+1. The rule's own `event_types` key, if it has one: each type's group, from the table `EVENT_TYPE_FIELD_GROUPS` in
+   `sigma/pipelines/secops/event_types.py`. Types not in that table have no group.
+2. Otherwise the category, the service or the product, the first found in the first table below. Each name is looked
+   up only among names of its own kind.
+3. Otherwise the EventIDs in sections whose names start with `sel`: in each, the first top-level `EventID` item with a
+   value in the second table below. This ignores the condition and other sections, as 1.0.0 did, so that a rule keeps
+   its field mappings whatever its filter. If that finds none, `EventID` items inside a list of maps in those sections
+   count.
+
+The groups are `process`, `file`, `network`, `registry`, `authentication` and `common`, from `mappings.py`. A group
+maps Sigma field names to UDM fields for that kind of event, and the common mappings (shared by every kind) are
+applied to the fields the group doesn't map. "common only" means the rule has no group of its own.
+
+When several EventIDs have different groups, the groups are merged. Where two groups map the same Sigma field
+differently, the first of `file`, `network`, `process`, `registry`, `common` and `authentication` wins. That is the
+order this fork's `main` used: it sorted the event types by name and let the first win. (Version 1.0.0 merged them in
+an order that changed with Python's string hashing.) For a rule's own `event_types`, the group of the alphabetically
+first type wins.
+
+| Category, service or product | Field mappings |
+| --- | --- |
+| `category: process_creation` | `process` |
+| `category: process_access` | `process` |
+| `category: process_termination` | `process` |
+| `category: image_load` | `process` |
+| `category: file_event` | `file` |
+| `category: file_change` | `file` |
+| `category: file_rename` | `file` |
+| `category: file_delete` | `file` |
+| `category: file_access` | `file` |
+| `category: registry_add` | `registry` |
+| `category: registry_delete` | `registry` |
+| `category: registry_set` | `registry` |
+| `category: registry_event` | `registry` |
+| `category: network_connection` | `network` |
+| `category: dns_query` | `network` |
+| `category: create_remote_thread` | `process` |
+| `category: driver_load` | `process` |
+| `category: create_stream_hash` | `file` |
+| `category: pipe_created` | `file` |
+| `category: dns` | `network` |
+| `category: firewall` | `network` |
+| `category: proxy` | `network` |
+| `category: webserver` | `network` |
+| `service: dns` | `network` |
+| `service: wmi` | `process` |
+| `service: powershell` | `process` |
+| `service: apache` | `network` |
+| `service: nginx` | `network` |
+| `product: apache` | `network` |
+| `product: nginx` | `network` |
+| `product: mysql` | common only |
+| `product: postgresql` | common only |
+
+| Event ID, on any log | Field mappings |
+| --- | --- |
+| 1 | `process` |
+| 3 | `network` |
+| 4 | `common` |
+| 5 | `process` |
+| 6 | `process` |
+| 7 | `process` |
+| 8 | `process` |
+| 9 | `file` |
+| 10 | `process` |
+| 11 | `file` |
+| 12 | `registry` |
+| 13 | `registry` |
+| 14 | `registry` |
+| 15 | `file` |
+| 16 | `common` |
+| 17 | `file` |
+| 18 | `file` |
+| 19 | `process` |
+| 20 | `process` |
+| 21 | `process` |
+| 22 | `network` |
+| 23 | `file` |
+| 24 | `process` |
+| 25 | `process` |
+| 26 | `file` |
+| 4624 | `authentication` |
+| 4625 | `authentication` |
+| 4688 | `process` |
+| 4663 | common only |
+| 5156 | `network` |
+| 4656 | common only |
+| 4660 | common only |
+| 4657 | common only |
+| 4697 | common only |
+| 4720 | `authentication` |
+| 4728 | common only |
+| 4732 | common only |
+| 4756 | common only |
 
 #### Limits
 

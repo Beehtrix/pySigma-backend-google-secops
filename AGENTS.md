@@ -77,9 +77,9 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
     `secops_udm_pipeline()`, or `-p secops_udm` in sigma-cli.
 - `sigma/pipelines/secops/secops.py`: `secops_udm_pipeline(prepend_metadata=True)`. In order, it:
   1. records the `prepend_metadata` option;
-  2. sets the event types and field-mapping groups from the log source and, for a Windows service, the event IDs
-     the rule's condition requires (`SetRuleEventSourceTransformation`, using `resolve_event_source` in
-     `event_types.py`);
+  2. sets the event types, from the log source and, for a Windows service, the event IDs the rule's condition
+     requires, and separately the field-mapping groups, chosen as in 1.0.0 (`SetRuleEventSourceTransformation`,
+     using `resolve_event_types` and `resolve_field_groups` in `event_types.py`);
   3. maps Sigma field names to UDM fields;
   4. checks field names against the UDM schema;
   5. converts enum values;
@@ -104,10 +104,11 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   - `quoting.py`: `quoted_string`, which writes text between double quotes for both the backend and the YARA-L
     `meta:` block, and `LINE_BREAK_CHARS`. It imports nothing from the backend, so the pipeline modules can use it;
   - `mappings.py`: field mappings;
-  - `event_types.py`: the event-type tables, which follow Google's WINDOWS_SYSMON and WINEVTLOG parser pages, and
-    `resolve_event_source`, which chooses a rule's event types and field-mapping groups from its log source and
-    event IDs. A rule's own top-level `event_types` value replaces them; `SetRuleEventSourceTransformation` in
-    `transformations.py` handles that value;
+  - `event_types.py`: two separate decisions. `resolve_event_types` chooses the `metadata.event_type` filter from
+    tables that follow Google's WINDOWS_SYSMON and WINEVTLOG parser pages. `resolve_field_groups` chooses the
+    field-mapping groups from 1.0.0's tables, changed only where #51 and #20 require, so the filter decision never
+    removes field mappings; `tests/test_event_sources_1_0_0.py` enforces that. A rule's own top-level `event_types`
+    value replaces both; `SetRuleEventSourceTransformation` in `transformations.py` handles that value;
   - `utils.py`: `get_rule_detection_fields`;
   - `validators.py`: UDM field-name checks;
   - `errors.py`: the package's error type.

@@ -10,7 +10,6 @@ from sigma.collection import SigmaCollection
 from sigma.exceptions import SigmaTransformationError
 from sigma.pipelines.secops import event_types, secops_udm_pipeline
 from sigma.pipelines.secops.errors import InvalidUDMFieldError
-from sigma.pipelines.secops.event_types import EventSource
 from sigma.pipelines.secops.transformations import EventTypeFieldMappingTransformation
 from sigma.processing.pipeline import ProcessingItem, ProcessingPipeline
 from sigma.rule import SigmaRule
@@ -239,8 +238,8 @@ CASES = {
             '$event1.metadata.product_event_type = 12 AND $event1.target.registry.registry_key = "k" nocase',
         ),
     ),
-    # Sysmon 1 (process mappings) and 3 (network mappings): merged as in 1.0.0, so CommandLine, which only the process
-    # mappings have, is mapped, and Image takes the network mapping, which wins. Same output as 1.0.0.
+    # Sysmon 1 (process mappings) and 3 (network mappings): merged in main's sorted order (#3), so CommandLine, which
+    # only the process mappings have, is mapped, and Image takes the network mapping, which wins. Same output as main.
     "sysmon-1-3-commandline": (
         _rule(_windows_service("sysmon"), "    selection:\n        EventID: [1, 3]\n        CommandLine: x"),
         _expected(
@@ -258,7 +257,7 @@ CASES = {
             ' AND $event1.principal.process.file.full_path = "a.exe" nocase',
         ),
     ),
-    # Kept as in 1.0.0: powershell on another product, apache as a Windows service, file_access on another product.
+    # Kept from 1.0.0: powershell on another product, apache as a Windows service, file_access on another product.
     "linux-powershell": (
         _rule("{product: linux, service: powershell}", "    selection:\n        CommandLine: x"),
         _expected(
@@ -274,6 +273,83 @@ CASES = {
     "linux-file_access": (
         _rule(_category("file_access", "linux"), "    selection:\n        TargetFilename: a"),
         _expected(["FILE_READ"], 'target.file.names = "a" nocase', '$event1.target.file.names = "a" nocase'),
+    ),
+    # The filter decision never removes field mappings: these drop the filter (#47, #56, #46) but keep the query body
+    # main wrote. Reproduced by the second Mythos review on 4df7d78; the first is Copilot's thread on 295154a.
+    "partly-documented-security-keeps-process-mappings": (
+        _rule(_windows_service("security"), "    selection:\n        EventID: [4688, 4689]\n        CommandLine: x"),
+        _expected(
+            [],
+            'metadata.product_event_type = /4688|4689/ nocase AND target.process.command_line = "x" nocase',
+            "$event1.metadata.product_event_type = /4688|4689/ nocase"
+            ' AND $event1.target.process.command_line = "x" nocase',
+        ),
+    ),
+    "partly-documented-sysmon-keeps-process-mappings": (
+        _rule(_windows_service("sysmon"), "    selection:\n        EventID: [1, 27]\n        Image: a.exe"),
+        _expected(
+            [],
+            'metadata.product_event_type = /1|27/ nocase AND target.process.file.full_path = "a.exe" nocase',
+            "$event1.metadata.product_event_type = /1|27/ nocase"
+            ' AND $event1.target.process.file.full_path = "a.exe" nocase',
+        ),
+    ),
+    "partly-documented-security-keeps-authentication-mappings": (
+        _rule(
+            _windows_service("security"),
+            "    selection:\n        EventID: [4624, 4672]\n        IpAddress: 1.2.3.4\n        WorkstationName: w",
+        ),
+        _expected(
+            [],
+            'metadata.product_event_type = /4624|4672/ nocase AND principal.ip = "1.2.3.4" nocase'
+            ' AND principal.hostname = "w" nocase',
+            '$event1.metadata.product_event_type = /4624|4672/ nocase AND $event1.principal.ip = "1.2.3.4" nocase'
+            ' AND $event1.principal.hostname = "w" nocase',
+        ),
+    ),
+    "or-branch-keeps-process-mappings": (
+        _rule(
+            _windows_service("security"),
+            f"    selection:\n        EventID: 4688\n        CommandLine: x\n    other:\n{HOST}",
+            "selection or other",
+        ),
+        _expected(
+            [],
+            '(metadata.product_event_type = 4688 AND target.process.command_line = "x" nocase)'
+            ' OR principal.hostname = "h" nocase',
+            '($event1.metadata.product_event_type = 4688 AND $event1.target.process.command_line = "x" nocase)'
+            ' OR $event1.principal.hostname = "h" nocase',
+        ),
+    ),
+    "sysmon-without-product-keeps-process-mappings": (
+        _rule("{service: sysmon}", "    selection:\n        EventID: 1\n        CommandLine: x"),
+        _expected(
+            [],
+            'metadata.product_event_type = 1 AND target.process.command_line = "x" nocase',
+            '$event1.metadata.product_event_type = 1 AND $event1.target.process.command_line = "x" nocase',
+        ),
+    ),
+    # Windows-only categories (maintainer's decision on #63): no filter on other products or with no product; the
+    # field mappings are main's.
+    "linux-registry_set": (
+        _rule(_category("registry_set", "linux"), "    selection:\n        TargetObject: k"),
+        _expected([], 'target.registry.registry_key = "k" nocase', '$event1.target.registry.registry_key = "k" nocase'),
+    ),
+    "no-product-pipe_created": (
+        _rule("{category: pipe_created}", "    selection:\n        Image: a.exe"),
+        _expected(
+            [],
+            'target.process.file.full_path = "a.exe" nocase',
+            '$event1.target.process.file.full_path = "a.exe" nocase',
+        ),
+    ),
+    "linux-create_remote_thread": (
+        _rule(_category("create_remote_thread", "linux"), "    selection:\n        Image: a.exe"),
+        _expected(
+            [],
+            'target.process.file.full_path = "a.exe" nocase',
+            '$event1.target.process.file.full_path = "a.exe" nocase',
+        ),
     ),
 }
 
@@ -338,9 +414,7 @@ def test_an_invalid_field_is_still_rejected_after_another_rule(output_format):
 @pytest.mark.parametrize("output_format", ["default", "yara_l"])
 def test_a_table_type_outside_the_enum_is_rejected(monkeypatch, output_format):
     # #31's cause: types from the pipeline's own tables used to be written without a check against the UDM enum.
-    monkeypatch.setitem(
-        event_types.WINDOWS_CATEGORIES, "process_creation", EventSource(frozenset({"NOT_A_UDM_TYPE"}), ("process",))
-    )
+    monkeypatch.setitem(event_types.WINDOWS_CATEGORIES, "process_creation", frozenset({"NOT_A_UDM_TYPE"}))
     with pytest.raises(SigmaTransformationError) as excinfo:
         _convert(RULE_A, output_format)
     assert str(excinfo.value) == "event_types has a value that is not a UDM metadata.event_type: 'NOT_A_UDM_TYPE'"

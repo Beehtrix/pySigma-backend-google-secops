@@ -16,7 +16,7 @@ from sigma.rule import SigmaDetectionItem, SigmaRule
 from sigma.types import SigmaString, SigmaType
 
 from .errors import InvalidUDMFieldError
-from .event_types import NO_EVENT_SOURCE, EventSource, field_groups_for_event_types, resolve_event_source
+from .event_types import EventSource, field_groups_for_event_types, resolve_event_source
 from .mappings import enum_mappings, get_field_mappings
 from .validators import is_valid_udm_field
 
@@ -188,7 +188,7 @@ class SetRuleEventSourceTransformation(PreprocessingTransformation):
         else:
             source = getattr(rule, _EVENT_SOURCE_ATTRIBUTE, None)
             if not isinstance(source, EventSource):
-                source = resolve_event_source(rule) if isinstance(rule, SigmaRule) else NO_EVENT_SOURCE
+                source = resolve_event_source(rule) if isinstance(rule, SigmaRule) else EventSource(frozenset(), ())
                 setattr(rule, _EVENT_SOURCE_ATTRIBUTE, source)
             event_types = self._validated_event_types(source.event_types) if source.event_types else set()
         rule.custom_attributes["event_types"] = event_types
