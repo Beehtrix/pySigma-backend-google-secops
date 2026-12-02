@@ -116,6 +116,49 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   also matches 8080 ([AttackIQ#10](https://github.com/AttackIQ/pySigma-backend-secops/issues/10)).
 - **YARA-L's section keyword is `condition:`** (singular), per Google's YARA-L 2.0 syntax documentation.
 
+## Sources of truth
+
+Check the official reference documentation and the source code before relying on any fact about Google SecOps,
+Sigma, pySigma or sigma-cli. Don't work from memory, from inference, or from what similar systems do. Training data,
+earlier conversations, blog posts and AI-written summaries are at most pointers to these sources, not evidence.
+
+Research in this order: the installed source first, the official documentation second, the projects' GitHub issues
+third. Read the detail page, not only an overview, because overviews leave out edge cases.
+
+- **Google SecOps** (the target query languages):
+  - [UDM field list](https://docs.cloud.google.com/chronicle/docs/reference/udm-field-list): which fields exist and
+    their types. `utils/get_field_schema_from_docs.py` builds `udm_field_schema.json` from this page.
+  - [UDM search](https://docs.cloud.google.com/chronicle/docs/investigation/udm-search): the `default` output format's
+    syntax.
+  - YARA-L 2.0, the `yara_l` output format:
+    [getting started and rule structure](https://docs.cloud.google.com/chronicle/docs/yara-l/getting-started),
+    [expressions and operators](https://docs.cloud.google.com/chronicle/docs/yara-l/expressions), and the
+    [meta section](https://docs.cloud.google.com/chronicle/docs/yara-l/meta-syntax).
+  - Where the documentation doesn't answer a question, say so and treat the behaviour as unverified rather than
+    guessing. Two known open questions: whether YARA-L accepts `!=` with a `/regex/` literal, and which characters a
+    rule name may contain. Only a test on a SecOps tenant settles them.
+- **Sigma** (the input format): the [Sigma specification](https://github.com/SigmaHQ/sigma-specification), in
+  particular
+  [rules](https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-rules-specification.md),
+  [modifiers](https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-appendix-modifiers.md),
+  [taxonomy](https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-appendix-taxonomy.md),
+  [filters](https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-filters-specification.md) and
+  [correlation rules](https://github.com/SigmaHQ/sigma-specification/blob/main/specification/sigma-correlation-rules-specification.md).
+- **pySigma and sigma-cli** (the libraries this backend builds on): read the source of the versions actually
+  installed, because behaviour changes between releases (pySigma 2.0, for example, changed the default regex engine).
+  Find the installed pySigma with:
+
+  ```bash
+  uvx --python 3.14 --from 'poetry==2.5.2' poetry run python -c "import sigma.conversion.base as m; print(m.__file__)"
+  ```
+
+  Then use the [pySigma documentation](https://sigmahq-pysigma.readthedocs.io/en/latest/) and the
+  [pySigma](https://github.com/SigmaHQ/pySigma) and [sigma-cli](https://github.com/SigmaHQ/sigma-cli) repositories at
+  the matching release tag. For example, which errors sigma-cli reports cleanly comes from `sigma/cli/convert.py` in
+  the installed sigma-cli, not from memory.
+- **Cite what you relied on.** When a change, a comment or documentation depends on one of these facts, name the
+  page or the source file and version in the PR description or the code comment, so a reviewer can check it.
+
 ## Verifying a change
 
 - **Follow the testing standards below.** Every change ships with a test that fails on the old code.
