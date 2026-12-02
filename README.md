@@ -4,7 +4,7 @@
 ![Status](https://img.shields.io/badge/Status-pre--release-orange)
 ![PyPI version](https://badge.fury.io/py/pysigma-backend-google-secops.svg)
 ![Python versions](https://img.shields.io/pypi/pyversions/pysigma-backend-google-secops.svg)
-![pySigma version](https://img.shields.io/badge/pySigma-1.x%20%7C%202.x-blue)
+![pySigma version](https://img.shields.io/badge/pySigma-2.2%2B-blue)
 ![License](https://img.shields.io/github/license/seanthegeek/pySigma-backend-secops.svg)
 
 ## Contents
@@ -64,6 +64,9 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
    > ```
    >
    > The backend is still selected with `-t secops` in sigma-cli.
+   >
+   > This package needs Python 3.11 or newer and pySigma 2.2 or newer. On Python 3.10, pip refuses to install it. If
+   > you are on Python 3.10 or pySigma 1.x, upgrade Python (and sigma-cli and pySigma) first.
 
    ```bash
    pip install pysigma-backend-google-secops
@@ -71,8 +74,8 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
 
    > **Warning:** Don't manage this backend with sigma-cli's plugin commands. pySigma's plugin directory still points
    > `secops` at the old AttackIQ package, so `sigma plugin install secops` replaces this package with an old release
-   > of that one. Depending on your pySigma version, sigma-cli then either stops working or quietly runs the old,
-   > unmaintained code. `sigma plugin upgrade` doesn't update this package either. Install and upgrade it with pip.
+   > of that one. With pySigma 2.x, sigma-cli then fails with an `ImportError` on every command, including
+   > `sigma plugin uninstall`. `sigma plugin upgrade` doesn't update this package either. Install and upgrade it with pip.
    > If `sigma plugin install secops` has already been run, don't undo it with `sigma plugin uninstall secops`, which
    > also removes this package's files when it runs. Restore this package with:
    >
@@ -81,7 +84,7 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
    > pip install --force-reinstall --no-deps pysigma-backend-google-secops
    > ```
 
-   **Note:** This package requires `pySigma` 1.x or 2.x. pySigma 2.x requires Python 3.11 or newer, so on Python 3.10 pip installs pySigma 1.x. pySigma 2.x checks regular expressions with Google's RE2 engine by default, which rejects some Python regex features such as lookaheads (`(?=...)`).
+   **Note:** This package requires `pySigma` 2.2 or newer and Python 3.11 to 3.14. pySigma checks regular expressions with Google's RE2 engine by default, which rejects some Python regex features such as lookaheads (`(?=...)`). Python 3.15 is not supported yet because pySigma's `google-re2` dependency has no build for it (see [issue #8](https://github.com/seanthegeek/pySigma-backend-secops/issues/8)).
 
 2. Convert a Sigma rule to Google SecOps UDM query using sigma-cli:
 
