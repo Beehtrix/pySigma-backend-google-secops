@@ -15,8 +15,9 @@ the other:
     reference: device event field to UDM field by EventID", by the provider that writes the channel:
     https://docs.cloud.google.com/chronicle/docs/ingestion/default-parsers/winevtlog
 
-  Both pages were read as last updated on 2026-12-01. Where no documented type fits a rule, it gets no filter (an
-  empty set), and the rest of the query selects the events.
+  Both pages were read as last updated on 2026-12-01. The Security table has only the 13 event IDs 1.0.0 knew, so far;
+  Google's page has rows for more (#57). Where these tables give no type for a rule, it gets no filter (an empty set),
+  and the rest of the query selects the events.
 
 - **The field mappings.** A field group is a key of `get_field_mappings()` in `mappings.py`: the Sigma-to-UDM field
   mappings used for the rule besides the common ones. `resolve_field_groups` chooses them as this fork's `main` did
@@ -156,7 +157,8 @@ WINDOWS_CATEGORIES: dict[str, frozenset[str]] = {
     "driver_load": _sysmon("driver_load"),
     "image_load": _sysmon("image_load"),
     # Google's row says PROCESS_MODULE_LOAD; PROCESS_INJECTION ("Process injecting into another process" in the UDM
-    # enum) is what a CreateRemoteThread event is, and what this category had before, so both are written.
+    # enum) is what a CreateRemoteThread event is, and what this category had before, so both are written. A
+    # `service: sysmon` rule for event ID 8 gets only PROCESS_MODULE_LOAD, because it follows Google's row alone.
     "create_remote_thread": _sysmon("create_remote_thread", "PROCESS_INJECTION"),
     "raw_access_thread": _sysmon("raw_access_thread"),
     "process_access": _sysmon("process_access"),
@@ -226,7 +228,8 @@ GENERIC_CATEGORIES: dict[str, frozenset[str]] = {
     "webserver": _types("NETWORK_HTTP"),
 }
 
-# Services, for any product. A Windows service whose rule pins event IDs documented for its log uses those instead.
+# Services, for any product. A Windows service whose rule pins event IDs that are all in its log's table here uses
+# those instead.
 SERVICES: dict[str, frozenset[str]] = {
     "dns": _types("NETWORK_DNS"),
     # The taxonomy's "Product Folder" table lists `service: apache` (Apache error.log). It and `nginx` used to get
@@ -440,10 +443,14 @@ def field_groups_for_event_types(event_types: frozenset[str] | set[str]) -> tupl
 def _plain_value(value: object) -> str | None:
     """The value as text when it is a plain equality match (a number, or a string without wildcards or placeholders),
     otherwise `None`. Strings are case-folded, because the backend compares strings without regard to case
-    (`nocase`)."""
-    if isinstance(value, SigmaNumber):
+    (`nocase`).
+
+    Only the exact classes count, not subclasses: `SigmaTimestampPart` (from `|hour`, `|minute` and the like) is a
+    `SigmaNumber` that compares a part of the timestamp, and `SigmaCasedString` (`|cased`) compares with regard to
+    case."""
+    if type(value) is SigmaNumber:
         return str(value.number)
-    if isinstance(value, SigmaString) and not value.contains_special() and not value.contains_placeholder():
+    if type(value) is SigmaString and not value.contains_special() and not value.contains_placeholder():
         return value.to_plain(regex=True).casefold()
     return None
 

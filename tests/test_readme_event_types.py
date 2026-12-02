@@ -69,9 +69,11 @@ def render_tables() -> str:
     return "\n".join(lines)
 
 
-def _readme_tables() -> list[Table]:
-    """The tables in the README section, in order: the header line and the rows after the separator line."""
-    text = README.read_text(encoding="utf-8")
+def _readme_tables(text: str | None = None) -> list[Table]:
+    """The tables in the README section (of `text`, by default the README's), in order: the header line and the rows
+    after the separator line."""
+    if text is None:
+        text = README.read_text(encoding="utf-8")
     start = text.index(SECTION_HEADING)
     end = re.search(r"^#{1,3} ", text[start + len(SECTION_HEADING) :], re.MULTILINE)
     section = text[start : start + len(SECTION_HEADING) + end.start()] if end else text[start:]
@@ -94,12 +96,21 @@ def test_readme_tables_match_the_code():
     assert _readme_tables() == expected_tables()
 
 
-def test_a_repeated_row_or_table_would_fail(monkeypatch):
-    # The comparison is of ordered lists, so a row or table written twice doesn't compare equal.
-    tables = _readme_tables()
-    header, rows = tables[1]
-    assert [*tables[:1], (header, [*rows, rows[-1]]), *tables[2:]] != expected_tables()
-    assert [*tables, tables[-1]] != expected_tables()
+def test_a_repeated_row_or_table_would_fail():
+    # A README with one row written twice, or one table written twice, is read with the repeat in place, so the
+    # comparison with the code's tables fails at exactly that row or table.
+    readme = README.read_text(encoding="utf-8")
+    expected = expected_tables()
+    last_sysmon_row = "\n| 255 | `SERVICE_UNSPECIFIED` |\n"
+    assert readme.count(last_sysmon_row) == 1
+    tables = _readme_tables(readme.replace(last_sysmon_row, last_sysmon_row + last_sysmon_row[1:]))
+    header, rows = expected[1]
+    assert header == "| Sysmon event ID | Event types |"
+    assert tables == [expected[0], (header, [*rows, ("255", "`SERVICE_UNSPECIFIED`")]), *expected[2:]]
+    security_table = render_tables().split("\n\n")[2] + "\n"
+    assert readme.count(security_table) == 1
+    tables = _readme_tables(readme.replace(security_table, security_table + "\n" + security_table))
+    assert tables == [*expected[:3], expected[2], *expected[3:]]
 
 
 if __name__ == "__main__":

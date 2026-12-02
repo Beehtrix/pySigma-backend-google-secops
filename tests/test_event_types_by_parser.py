@@ -109,12 +109,13 @@ CASES = {
         _rule("{product: rpc_firewall, category: application}", _event_id("3")),
         _expected([], *_host_query("3")),
     ),
-    # #47: one undocumented ID means no filter; all documented means their types.
-    "47-partly-documented": (
+    # #47: one ID that isn't in the table means no filter, even though Google's WINEVTLOG page has a row for 4672
+    # (USER_LOGIN) that the table doesn't have yet (#57); all IDs in the table means their types.
+    "47-partly-known": (
         _rule(_windows_service("security"), _event_id("[4624, 4672]")),
         _expected([], *_host_query("/4624|4672/ nocase")),
     ),
-    "47-all-documented": (
+    "47-all-known": (
         _rule(_windows_service("security"), _event_id("[4624, 4625]")),
         _expected(["USER_LOGIN"], *_host_query("/4624|4625/ nocase")),
     ),
@@ -210,7 +211,7 @@ CASES = {
         ),
         _expected(["SERVICE_UNSPECIFIED"], *_host_query("4697")),
     ),
-    # The same event ID on four logs: only Sysmon documents event ID 1.
+    # The same event ID on four logs: only Sysmon's table here has event ID 1.
     "same-id-sysmon": (
         _rule(_windows_service("sysmon"), _event_id("1")),
         _expected(["PROCESS_LAUNCH"], *_host_query("1")),
@@ -276,7 +277,7 @@ CASES = {
     ),
     # The filter decision never removes field mappings: these drop the filter (#47, #56, #46) but keep the query body
     # main wrote. Reproduced by the second Mythos review on 4df7d78; the first is Copilot's thread on 295154a.
-    "partly-documented-security-keeps-process-mappings": (
+    "partly-known-security-keeps-process-mappings": (
         _rule(_windows_service("security"), "    selection:\n        EventID: [4688, 4689]\n        CommandLine: x"),
         _expected(
             [],
@@ -285,7 +286,7 @@ CASES = {
             ' AND $event1.target.process.command_line = "x" nocase',
         ),
     ),
-    "partly-documented-sysmon-keeps-process-mappings": (
+    "partly-known-sysmon-keeps-process-mappings": (
         _rule(_windows_service("sysmon"), "    selection:\n        EventID: [1, 27]\n        Image: a.exe"),
         _expected(
             [],
@@ -294,7 +295,7 @@ CASES = {
             ' AND $event1.target.process.file.full_path = "a.exe" nocase',
         ),
     ),
-    "partly-documented-security-keeps-authentication-mappings": (
+    "partly-known-security-keeps-authentication-mappings": (
         _rule(
             _windows_service("security"),
             "    selection:\n        EventID: [4624, 4672]\n        IpAddress: 1.2.3.4\n        WorkstationName: w",
@@ -327,6 +328,60 @@ CASES = {
             [],
             'metadata.product_event_type = 1 AND target.process.command_line = "x" nocase',
             '$event1.metadata.product_event_type = 1 AND $event1.target.process.command_line = "x" nocase',
+        ),
+    ),
+    # A `service: sysmon` rule for event ID 8 follows Google's row alone; the create_remote_thread category adds
+    # PROCESS_INJECTION.
+    "sysmon-8": (
+        _rule(_windows_service("sysmon"), _event_id("8")),
+        _expected(["PROCESS_MODULE_LOAD"], *_host_query("8")),
+    ),
+    # An EventID with no plain form, in a `sel...` section of a rule whose log source names nothing the field-mapping
+    # lookup knows, raised SigmaValueError on main. It can't name an event type, so it is skipped.
+    **{
+        f"no-plain-form-event-id-{name}": (
+            _rule(logsource, "    selection:\n        EventID|gte: 4624\n" + HOST),
+            _expected(
+                [],
+                'metadata.product_event_type >= 4624 AND principal.hostname = "h" nocase',
+                '$event1.metadata.product_event_type >= 4624 AND $event1.principal.hostname = "h" nocase',
+            ),
+        )
+        for name, logsource in (
+            ("windows-security", _windows_service("security")),
+            ("windows", "{product: windows}"),
+            ("linux-auditd", "{product: linux, service: auditd}"),
+        )
+    },
+    # Event IDs 4 (common mappings) and 4624 (authentication mappings), whose groups map SubjectUserName and IpAddress
+    # differently: the common mappings win, as on main, which sorted STATUS_UNCATEGORIZED before USER_LOGIN.
+    "common-mappings-before-authentication": (
+        _rule(
+            _windows_service("security"),
+            "    selection:\n        EventID: [4, 4624]\n        SubjectUserName: s\n        IpAddress: 1.2.3.4",
+        ),
+        _expected(
+            [],
+            'metadata.product_event_type = /4|4624/ nocase AND principal.user.userid = "s" nocase'
+            ' AND ip = "1.2.3.4" nocase',
+            '$event1.metadata.product_event_type = /4|4624/ nocase AND $event1.principal.user.userid = "s" nocase'
+            ' AND $event1.ip = "1.2.3.4" nocase',
+        ),
+    ),
+    # Only the first top-level EventID item with a known value in a section counts for the field mappings, as on main:
+    # 4688 gives the process mappings, and 4624 in the second item would have added the authentication mappings,
+    # which map IpAddress to principal.ip instead of the common mappings' ip. No filter: the condition requires both
+    # IDs at once, which no event has.
+    "first-event-id-item-only": (
+        _rule(
+            _windows_service("security"),
+            "    selection:\n        EventID: 4688\n        EventID|all: [4624]\n        IpAddress: 1.2.3.4",
+        ),
+        _expected(
+            [],
+            'metadata.product_event_type = 4688 AND metadata.product_event_type = 4624 AND ip = "1.2.3.4" nocase',
+            "$event1.metadata.product_event_type = 4688 AND $event1.metadata.product_event_type = 4624"
+            ' AND $event1.ip = "1.2.3.4" nocase',
         ),
     ),
     # Windows-only categories (maintainer's decision on #63): no filter on other products or with no product; the

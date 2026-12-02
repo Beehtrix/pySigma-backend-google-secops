@@ -308,6 +308,9 @@ The event type tables follow Google's parser documentation:
 For `product: windows`. `registry_add`, `registry_delete` and `registry_event` read Google's row for Sysmon EventID 12
 as setting `metadata.event_type`. Google's text for that row names `target.resource.name` in two of its three
 sentences, so EventID 12 isn't in the Sysmon EventID table below, and a `service: sysmon` rule for it gets no filter.
+`create_remote_thread` gets `PROCESS_INJECTION` as well as Google's `PROCESS_MODULE_LOAD` for EventID 8, because a
+remote thread is process injection and that is the type the category had before; a `service: sysmon` rule for EventID 8
+follows Google's row alone and gets only `PROCESS_MODULE_LOAD`.
 
 | Windows category | Sysmon event IDs | Event types |
 | --- | --- | --- |
@@ -543,8 +546,10 @@ first type wins.
 
 - The tables follow Google's WINEVTLOG and WINDOWS_SYSMON parsers. WINEVTLOG_XML and POWERSHELL data aren't typed per
   EventID.
-- The System and Application channels aren't typed by EventID yet
-  ([#57](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/57)).
+- The System and Application channels aren't typed by EventID yet, and the Security table has only the 13 EventIDs
+  that version 1.0.0 knew. Google's WINEVTLOG page has rows for many more Security EventIDs, such as 4672
+  (`USER_LOGIN`) and 4689 (`PROCESS_TERMINATION`); until they are added, a rule that requires one of them gets no
+  filter ([#57](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/57)).
 - Behaviour that Google's documentation doesn't settle, and that can only be confirmed on a Google SecOps tenant, is
   tracked in [#55](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/55).
 - Set `prepend_metadata=False` (see [Pipeline Args](#-pipeline-args)) to write no filter at all.

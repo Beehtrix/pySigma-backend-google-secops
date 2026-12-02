@@ -358,6 +358,10 @@ def test_own_event_type_field_groups_are_1_0_0_s_without_process_tampering():
         pytest.param("    sel:\n        EventID: '46*'\n    condition: sel", None, id="wildcard"),
         pytest.param("    sel:\n        EventID|re: '4624'\n    condition: sel", None, id="regex"),
         pytest.param("    sel:\n        EventID|gt: 4624\n    condition: sel", None, id="compare"),
+        # |hour gives a SigmaTimestampPart, a SigmaNumber subclass that compares part of a timestamp, not the value.
+        pytest.param("    sel:\n        EventID|hour: 1\n    condition: sel", None, id="timestamp-part"),
+        # |cased compares with regard to case, so it isn't the plain, case-folded match this looks for.
+        pytest.param("    sel:\n        EventID|cased: '4624'\n    condition: sel", None, id="cased"),
         pytest.param("    sel:\n        EventID: null\n    condition: sel", None, id="null"),
         pytest.param("    sel:\n        - 4624\n    condition: sel", None, id="keyword"),
         pytest.param(
@@ -390,8 +394,8 @@ def test_pinned_values_does_not_change_the_rule():
 # resolve_event_types and resolve_field_groups
 
 
-def test_partly_documented_event_ids_give_no_filter_but_keep_their_mappings(monkeypatch):
-    # #47: when any pinned ID isn't in the table, no type is written, rather than only the documented IDs' types. The
+def test_partly_known_event_ids_give_no_filter_but_keep_their_mappings(monkeypatch):
+    # #47: when any pinned ID isn't in the table, no type is written, rather than only the known IDs' types. The
     # field mappings don't depend on that: they come from 1.0.0's event-ID table.
     monkeypatch.setattr(event_types, "CHANNEL_PROVIDERS", {"fixture": "Fixture-Provider"})
     monkeypatch.setattr(
@@ -411,7 +415,8 @@ def test_partly_documented_event_ids_give_no_filter_but_keep_their_mappings(monk
 @pytest.mark.parametrize(
     ("logsource", "detection", "expected"),
     [
-        # Copilot on 295154a: 4689 has no row, so no filter; 4688's process mappings stay.
+        # Copilot on 295154a: 4689 isn't in this backend's Security table, so no filter (Google's WINEVTLOG page has a
+        # row for it, PROCESS_TERMINATION, which the table doesn't have yet: #57); 4688's process mappings stay.
         ("{product: windows, service: security}", "EventID: [4688, 4689]", _source(set(), "process")),
         ("{product: windows, service: sysmon}", "EventID: [1, 27]", _source(set(), "process")),
         ("{product: windows, service: security}", "EventID: [4624, 4672]", _source(set(), "authentication")),
@@ -451,6 +456,13 @@ def test_mappings_read_event_ids_as_1_0_0_did():
         "    condition: sel_a and sel_b"
     )
     assert resolve_field_groups(rule) == ("authentication",)
+    # Only the first top-level EventID item with a known value in a section counts, as on main: 4624 in the second
+    # item doesn't add the authentication group.
+    rule = _rule("    sel:\n        EventID: 4688\n        EventID|all: [4624]\n    condition: sel")
+    assert resolve_field_groups(rule) == ("process",)
+    # An item with no known value doesn't stop the search.
+    rule = _rule("    sel:\n        EventID: 99999\n        EventID|all: [4624]\n    condition: sel")
+    assert resolve_field_groups(rule) == ("authentication",)
     # A value with no plain form, which 1.0.0 rejected with an error, is skipped.
     rule = _rule("    sel:\n        EventID|gt: 4000\n    condition: sel")
     assert resolve_field_groups(rule) == ()
@@ -473,7 +485,7 @@ def test_mappings_read_event_ids_as_1_0_0_did():
         ("{product: linux, service: wmi}", _source(set(), "process")),
         ("{product: windows, service: powershell}", _source({"PROCESS_LAUNCH"}, "process")),
         ("{product: linux, service: powershell}", _source({"PROCESS_LAUNCH"}, "process")),
-        # Windows services without event IDs documented for their log fall through to the service table.
+        # Windows services without a table of event IDs here fall through to the service table.
         ("{product: windows, service: apache}", _source({"NETWORK_HTTP"}, "network")),
         ("{product: windows, service: nginx}", _source({"NETWORK_HTTP"}, "network")),
         ("{product: windows, service: dns}", _source({"NETWORK_DNS"}, "network")),
@@ -531,8 +543,8 @@ def test_lookup_order(logsource, expected):
     ],
 )
 def test_same_event_id_on_different_channels(service, expected):
-    # #46: event ID 1 is Sysmon's process creation, and nothing documented on the other three channels. The field
-    # mappings are 1.0.0's on every channel.
+    # #46: event ID 1 is Sysmon's process creation, and isn't in this backend's tables for the other three channels.
+    # The field mappings are 1.0.0's on every channel.
     rule = _rule("    sel:\n        EventID: 1\n    condition: sel", f"{{product: windows, service: {service}}}")
     assert resolve_event_source(rule) == expected
 

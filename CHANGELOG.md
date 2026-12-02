@@ -193,8 +193,10 @@ by AttackIQ as `pysigma-backend-secops`.
   ([table](https://docs.cloud.google.com/chronicle/docs/ingestion/default-parsers/windows-sysmon), "Field mapping
   reference: Event Identifier to Event Type"), and the Windows Security log follows the WINEVTLOG parser
   ([table](https://docs.cloud.google.com/chronicle/docs/ingestion/default-parsers/winevtlog), "Field mapping
-  reference: device event field to UDM field by EventID", provider Microsoft-Windows-Security-Auditing). Where no
-  documented type fits, no filter is written and the rest of the query selects the events. Compared with 1.0.0
+  reference: device event field to UDM field by EventID", provider Microsoft-Windows-Security-Auditing). For now the
+  Security table has only the 13 event IDs 1.0.0 knew; Google's page has rows for more, such as 4672 and 4689
+  ([#57](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/57)). Where the tables give no type, no
+  filter is written and the rest of the query selects the events. Compared with 1.0.0
   ([#48](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/48),
   [#31](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/31)):
   - Windows `file_event`: `FILE_UNCATEGORIZED` is now `FILE_CREATION`. `registry_event`: `REGISTRY_UNCATEGORIZED` is
@@ -210,15 +212,21 @@ by AttackIQ as `pysigma-backend-secops`.
     `create_stream_hash` (1.0.0 gave them their Windows types). Sysmon for Linux exists, but the Sigma taxonomy lists
     it only for `process_creation`, `network_connection` and `file_event` (the maintainer's decision on
     [#63](https://github.com/seanthegeek/pySigma-backend-google-secops/pull/63)).
+  - Sysmon event IDs, for `product: windows` and `service: sysmon`, where Google's type differs from 1.0.0's: 4 is
+    `SETTING_MODIFICATION` (was `STATUS_UNCATEGORIZED`); 8 is `PROCESS_MODULE_LOAD` (was `PROCESS_INJECTION`); 13 and
+    14 are `REGISTRY_MODIFICATION` (was `REGISTRY_UNCATEGORIZED`); 16 is `SETTING_MODIFICATION` (was `STATUS_UPDATE`);
+    17 and 18 are `PROCESS_UNCATEGORIZED` (was `FILE_CREATION` and `FILE_OPEN`); 19, 20 and 21 are
+    `USER_RESOURCE_ACCESS` (was `PROCESS_LAUNCH`); 24 is `RESOURCE_READ` (was `PROCESS_UNCATEGORIZED`); 25 is
+    `PROCESS_LAUNCH` (was `PROCESS_TAMPERING`, which isn't a UDM type). 2 (`FILE_MODIFICATION`) and 255
+    (`SERVICE_UNSPECIFIED`) are new. 1, 3, 5, 6, 7, 9, 10, 11, 15, 22, 23 and 26 are unchanged.
   - A `service: sysmon` rule for event ID 12 gets no filter, because Google's row 12 is unreadable (two of its three
     sentences set `target.resource.name`; 1.0.0: `REGISTRY_UNCATEGORIZED`).
   - Security event IDs that 1.0.0 gave names outside the UDM list: 4697 is `SERVICE_UNSPECIFIED` (was
     `SERVICE_INSTALL`); 4663 is `FILE_OPEN`, `PROCESS_OPEN`, `REGISTRY_UNCATEGORIZED` and `USER_RESOURCE_ACCESS`,
     because Google's type depends on the object type (was `FILE_ACCESS`); 4656 is `USER_RESOURCE_ACCESS` (was
     `FILE_ACCESS`); 4660 is `USER_RESOURCE_DELETION` (was `FILE_DELETE`); 4657 is `REGISTRY_MODIFICATION` (was
-    `REGISTRY_CHANGE`); 4728, 4732 and 4756 are `GROUP_MODIFICATION` (was `GROUP_MEMBER_ADD`). Sysmon event 25 is
-    `PROCESS_LAUNCH` (was `PROCESS_TAMPERING`). Every type from the pipeline's tables is now checked against the UDM
-    list, like a rule's own `event_types`.
+    `REGISTRY_CHANGE`); 4728, 4732 and 4756 are `GROUP_MODIFICATION` (was `GROUP_MEMBER_ADD`). Every type from the
+    pipeline's tables is now checked against the UDM list, like a rule's own `event_types`.
   - Unchanged from 1.0.0: `file_access` (`FILE_READ`) and `file_rename` (`FILE_MOVE`) on every product, and the
     `powershell` service (`PROCESS_LAUNCH`).
   - **Field mappings are chosen separately from the filter, with 1.0.0's lookup**, so a rule that no longer gets a filter
@@ -230,7 +238,7 @@ by AttackIQ as `pysigma-backend-secops`.
 
   In SigmaHQ's rules (commit 9688134), 231 rules change in each output format, all only in the event-type filter:
   163 `file_event` rules, 32 `registry_event` rules, 18 Security 4697 rules, 10 Linux and macOS `file_event` rules,
-  4 rules whose event IDs are on another log or only partly documented (now no filter), and 4 others
+  4 rules whose event IDs are on another log or only partly in the tables (now no filter), and 4 others
   (`pipe_created`, `wmi_event` and `sysmon` rules, and a Security 4697 rule whose event ID is in a section not named
   `sel...`, which now gets `SERVICE_UNSPECIFIED`).
 
@@ -247,7 +255,8 @@ by AttackIQ as `pysigma-backend-secops`.
   the log source's service and product are still looked up. Field mappings don't change.
 - When only some of a rule's event IDs had a known type, the filter listed only those types, so events with the
   other IDs were excluded ([#47](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/47)). Now any
-  event ID without a documented type means no filter. The known event IDs' field mappings still apply.
+  event ID that isn't in this backend's table for its log means no filter, even where Google's page has a row for it
+  that the table doesn't have yet. The known event IDs' field mappings still apply.
 - Event types from event IDs ignored the rule's condition
   ([#56](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/56)). In `selection or other`, the type
   of `selection`'s event ID also filtered `other`'s events, and in `selection and not selfilter` the excluded event
@@ -259,6 +268,13 @@ by AttackIQ as `pysigma-backend-secops`.
   with `InvalidUDMFieldError` ([#20](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/20)). Now
   the filter reads it from the condition, and the field mappings read it when the `sel...` sections have no top-level
   `EventID` with a known value.
+- A top-level `EventID` whose value has no plain form, written with `|gt`, `|gte`, `|lt`, `|lte` or `|cidr`, in a
+  section whose name starts with `sel`, raised `SigmaValueError` ("can't be converted into a plain representation")
+  when the log source's category, service and product were all unknown to the lookup, for example
+  `{product: windows, service: security}`, `{product: windows}` or `{product: linux, service: auditd}`. Such a value
+  can't name an event type, so it is now skipped: `EventID|gte: 4624` converts to
+  `metadata.product_event_type >= 4624`, with no filter. `EventID|fieldref` still raises an error, now
+  `InvalidUDMFieldError`.
 - The `wmi` service got `PROCESS_LAUNCH`, a type Google's parser never gives WMI-Activity events, and category,
   service and product names were looked up in one merged table, so a product named `dns` or a service named
   `process_creation` got a type and field mappings

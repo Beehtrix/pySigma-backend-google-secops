@@ -1,5 +1,7 @@
-"""Every log source and event-ID combination resolves to `main`'s field mappings, and to `main`'s event types except for
-the intended changes listed in `intended_change`, each with its issue or decision.
+"""Every log source and event-ID combination resolves to `main`'s field mappings and event types, except for the
+intended changes listed in `intended_change`, each with its issue or decision. Where a change is allowed, the test
+still asserts what the result must be: `main`'s field mappings where only the event types may change, and the new
+types and field mappings where #51 or #20 changes both.
 
 `main` here is this fork's `main` before `event_types.py`: AttackIQ 1.0.0's lookup and tables, with the field groups
 of several event types merged in sorted order (#3; 1.0.0 merged them in set order, so its result depended on Python's
@@ -14,6 +16,7 @@ string hashing). The tables are read from `tests/files/event_types_1_0_0.json`, 
 The field mappings are compared as the rule sees them: the type's mappings over the common ones.
 """
 
+import dataclasses
 import itertools
 import json
 import random
@@ -22,7 +25,7 @@ from pathlib import Path
 
 import pytest
 
-from sigma.pipelines.secops.event_types import resolve_event_source
+from sigma.pipelines.secops.event_types import EventSource, resolve_event_source
 from sigma.pipelines.secops.mappings import get_field_mappings
 from sigma.rule import SigmaRule
 
@@ -128,6 +131,11 @@ WINDOWS_ONLY_CATEGORIES = {
     "create_remote_thread",
     "pipe_created",
 }
+# #48: Sysmon event IDs whose type in Google's WINDOWS_SYSMON table differs from 1.0.0's (12 has no usable row, so no
+# type), and Sysmon event IDs in Google's table that 1.0.0 didn't know. The other Sysmon IDs 1.0.0 knew (1, 3, 5, 6,
+# 7, 9, 10, 11, 15, 22, 23 and 26) keep their types.
+SYSMON_IDS_WITH_NEW_TYPES = {"4", "8", "12", "13", "14", "16", "17", "18", "19", "20", "21", "24", "25"}
+SYSMON_IDS_NEW_IN_GOOGLE = {"2", "255"}
 # #31: Security event IDs that 1.0.0 gave names outside the UDM enum.
 SECURITY_IDS_WITH_CORRECTED_NAMES = {"4656", "4657", "4660", "4663", "4697", "4728", "4732", "4756"}
 # #51: names 1.0.0 had in its service table that the Sigma taxonomy has as categories. As categories they keep their
@@ -178,12 +186,23 @@ def intended_change(combination: Combination) -> tuple[str, str]:
         return EXACT, ""
     if combination.shape == "not_filter":
         return EXACT, ""
+    if not event_ids & set(OLD["event_ids"]):
+        # main knew none of the IDs, so it gave no type and no field mappings, and neither do the new tables, unless
+        # they are Sysmon IDs that only Google's table has, all required by the condition on their own log.
+        if (
+            product == "windows"
+            and service == "sysmon"
+            and event_ids <= SYSMON_IDS_NEW_IN_GOOGLE
+            and combination.shape != "or_other"
+        ):
+            return TYPES_ONLY, "#48: Sysmon event IDs 1.0.0 didn't know get Google's WINDOWS_SYSMON types"
+        return EXACT, ""
     if combination.shape == "list_of_maps":
         return TYPES_AND_MAPPINGS, "#20: event IDs inside a list of maps are read when there are no others"
     if combination.shape == "or_other":
         return TYPES_ONLY, "#56: event IDs give a type only when the condition requires them"
     if not event_ids <= set(OLD["event_ids"]):
-        return TYPES_ONLY, "#47: an event ID without a documented type means no filter"
+        return TYPES_ONLY, "#47: an event ID that isn't in its log's table here means no filter"
     on_its_own_log = product == "windows" and (
         (service == "sysmon" and event_ids <= SYSMON_NUMBERED)
         or (service == "security" and event_ids <= SECURITY_NUMBERED)
@@ -191,7 +210,9 @@ def intended_change(combination: Combination) -> tuple[str, str]:
     if not on_its_own_log:
         return TYPES_ONLY, "#46: event IDs are read only on the log they belong to (Sysmon or Security on Windows)"
     if service == "sysmon":
-        return TYPES_ONLY, "#48: Sysmon event IDs get Google's WINDOWS_SYSMON types"
+        if event_ids & SYSMON_IDS_WITH_NEW_TYPES:
+            return TYPES_ONLY, "#48: Sysmon event IDs get Google's WINDOWS_SYSMON types"
+        return EXACT, ""
     if event_ids & SECURITY_IDS_WITH_CORRECTED_NAMES:
         return TYPES_ONLY, "#31: corrected Security names, from Google's WINEVTLOG rows"
     return EXACT, ""
@@ -215,6 +236,12 @@ def _combinations() -> list[Combination]:
     for service, numbered in (("sysmon", SYSMON_NUMBERED), ("security", SECURITY_NUMBERED)):
         for pair in itertools.combinations(sorted(numbered, key=int), 2):
             combinations.append(Combination(product="windows", service=service, event_ids=pair))
+    # Pairs of one Sysmon-numbered and one Security-numbered ID on the Security log: their field groups include every
+    # group paired with `authentication` and `common` (event ID 4 with 4624, for example), so the order in which main
+    # merged them is checked for those groups too.
+    for sysmon_id in sorted(SYSMON_NUMBERED, key=int):
+        for security_id in sorted(SECURITY_NUMBERED, key=int):
+            combinations.append(Combination(product="windows", service="security", event_ids=(sysmon_id, security_id)))
     # Event IDs main didn't know, alone and with known ones (#47), in an OR with an unpinned branch (#56), and in a
     # list of maps (#20).
     for service, numbered in (("sysmon", SYSMON_NUMBERED), ("security", SECURITY_NUMBERED)):
@@ -252,11 +279,27 @@ COMBINATIONS = _combinations()
 def test_resolution_matches_main_except_intended_changes(combination):
     main_types, main_mapping = main_resolution(combination)
     new_types, new_mapping = new_resolution(combination)
-    allowed, _reason = intended_change(combination)
+    allowed, reason = intended_change(combination)
     if allowed == EXACT:
         assert (new_types, new_mapping) == (main_types, main_mapping)
     elif allowed == TYPES_ONLY:
         assert new_mapping == main_mapping
+        assert new_types != main_types
+    elif reason.startswith("#51"):
+        # Each name in these combinations is one 1.0.0 knew only as another kind (or a service that is now only a
+        # category), and the other names are products it didn't know, so nothing matches: no type, no field groups.
+        assert resolve_event_source(combination.rule()) == EventSource(frozenset(), ())
+        assert (new_types, new_mapping) != (main_types, main_mapping)
+    else:
+        # #20: the event IDs in the list of maps count as if they were written at the top level of the section: main's
+        # field mappings for that rule, and the same types as the new code gives it. A few of these still equal main's
+        # result, by coincidence: their known IDs give only the common mappings (event ID 4, or IDs whose 1.0.0 type
+        # had no field group), which main used anyway, and no filter, because they aren't on their own log. They stay
+        # here because #20's lookup is what gives their result, which the two assertions pin down.
+        assert reason.startswith("#20")
+        top_level = dataclasses.replace(combination, shape="selection")
+        assert new_mapping == main_resolution(top_level)[1]
+        assert new_types == new_resolution(top_level)[0]
 
 
 def test_allow_list_counts():
@@ -268,7 +311,7 @@ def test_allow_list_counts():
     assert counts == EXPECTED_COUNTS
 
 
-EXPECTED_COUNTS = {EXACT: 185, TYPES_ONLY: 1194, TYPES_AND_MAPPINGS: 252}
+EXPECTED_COUNTS = {EXACT: 283, TYPES_ONLY: 1422, TYPES_AND_MAPPINGS: 251}
 
 
 @pytest.mark.parametrize("name", sorted(MOVED_TO_CATEGORIES))
