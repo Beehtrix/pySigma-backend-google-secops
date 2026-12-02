@@ -27,13 +27,15 @@ untrusted input when an application converts rules it didn't write. Examples of 
 These are not treated as vulnerabilities:
 
 - an error raised while converting a rule, even an unexpected one. Please report it as a regular bug;
-- a generated query that matches different events than the rule intended, without any escape from quoting. Please
-  report that as a regular bug;
+- a generated query that matches different events than the rule intended, without any escape from quoting or
+  structure. Please report that as a regular bug;
 - slow regular expressions when Google SecOps runs a query. The query runs in Google's service, not in this package;
-- vulnerabilities in pySigma or sigma-cli themselves. Please report those to the
-  [pySigma](https://github.com/SigmaHQ/pySigma) or [sigma-cli](https://github.com/SigmaHQ/sigma-cli) projects.
+- vulnerabilities in pySigma or sigma-cli themselves. Please report those privately to the
+  [pySigma](https://github.com/SigmaHQ/pySigma) or [sigma-cli](https://github.com/SigmaHQ/sigma-cli) project, not
+  in a public issue.
 
-Some security issues are already known and tracked in public, so there's no need to report them again:
+Some security issues are already known and tracked in public, so there's no need to report them again while
+they're unfixed:
 
 - every open issue in this repository labelled
   [`security`](https://github.com/seanthegeek/pySigma-backend-google-secops/issues?q=is%3Aopen+label%3Asecurity);
@@ -44,7 +46,7 @@ Some security issues are already known and tracked in public, so there's no need
 - YARA-L `meta:` values don't escape double quotes
   ([AttackIQ#12](https://github.com/AttackIQ/pySigma-backend-secops/issues/12)).
 
-A new way to trigger one of these, or a fixed one that comes back, is new information, so please report it
+A new way to trigger one of these, or one that comes back after a fix, is new information, so please report it
 privately.
 
 ## Supported versions
