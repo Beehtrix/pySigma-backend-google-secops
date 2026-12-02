@@ -194,6 +194,9 @@ third. Read the detail page, not only an overview, because overviews leave out e
 - **Test claims about pip or sigma-cli behaviour in fresh virtual environments, on every supported pySigma version,
   before writing them into the README.** Two versions of the README's plugin warning were wrong because they
   described one pySigma version's behaviour as universal.
+- **One `Fixes #N` per line in a PR description, and check after merging.** GitHub may not close every issue
+  listed on one line. After a merge, confirm each listed issue closed, and close any that didn't with a comment
+  naming the PR.
 - **Handle bugs found along the way.** When work on one thing turns up a different bug (in a review, while
   planning, or a type-checker error that turns out to be a real bug), handle it by the first of these that applies:
   1. **Anything security-related goes to the maintainer privately.** That covers a possible vulnerability in this
@@ -276,12 +279,35 @@ These apply to all Python code in the repository, including tests and `utils/`.
   usage) adds an entry to the top section of `CHANGELOG.md` in the same PR, under Added, Changed or Fixed.
   The top section stays marked `(unreleased)` until the release.
 
+### Handling rule input safely
+
+These rules come from bugs found in review. Each one let text from a rule reach the output, or let a rule skip a check.
+
+- **Keep the backend's own state where a rule can't reach it.** pySigma puts every unknown top-level YAML key into
+  `rule.custom_attributes`, so a rule can set any key there. Never store bookkeeping in `custom_attributes`, in
+  detection items, or in any other map a rule's YAML fills. Use a plain Python attribute on the object (as
+  `_secops_own_event_types` in `transformations.py` does) or a separate store.
+- **Save a snapshot, not a reference.** A value kept for a later conversion is stored as an immutable copy (a tuple
+  or a `frozenset`), so a caller changing the original object can't change later output.
+- **The code that writes quotes or delimiters enforces its own rules.** Don't rely on pySigma, the regex engine or
+  any other dependency having rejected an input: the regex engine is chosen by the caller's `SigmaPolicy`, and
+  whether a pattern is valid is a different question from whether it can sit safely between `/` delimiters.
+  `_regex_literal` rejects every pattern it can't write safely, whatever produced it.
+- **Before writing that a code path puts no rule text into the output, trace the value through the parser that
+  made it.** The plan for #37 said CIDR values write no text from the rule, but Python's `ipaddress` keeps an IPv6
+  scope ID (`%...`) of almost any characters in `str(network)` (#38).
+
 ## Testing standards
 
 - **Every change ships with the test that proves it.** A bug fix comes with a test that fails on the old code and
   passes on the new.
 - **Prove a regression test against the unfixed code:** revert the fix, watch the test fail, restore it, watch it
   pass. Confirm the revert actually happened; a stash with nothing to stash succeeds quietly and proves nothing.
+  Revert the whole fix, and check that the test fails for the bug's reason, not a side effect such as a
+  `TypeError` from a constructor whose arguments the fix changed.
+- **A test that sets the environment of a child process proves the child saw it.** The child prints the setting it
+  depends on (for example `sys.flags.hash_randomization`) and its module path, and the test asserts both. Don't run
+  the child Python with `-I` or `-E`, which ignore `PYTHONHASHSEED` and `PYTHONPATH`; use `-s` and `-P` instead.
 - **Assert on observable behaviour,** not on whether a mock was called. Mock only at the boundary where the code
   hands off to an external system (for example `git` in `tests/test_compare_conversions.py`), then assert on what was
   sent or returned. For this backend that means the generated query or YARA-L text: compare whole strings, not
