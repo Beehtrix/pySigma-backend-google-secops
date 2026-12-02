@@ -47,31 +47,27 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
 
 ## 🚀 Quick Start
 
-1. Install the package.
-
-   > **Upgrading from `pysigma-backend-secops`?** Uninstall the old package first, before you install the new one:
-   >
-   > ```bash
-   > pip uninstall pysigma-backend-secops
-   > ```
-   >
-   > The old package (AttackIQ's, no longer updated) and this one contain the same files. If you install this package
-   > first and then uninstall the old one, pip deletes those shared files and the new install stops working. If you
-   > already did it in that order, restore the files with:
-   >
-   > ```bash
-   > pip install --force-reinstall --no-deps pysigma-backend-google-secops
-   > ```
-   >
-   > The backend is still selected with `-t secops` in sigma-cli.
-   >
-   > This package needs Python 3.11 to 3.14 and pySigma 2.2 or newer. On Python 3.10, pip refuses to install it, so
-   > upgrade Python first. If you use sigma-cli with pySigma 1.x, also run `pip install --upgrade sigma-cli`, which
-   > brings pySigma 2.x.
+1. Install sigma-cli and the package in a new virtual environment. The package needs Python 3.11 to 3.14 and
+   pySigma 2.2 or newer, so first check that `python3 --version` (on Windows, `py --version`) shows 3.11 to 3.14. If
+   it doesn't, use a supported interpreter in the first command below, for example `python3.12` (on Windows,
+   `py -3.12`).
 
    ```bash
-   pip install pysigma-backend-google-secops
+   python3 -m venv secops-env
+   source secops-env/bin/activate      # fish: activate.fish; csh: activate.csh
+   pip install --upgrade sigma-cli pysigma-backend-google-secops
    ```
+
+   On Windows, create the environment with `py -m venv secops-env` and activate it with `secops-env\Scripts\activate`.
+   PowerShell may first need `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser` to allow the
+   activation script to run. Activate the environment again in each new terminal before running `sigma` or your own
+   Python scripts.
+
+   To use the backend only from Python, `pip install pysigma-backend-google-secops` in the new environment is enough.
+
+   A new environment matters because all pySigma packages in one environment, such as backends and pipelines, share
+   a single pySigma, and some still need an older one. To install into an existing environment instead, read
+   [Installing into an existing environment](#installing-into-an-existing-environment) first.
 
    > **Warning:** Don't manage this backend with sigma-cli's plugin commands. pySigma's plugin directory still points
    > `secops` at the old AttackIQ package, so `sigma plugin install secops` replaces this package with an old release
@@ -84,7 +80,7 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
    > pip install --force-reinstall --no-deps pysigma-backend-google-secops
    > ```
 
-   **Note:** This package requires `pySigma` 2.2 or newer and Python 3.11 to 3.14. pySigma checks regular expressions with Google's RE2 engine by default, which rejects some Python regex features such as lookaheads (`(?=...)`). Python 3.15 is not supported yet because pySigma's `google-re2` dependency has no build for it (see [issue #8](https://github.com/seanthegeek/pySigma-backend-secops/issues/8)).
+   **Note:** pySigma checks regular expressions with Google's RE2 engine by default, which rejects some Python regex features such as lookaheads (`(?=...)`). Python 3.15 is not supported yet because pySigma's `google-re2` dependency has no build for it (see [issue #8](https://github.com/seanthegeek/pySigma-backend-secops/issues/8)).
 
 2. Convert a Sigma rule to Google SecOps UDM query using sigma-cli:
 
@@ -126,6 +122,63 @@ It was originally developed by Stephen Lincoln at AttackIQ. See the
    ```text
    (metadata.event_type = "PROCESS_LAUNCH") AND (target.process.command_line = /mimikatz\.exe/ nocase)
    ```
+
+### Installing into an existing environment
+
+The install command upgrades the environment's sigma-cli and pySigma, or adds them, which can break other pySigma
+packages installed there, such as backends and pipelines. First save the list of installed packages, so you can
+undo the install:
+
+```bash
+pip freeze > before.txt
+```
+
+If the environment has AttackIQ's `pysigma-backend-secops`, uninstall it next. The two packages contain the same
+files, so uninstalling the old one after installing this one deletes this package's files too. This package's
+backend is still selected with `-t secops` in sigma-cli.
+
+```bash
+pip uninstall pysigma-backend-secops
+```
+
+Then install, and check the result:
+
+```bash
+pip install --upgrade sigma-cli pysigma-backend-google-secops
+pip check
+```
+
+pip may print a dependency-conflict error during the install; the install still completes. If `pip check` lists
+another pySigma package, such as a backend or pipeline, the installed version of that package doesn't work with the
+pySigma this package needs. Undo the install, and use a new environment for this package instead, as in
+[Quick Start](#-quick-start).
+
+To undo, uninstall this package (and sigma-cli, if `before.txt` doesn't list it), then reinstall the saved versions.
+This also brings back AttackIQ's package if you had it. Dependencies the install added stay installed, which is
+harmless.
+
+```bash
+pip uninstall pysigma-backend-google-secops
+pip install -r before.txt
+```
+
+If you installed without saving `before.txt`, set up a new environment for your other pySigma packages instead of
+repairing this one. Install them there together with sigma-cli, if you use it, so pip picks versions that work with
+them, and use that environment for them from now on. For example:
+
+```bash
+python3 -m venv other-env
+source other-env/bin/activate      # fish: activate.fish; csh: activate.csh
+pip install sigma-cli pysigma-backend-elasticsearch
+```
+
+On Windows, create and activate the environment as described in [Quick Start](#-quick-start).
+
+If you uninstalled AttackIQ's package after installing this one, restore this package's files with:
+
+```bash
+pip install --force-reinstall --no-deps pysigma-backend-google-secops
+```
 
 ### 🖥️ sigma-cli
 
