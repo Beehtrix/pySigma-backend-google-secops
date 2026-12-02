@@ -238,6 +238,12 @@ These apply to all Python code in the repository, including tests and `utils/`.
   code, a docstring and AGENTS.md), update both.
 - **Markdown** passes markdownlint's default rules with MD013 (line length) disabled. Keep each inline code span and
   each link's `[text](target)` on one line.
+- **Bugs found along the way get their own issue.** When work on one thing turns up an unrelated bug (in a review,
+  while planning, or from a type checker), reproduce it on the current `main`, then file a separate issue on this
+  repository with the steps, the actual and expected output, the cause if known, and where it was found. Don't fix it
+  silently inside an unrelated PR, and don't leave it only in a review comment or a PR description. A bug in pySigma,
+  sigma-cli or another upstream project belongs in that project's tracker; check with the maintainer before filing
+  there.
 - **Changelog:** a change users would notice (behaviour, output, supported versions, dependencies, documented
   usage) adds an entry to the top section of `CHANGELOG.md` in the same PR, under Added, Changed or Fixed.
   The top section stays marked `(unreleased)` until the release.
