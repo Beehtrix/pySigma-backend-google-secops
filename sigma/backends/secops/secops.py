@@ -46,6 +46,57 @@ from sigma.types import (
 # or escape a field name, so the backend rejects any other name instead of quoting it.
 FIELD_NAME_PATTERN = re.compile(r"(?:\$[A-Za-z_][A-Za-z0-9_]*\.)?[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 
+# Fields whose quoted string values are written without "nocase". This is the list of enumerated
+# type names in udm_field_schema.json before it was regenerated in PR #67, and the backend
+# compares a field's name with it. That comparison is a known bug: it misses an enum field
+# whose name differs from its type's name, such as security_result.severity (type
+# security_result.product_severity). The fix, deciding from the field's type, is tracked in
+# issue #33. Until then this fixed list keeps every query the same as before the schema was
+# regenerated, which added type names such as network.connection_state that are also field names.
+NOCASE_EXEMPT_FIELDS = frozenset(
+    {
+        "asset.asset_type",
+        "asset.deployment_status",
+        "authentication.auth_type",
+        "authentication.authentication_status",
+        "authentication.mechanism",
+        "cloud.cloud_environment",
+        "dhcp.message_type",
+        "dhcp.op_code",
+        "file.file_type",
+        "metadata.enrichment_state",
+        "metadata.event_type",
+        "network.application_protocol",
+        "network.direction",
+        "network.ip_protocol",
+        "noun.platform",
+        "permission.permission_type",
+        "priority",
+        "process.token_elevation_type",
+        "reason",
+        "reputation",
+        "resource.resource_type",
+        "role.type",
+        "security_result.action",
+        "security_result.alert_state",
+        "security_result.association.association_type",
+        "security_result.io_c_stats_type",
+        "security_result.product_confidence",
+        "security_result.product_priority",
+        "security_result.product_severity",
+        "security_result.security_category",
+        "security_result.threat_status",
+        "security_result.verdict_response",
+        "security_result.verdict_type",
+        "status",
+        "threat_verdict",
+        "user.account_type",
+        "user.role",
+        "verdict",
+        "vulnerability.severity",
+    }
+)
+
 # Where text from a rule's values is written into the query, so that a value can't close its
 # quotes or its /.../ delimiters and add query syntax of its own:
 # - a string value without wildcards: _string_literal, which writes it through quoted_string
@@ -502,7 +553,8 @@ class SecOpsBackend(TextQueryBackend):
         A value without wildcards is written as a quoted string. A value with wildcards is
         written as a regular expression anchored the way the Sigma value is (see _anchored),
         so startswith becomes /^abc/, endswith /abc$/, contains /abc/ and a*b /^a.*b$/.
-        Case-insensitive matching adds "nocase", except on a quoted string for an enum field.
+        Case-insensitive matching adds "nocase", except on a quoted string for a field in
+        NOCASE_EXEMPT_FIELDS.
         """
         value = cast(SigmaString, cond.value)
         source = getattr(cond, "source", None)
@@ -512,12 +564,13 @@ class SecOpsBackend(TextQueryBackend):
             nocase = not case_sensitive
         else:
             literal = _string_literal(value, source)
-            # Leave out nocase on enum fields; the event variable prefix of YARA-L
-            # ("$event1.") isn't part of the UDM field name.
+            # Leave out nocase on the fields in NOCASE_EXEMPT_FIELDS (meant to be the enum
+            # fields; see issue #33). The event variable prefix of YARA-L ("$event1.") isn't
+            # part of the UDM field name.
             field = cond.field
             if field.startswith("$"):
                 field = field.split(".", 1)[1]
-            nocase = not case_sensitive and field not in self.udm_schema.get("Enums", {})
+            nocase = not case_sensitive and field not in NOCASE_EXEMPT_FIELDS
         query = self.eq_expression.format(field=field_text, value=literal, backend=self)
         return query + " nocase" if nocase else query
 

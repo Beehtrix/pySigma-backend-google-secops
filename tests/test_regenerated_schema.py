@@ -1,0 +1,285 @@
+"""Tests for the UDM schema regenerated from Google's page in PR #67 (issues #50 and #14).
+
+They check the bundled schema, and whole conversions in both output formats.
+"""
+
+import json
+import pathlib
+
+import pytest
+
+from sigma.backends.secops import SecOpsBackend
+from sigma.backends.secops.secops import NOCASE_EXEMPT_FIELDS
+from sigma.collection import SigmaCollection
+from sigma.pipelines.secops import secops_udm_pipeline
+from sigma.pipelines.secops.validators import is_valid_udm_field, is_valid_udm_field_value
+from utils.get_field_schema_from_docs import add_grouped_fields
+
+SCHEMA = json.loads(
+    (pathlib.Path(__file__).resolve().parent.parent / "sigma/pipelines/secops/udm_field_schema.json").read_text(
+        encoding="utf-8"
+    )
+)
+
+RULE = """
+title: t
+status: test
+logsource: {{product: windows, service: security}}
+detection:
+    sel:
+        {field}: {value}
+    condition: sel
+"""
+
+YARA_L = (
+    '\nrule sigma_t {{\n  meta:\n    rule_name = "t"\n\n  events:\n    ({condition})'
+    "\n\n  condition:\n    $event1\n}}\n    "
+)
+
+
+def convert(field: str, value: str, output_format: str) -> str:
+    rule = SigmaCollection.from_yaml(RULE.format(field=field, value=value))
+    return SecOpsBackend(secops_udm_pipeline()).convert(rule, output_format)[0]
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        # Issue #14: security_result.about is a Noun.
+        "security_result.about.hostname",
+        "security_result.about.file.sha256",
+        "security_result.about.user.email_addresses",
+        "security_result.about.process.parent_process.file.full_path",
+        # A noun's network and security_result fields, empty types in the old schema.
+        "principal.network.application_protocol",
+        "target.network.dns.questions.name",
+        "about.security_result.summary",
+        "src.security_result.about.ip",
+        "intermediary.network.direction",
+        "observer.security_result.severity",
+    ],
+)
+def test_noun_type_fields_are_accepted(field: str) -> None:
+    assert is_valid_udm_field(field, SCHEMA)
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "security_result.about.not_a_field",
+        "security_result.about.hostname.more",
+        "principal.network.not_a_field",
+        "about.security_result.summary.more",
+    ],
+)
+def test_names_below_noun_type_fields_are_still_checked(field: str) -> None:
+    assert not is_valid_udm_field(field, SCHEMA)
+
+
+@pytest.mark.parametrize(
+    ("output_format", "expected"),
+    [
+        ("default", 'security_result.about.file.sha256 = "0123abcd" nocase'),
+        ("yara_l", YARA_L.format(condition='$event1.security_result.about.file.sha256 = "0123abcd" nocase')),
+    ],
+)
+def test_rule_on_security_result_about_converts(output_format: str, expected: str) -> None:
+    assert convert("security_result.about.file.sha256", "0123abcd", output_format) == expected
+
+
+def test_metadata_event_type_has_the_two_new_names() -> None:
+    names = SCHEMA["Enums"]["metadata.event_type"]
+
+    assert len(names) == 105
+    assert names[-2:] == ["ENTITY_RISK_CHANGE", "TRIAGE_AGENT_UPDATE_INVESTIGATION"]
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        # The page's spellings and the old ones kept by the generator (KEPT_ENUM_VALUES, issue #55).
+        ("principal.asset.deployment_status", "DECOMISSIONED"),
+        ("principal.asset.deployment_status", "DECOMMISSIONED"),
+        ("principal.asset.deployment_status", "PENDING_DECOMISSION"),
+        ("principal.asset.deployment_status", "PENDING_DECOMMISSION"),
+        ("principal.platform", "GCP"),
+        ("principal.platform", "Google Cloud"),
+    ],
+)
+def test_renamed_enum_values_are_accepted_in_both_spellings(field: str, value: str) -> None:
+    assert is_valid_udm_field_value(field, value, SCHEMA)
+
+
+# nocase: the regenerated schema has enumerated types named like these fields, which the
+# backend used to read as "this is an enum field". Their output must stay as before (#33).
+@pytest.mark.parametrize("field", ["network.connection_state", "metadata.product_log_level"])
+def test_fields_named_like_new_enum_types_keep_nocase(field: str) -> None:
+    assert field in SCHEMA["Enums"]
+
+    assert convert(field, "x", "default") == f'{field} = "x" nocase'
+    assert convert(field, "x", "yara_l") == YARA_L.format(condition=f'$event1.{field} = "x" nocase')
+
+
+@pytest.mark.parametrize(
+    ("output_format", "expected"),
+    [
+        ("default", 'network.ip_protocol = "TCP"'),
+        ("yara_l", YARA_L.format(condition='$event1.network.ip_protocol = "TCP"')),
+    ],
+)
+def test_fields_named_like_old_enum_types_still_leave_out_nocase(output_format: str, expected: str) -> None:
+    assert convert("network.ip_protocol", "TCP", output_format) == expected
+
+
+def test_nocase_exempt_fields_are_the_enum_names_before_regeneration() -> None:
+    # The 39 enumerated type names of udm_field_schema.json as shipped in 1.0.0 and up to PR #67.
+    assert sorted(NOCASE_EXEMPT_FIELDS) == [
+        "asset.asset_type",
+        "asset.deployment_status",
+        "authentication.auth_type",
+        "authentication.authentication_status",
+        "authentication.mechanism",
+        "cloud.cloud_environment",
+        "dhcp.message_type",
+        "dhcp.op_code",
+        "file.file_type",
+        "metadata.enrichment_state",
+        "metadata.event_type",
+        "network.application_protocol",
+        "network.direction",
+        "network.ip_protocol",
+        "noun.platform",
+        "permission.permission_type",
+        "priority",
+        "process.token_elevation_type",
+        "reason",
+        "reputation",
+        "resource.resource_type",
+        "role.type",
+        "security_result.action",
+        "security_result.alert_state",
+        "security_result.association.association_type",
+        "security_result.io_c_stats_type",
+        "security_result.product_confidence",
+        "security_result.product_priority",
+        "security_result.product_severity",
+        "security_result.security_category",
+        "security_result.threat_status",
+        "security_result.verdict_response",
+        "security_result.verdict_type",
+        "status",
+        "threat_verdict",
+        "user.account_type",
+        "user.role",
+        "verdict",
+        "vulnerability.severity",
+    ]
+    assert set(SCHEMA["Enums"]) >= NOCASE_EXEMPT_FIELDS
+
+
+# The "Types of grouped UDM fields" table in Google's search syntax reference
+# (https://docs.cloud.google.com/chronicle/docs/investigation/search-syntax-reference#search-grouped-fields),
+# as of 2026-12-01. The UDM search page's "Use grouped fields in the Aggregations panel of the
+# Results tab" table lists the same.
+GROUPED_FIELDS = {
+    "domain": [
+        "about.administrative_domain",
+        "about.asset.network_domain",
+        "network.dns.questions.name",
+        "network.dns_domain",
+        "principal.administrative_domain",
+        "principal.asset.network_domain",
+        "target.administrative_domain",
+        "target.asset.hostname",
+        "target.asset.network_domain",
+        "target.hostname",
+    ],
+    "email": [
+        "intermediary.user.email_addresses",
+        "network.email.from",
+        "network.email.to",
+        "principal.user.email_addresses",
+        "security_result.about.user.email_addresses",
+        "target.user.email_addresses",
+    ],
+    "file_path": [
+        "principal.file.full_path",
+        "principal.process.file.full_path",
+        "principal.process.parent_process.file.full_path",
+        "target.file.full_path",
+        "target.process.file.full_path",
+        "target.process.parent_process.file.full_path",
+    ],
+    "hash": [
+        "about.file.md5",
+        "about.file.sha1",
+        "about.file.sha256",
+        "principal.process.file.md5",
+        "principal.process.file.sha1",
+        "principal.process.file.sha256",
+        "security_result.about.file.sha256",
+        "target.file.md5",
+        "target.file.sha1",
+        "target.file.sha256",
+        "target.process.file.md5",
+        "target.process.file.sha1",
+        "target.process.file.sha256",
+    ],
+    "hostname": [
+        "intermediary.hostname",
+        "observer.hostname",
+        "principal.asset.hostname",
+        "principal.hostname",
+        "src.asset.hostname",
+        "src.hostname",
+        "target.asset.hostname",
+        "target.hostname",
+    ],
+    "ip": [
+        "intermediary.ip",
+        "observer.ip",
+        "principal.artifact.ip",
+        "principal.asset.ip",
+        "principal.ip",
+        "src.artifact.ip",
+        "src.asset.ip",
+        "src.ip",
+        "target.artifact.ip",
+        "target.asset.ip",
+        "target.ip",
+    ],
+    "namespace": [
+        "principal.namespace",
+        "src.namespace",
+        "target.namespace",
+    ],
+    "process_id": [
+        "principal.process.parent_process.pid",
+        "principal.process.parent_process.product_specific_process_id",
+        "principal.process.pid",
+        "principal.process.product_specific_process_id",
+        "target.process.parent_process.pid",
+        "target.process.parent_process.product_specific_process_id",
+        "target.process.pid",
+        "target.process.product_specific_process_id",
+    ],
+    "user": [
+        "about.user.userid",
+        "observer.user.userid",
+        "principal.user.user_display_name",
+        "principal.user.userid",
+        "principal.user.windows_sid",
+        "src.user.userid",
+        "target.user.user_display_name",
+        "target.user.userid",
+        "target.user.windows_sid",
+    ],
+}
+
+
+def test_generator_grouped_fields_match_googles_table() -> None:
+    assert add_grouped_fields() == GROUPED_FIELDS
+
+
+def test_bundled_schema_has_googles_grouped_fields() -> None:
+    assert SCHEMA["GroupedFields"] == GROUPED_FIELDS

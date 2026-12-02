@@ -1,0 +1,527 @@
+<!-- Trimmed excerpt of https://cloud.google.com/chronicle/docs/reference/udm-field-list as archived by the Wayback Machine on 2024-10-07 (https://web.archive.org/web/20241007030838/https://cloud.google.com/chronicle/docs/reference/udm-field-list), the layout the original generator was written for. Markup is copied as it is; only sections and table rows were left out. Used by tests/test_docs_tables.py and tests/test_udm_schema_generator.py. -->
+<h1 id="unified-data-model-field-list" data-text="Unified Data Model field list" tabindex="-1">Unified Data Model field list</h1>
+
+<h2 id="udm_entity_data_model" data-text="UDM Entity data model" tabindex="-1">UDM Entity data model</h2>
+
+<p name="googlex/security/malachite/proto/external/udm.proto"></p>
+
+<p name="googlex/security/malachite/proto/external/entity.proto"></p>
+
+<h3 id="entity" data-text="Entity" tabindex="-1">Entity</h3>
+
+<p><a name="backstory.Entity"></a>
+<a name="Entity"></a>
+<a name="Entity"></a>
+An Entity provides additional context about an item in a UDM event. For
+example, a PROCESS_LAUNCH event describes that user &#39;abc@example.corp&#39;
+launched process &#39;shady.exe&#39;.
+The event does not include information that user &#39;abc@example.com&#39; is a
+recently terminated employee who administers a server storing finance data.
+Information stored in one or more Entities can add this additional context.</p>
+
+<div>
+<devsite-filter sortable="0">
+<table>
+  <thead>
+    <tr>
+    <th>Field Name</th>
+    <th>Type</th>
+    <th>Label</th>
+    <th>Description</th>
+    </tr>
+  </thead>
+<tbody class="list">
+  <tr>
+    <td>metadata</td>
+    <td> <a href="#EntityMetadata">EntityMetadata</a>  </td>
+    <td></td>
+    <td>Entity metadata such as timestamp, product, etc.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div>
+
+<h2 id="udm_event_data_model" data-text="UDM Event data model" tabindex="-1">UDM Event data model</h2>
+
+<p><a name="backstory.UDM"></a>
+<a name="UDM"></a>
+<a name="UDM"></a>
+A Unified Data Model event.</p>
+
+<div>
+<devsite-filter sortable="0">
+<table>
+<thead>
+  <tr>
+    <th>Field Name</th>
+    <th>Type</th>
+    <th>Label</th>
+    <th>Description</th>
+  </tr>
+</thead>
+<tbody class="list">
+  <tr>
+    <td>metadata </td>
+    <td> <a href="#Metadata">Metadata</a>   </td>
+    <td></td>
+    <td>Event metadata such as timestamp, source product, etc.</td>
+  </tr>
+  <tr>
+    <td>additional </td>
+    <td><a href="https://developers.google.com/protocol-buffers/docs/reference/google.protobuf" class="external">google.protobuf.Struct</a>  </td>
+    <td></td>
+    <td>Any important vendor-specific event data that cannot be adequately
+represented within the formal sections of the UDM model.</td>
+  </tr>
+  <tr>
+    <td>principal </td>
+    <td> <a href="#Noun">Noun</a>   </td>
+    <td></td>
+    <td>Represents the acting entity that originates the activity
+described in the event. The principal must include at least one machine
+detail (hostname, MACs, IPs, port, product-specific identifiers like an
+EDR asset ID) or user detail (for example, username), and optionally
+include process details. It must NOT include any of the following fields:
+email, files, registry keys, or values.</td>
+  </tr>
+  <tr>
+    <td>src </td>
+    <td> <a href="#Noun">Noun</a>   </td>
+    <td></td>
+    <td>Represents a source entity being acted upon by the participant along with
+the device or process context for the source object (the machine where the
+
+source object resides). For example, if user U copies file A on machine X
+to file B on machine Y, both file A and machine X would be specified in the
+
+src portion of the UDM event.</td>
+  </tr>
+  <tr>
+    <td>about </td>
+    <td> <a href="#Noun">Noun</a>   </td>
+    <td>repeated</td>
+    <td>Represents entities referenced by the event that are not otherwise
+described in principal, src, target, intermediary or observer. For example,
+it could be used to track email file attachments, domains/URLs/IPs embedded
+within an email body, and DLLs that are loaded during a PROCESS_LAUNCH
+event.</td>
+  </tr>
+  <tr>
+    <td>security_result </td>
+    <td> <a href="#SecurityResult">SecurityResult</a>   </td>
+    <td>repeated</td>
+    <td>A list of security results.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div>
+
+<h2 id="event_top_level_types" data-text="Event top level types" tabindex="-1">Event top level types</h2>
+
+<h3 id="metadata" data-text="Metadata" tabindex="-1">Metadata</h3>
+
+<p><a name="backstory.Metadata"></a>
+<a name="Metadata"></a>
+<a name="Metadata"></a>
+General information associated with a UDM event.</p>
+
+<div>
+<devsite-filter sortable="0">
+<table>
+  <thead>
+    <tr>
+    <th>Field Name</th>
+    <th>Type</th>
+    <th>Label</th>
+    <th>Description</th>
+    </tr>
+  </thead>
+<tbody class="list">
+  <tr>
+    <td>id</td>
+    <td> <a href="#bytes">bytes</a>  </td>
+    <td></td>
+    <td>ID of the UDM event. Can be used for raw and normalized event retrieval.</td>
+  </tr>
+  <tr>
+    <td>event_type</td>
+    <td> <a href="#Metadata.EventType">Metadata.EventType</a>  </td>
+    <td></td>
+    <td>The event type.
+If an event has multiple possible types, this specifies the most specific
+type.</td>
+  </tr>
+  <tr>
+    <td>base_labels</td>
+    <td> <a href="#DataAccessLabels">DataAccessLabels</a>  </td>
+    <td></td>
+    <td>Data access labels on the base event.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div>
+
+<h3 id="noun" data-text="Noun" tabindex="-1">Noun</h3>
+
+<p><a name="backstory.Noun"></a>
+<a name="Noun"></a>
+<a name="Noun"></a>
+The Noun type is used to represent the different entities in an event:
+principal, src, target, observer, intermediary, and about. It stores
+attributes known about the entity. For example, if the entity is a device
+with multiple IP or MAC addresses, it stores the IP and MAC addresses that
+are relevant to the event.</p>
+
+<div>
+<devsite-filter sortable="0">
+<table>
+  <thead>
+    <tr>
+    <th>Field Name</th>
+    <th>Type</th>
+    <th>Label</th>
+    <th>Description</th>
+    </tr>
+  </thead>
+<tbody class="list">
+  <tr>
+    <td>hostname</td>
+    <td> <a href="#string">string</a>  </td>
+    <td></td>
+    <td>Client hostname or domain name field.
+Hostname also doubles as the domain for remote entities.</td>
+  </tr>
+  <tr>
+    <td>process</td>
+    <td> <a href="#Process">Process</a>  </td>
+    <td></td>
+    <td>Information about the process.</td>
+  </tr>
+  <tr>
+    <td>file</td>
+    <td> <a href="#File">File</a>  </td>
+    <td></td>
+    <td>Information about the file.</td>
+  </tr>
+  <tr>
+    <td>registry</td>
+    <td> <a href="#Registry">Registry</a>  </td>
+    <td></td>
+    <td>Registry information.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div>
+
+<h3 id="securityresult" data-text="SecurityResult" tabindex="-1">SecurityResult</h3>
+
+<p><a name="backstory.SecurityResult"></a>
+<a name="SecurityResult"></a>
+<a name="SecurityResult"></a>
+Security related metadata for the event. A security result might be something
+like &quot;virus detected and quarantined,&quot; &quot;malicious connection blocked,&quot; or
+&quot;sensitive data included in document foo.doc.&quot; Each security result, of which
+there may be more than one, may either pertain to the whole event, or to a</p>
+
+<p>specific object or device referenced in the event (e.g. a malicious file
+that was detected, or a sensitive document sent as an email attachment). For</p>
+
+<p>security results that apply to a particular object referenced in the event,
+the security_results message MUST contain details about the implicated object
+(such as process, user, IP, domain, URL, IP, or email address) in the about
+field. For security results that apply to the entire event (e.g. SPAM found
+in this email), the about field must remain empty.</p>
+
+<div>
+<devsite-filter sortable="0">
+<table>
+  <thead>
+    <tr>
+    <th>Field Name</th>
+    <th>Type</th>
+    <th>Label</th>
+    <th>Description</th>
+    </tr>
+  </thead>
+<tbody class="list">
+  <tr>
+    <td>about</td>
+    <td> <a href="#Noun">Noun</a>  </td>
+    <td></td>
+    <td>If the security result is about a specific entity (Noun), add it here.</td>
+  </tr>
+  <tr>
+    <td>severity</td>
+    <td> <a href="#SecurityResult.ProductSeverity">SecurityResult.ProductSeverity</a>  </td>
+    <td></td>
+    <td>The severity of the result.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div>
+
+<h2 id="event_subtypes" data-text="Event subtypes" tabindex="-1">Event subtypes</h2>
+
+<h3 id="file" data-text="File" tabindex="-1">File</h3>
+
+<p><a name="backstory.File"></a>
+<a name="File"></a>
+<a name="File"></a>
+Information about a file.</p>
+
+<div>
+<devsite-filter sortable="0">
+<table>
+  <thead>
+    <tr>
+    <th>Field Name</th>
+    <th>Type</th>
+    <th>Label</th>
+    <th>Description</th>
+    </tr>
+  </thead>
+<tbody class="list">
+  <tr>
+    <td>sha256</td>
+    <td> <a href="#string">string</a>  </td>
+    <td></td>
+    <td>The SHA256 hash of the file, as a hex-encoded string.</td>
+  </tr>
+  <tr>
+    <td>full_path</td>
+    <td> <a href="#string">string</a>  </td>
+    <td></td>
+    <td>The full path identifying the location of the file on the system.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div>
+
+<h3 id="process" data-text="Process" tabindex="-1">Process</h3>
+
+<p><a name="backstory.Process"></a>
+<a name="Process"></a>
+<a name="Process"></a>
+Information about a process.</p>
+
+<div>
+<devsite-filter sortable="0">
+<table>
+  <thead>
+    <tr>
+    <th>Field Name</th>
+    <th>Type</th>
+    <th>Label</th>
+    <th>Description</th>
+    </tr>
+  </thead>
+<tbody class="list">
+  <tr>
+    <td>pid</td>
+    <td> <a href="#string">string</a>  </td>
+    <td></td>
+    <td>The process ID.</td>
+  </tr>
+  <tr>
+    <td>parent_process</td>
+    <td> <a href="#Process">Process</a>  </td>
+    <td></td>
+    <td>Information about the parent process.</td>
+  </tr>
+  <tr>
+    <td>file</td>
+    <td> <a href="#File">File</a>  </td>
+    <td></td>
+    <td>Information about the file in use by the process.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div>
+
+<h3 id="registry" data-text="Registry" tabindex="-1">Registry</h3>
+
+<p><a name="backstory.Registry"></a>
+<a name="Registry"></a>
+<a name="Registry"></a>
+Information about a registry key or value.</p>
+
+<div>
+<devsite-filter sortable="0">
+<table>
+  <thead>
+    <tr>
+    <th>Field Name</th>
+    <th>Type</th>
+    <th>Label</th>
+    <th>Description</th>
+    </tr>
+  </thead>
+<tbody class="list">
+  <tr>
+    <td>registry_key</td>
+    <td> <a href="#string">string</a>  </td>
+    <td></td>
+    <td>Registry key associated with an application or system component
+(e.g., HKEY_, HKCU\Environment...).</td>
+  </tr>
+  <tr>
+    <td>registry_value_name</td>
+    <td> <a href="#string">string</a>  </td>
+    <td></td>
+    <td>Name of the registry value associated with an application or system
+component (e.g. TEMP).</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div>
+
+<h2 id="event_enumerated_types" data-text="Event enumerated types" tabindex="-1">Event enumerated types</h2>
+
+<h3 id="assetdeploymentstatus" data-text="Asset.DeploymentStatus" tabindex="-1">Asset.DeploymentStatus</h3>
+
+<p><a name="backstory.Asset.DeploymentStatus"></a>
+<a name="Asset.DeploymentStatus"></a>
+<a name="DeploymentStatus"></a>
+Deployment status states.</p>
+
+<div>
+<devsite-filter sortable="0">
+<table>
+<thead>
+  <tr>
+    <th>Enum Value</th>
+    <th>Enum Number</th>
+    <th>Description</th>
+  </tr>
+</thead>
+<tbody class="list">
+  <tr>
+    <td>ACTIVE </td>
+    <td>1</td>
+    <td>Asset is active, functional and deployed.</td>
+  </tr>
+  <tr>
+    <td>PENDING_DECOMMISSION </td>
+    <td>2</td>
+    <td>Asset is pending decommission and no longer deployed.</td>
+  </tr>
+  <tr>
+    <td>DECOMMISSIONED </td>
+    <td>3</td>
+    <td>Asset is decommissioned.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div>
+
+<h3 id="metadataeventtype" data-text="Metadata.EventType" tabindex="-1">Metadata.EventType</h3>
+
+<p><a name="backstory.Metadata.EventType"></a>
+<a name="Metadata.EventType"></a>
+<a name="EventType"></a>
+An event type.
+Choose event type not based on the product that generated the event but the
+one that logged the event itself. So, for example, an antivirus (AV)</p>
+
+<p>scanning email on a client would generate an SMTP_PROXY event, not an AV
+event. A DLP device scanning a web upload would generate an HTTP_PROXY
+event and not a DLP or process activity event. Note: In the case of a
+HTTP_PROXY event, you might also include process details if this occurred
+on an endpoint. That would be optional, but there are a certain set of
+required fields and banned fields due to its status as an HTTP_PROXY event.</p>
+
+<div>
+<devsite-filter sortable="0">
+<table>
+<thead>
+  <tr>
+    <th>Enum Value</th>
+    <th>Enum Number</th>
+    <th>Description</th>
+  </tr>
+</thead>
+<tbody class="list">
+  <tr>
+    <td>PROCESS_LAUNCH </td>
+    <td>10001</td>
+    <td>Process launch.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div>
+
+<h3 id="nounplatform" data-text="Noun.Platform" tabindex="-1">Noun.Platform</h3>
+
+<p><a name="backstory.Noun.Platform"></a>
+<a name="Noun.Platform"></a>
+<a name="Platform"></a>
+Operating system platform.</p>
+
+<div>
+<devsite-filter sortable="0">
+<table>
+<thead>
+  <tr>
+    <th>Enum Value</th>
+    <th>Enum Number</th>
+    <th>Description</th>
+  </tr>
+</thead>
+<tbody class="list">
+  <tr>
+    <td>LINUX </td>
+    <td>3</td>
+    <td>Linux.</td>
+  </tr>
+  <tr>
+    <td>Google Cloud</td>
+    <td>4</td>
+    <td>Deprecated: see cloud.environment.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div>
+
+<h3 id="securityresultproductseverity" data-text="SecurityResult.ProductSeverity" tabindex="-1">SecurityResult.ProductSeverity</h3>
+
+<p><a name="backstory.SecurityResult.ProductSeverity"></a>
+<a name="SecurityResult.ProductSeverity"></a>
+<a name="ProductSeverity"></a>
+Defined by the product</p>
+
+<div>
+<devsite-filter sortable="0">
+<table>
+<thead>
+  <tr>
+    <th>Enum Value</th>
+    <th>Enum Number</th>
+    <th>Description</th>
+  </tr>
+</thead>
+<tbody class="list">
+  <tr>
+    <td>LOW </td>
+    <td>200</td>
+    <td>Low-severity malicious result.</td>
+  </tr>
+  <tr>
+    <td>HIGH </td>
+    <td>400</td>
+    <td>High-severity malicious result.</td>
+  </tr>
+</tbody>
+</table>
+</devsite-filter>
+</div>

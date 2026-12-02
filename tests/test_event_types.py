@@ -45,9 +45,9 @@ def _convert(event_types: str, output_format: str) -> list[str]:
     return backend.convert(SigmaCollection.from_yaml(RULE.format(event_types=event_types)), output_format)
 
 
-def test_enum_has_103_event_types():
+def test_enum_has_105_event_types():
     # The error messages and the docs rely on this list; a schema update that changes it should be noticed.
-    assert len(udm_schema["Enums"]["metadata.event_type"]) == 103
+    assert len(udm_schema["Enums"]["metadata.event_type"]) == 105
 
 
 @pytest.mark.parametrize("output_format", ["default", "yara_l"])
@@ -197,6 +197,27 @@ def test_event_types_list_default():
     assert _convert("[PROCESS_LAUNCH, NETWORK_CONNECTION]", "default") == [
         '(metadata.event_type = "NETWORK_CONNECTION" OR metadata.event_type = "PROCESS_LAUNCH")'
         ' AND (principal.hostname = "x" nocase)'
+    ]
+
+
+@pytest.mark.parametrize("name", ["ENTITY_RISK_CHANGE", "TRIAGE_AGENT_UPDATE_INVESTIGATION"])
+def test_event_types_new_names_from_the_regenerated_schema(name):
+    # #50: added to Google's page after the schema was first generated, rejected before PR #67.
+    assert _convert(name, "default") == [f'(metadata.event_type = "{name}") AND (principal.hostname = "x" nocase)']
+    assert _convert(name, "yara_l") == [YARA_L_TEMPLATE.format(events=f'$event1.metadata.event_type = "{name}"')]
+
+
+def test_event_types_list_of_the_new_names():
+    names = "[TRIAGE_AGENT_UPDATE_INVESTIGATION, ENTITY_RISK_CHANGE]"
+    assert _convert(names, "default") == [
+        '(metadata.event_type = "ENTITY_RISK_CHANGE" OR metadata.event_type = "TRIAGE_AGENT_UPDATE_INVESTIGATION")'
+        ' AND (principal.hostname = "x" nocase)'
+    ]
+    assert _convert(names, "yara_l") == [
+        YARA_L_TEMPLATE.format(
+            events='$event1.metadata.event_type = "ENTITY_RISK_CHANGE"'
+            ' OR $event1.metadata.event_type = "TRIAGE_AGENT_UPDATE_INVESTIGATION"'
+        )
     ]
 
 

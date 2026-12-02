@@ -56,9 +56,8 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
 - **Pyright** is also pinned. CI doesn't run it yet: see "Python coding standards" for its status.
 - **CodeQL** runs in `.github/workflows/codeql.yml` on pushes and pull requests to `main` and weekly, scanning the
   Python code and the workflow files. Its results appear as code scanning alerts in the repository's Security tab.
-- **Lock file:** the Poetry lock range is `python = ">=3.11.5,<4.0"` (in `[tool.poetry.dependencies]`), narrower
-  than the published `requires-python = ">=3.11"`. That lets the dev-only `soupsieve` resolve to a version with
-  its security fixes. A contributor environment therefore needs Python 3.11.5 or newer.
+- **Lock file:** the Poetry lock range is `python = ">=3.11,<4.0"` (in `[tool.poetry.dependencies]`). It matches the
+  published `requires-python = ">=3.11"` apart from the upper bound, which Poetry needs in order to lock.
 - **Updating dependencies for a security fix:** plain `poetry lock` keeps existing pins where they still satisfy the
   constraints. Use `poetry lock --regenerate` to pick up newer versions. Then check the lock with pip-audit:
 
@@ -118,12 +117,34 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   - `validators.py`: UDM field-name checks;
   - `errors.py`: the package's error type.
 - `udm_field_schema.json`: the UDM field schema. `utils/get_field_schema_from_docs.py` generates it from Google's
-  documentation.
+  UDM field list page (`--html FILE` reads a saved copy, `--output FILE` writes elsewhere). It stops without
+  writing anything when the page lacks the sections or tables it expects.
+  - `utils/docs_tables.py` reads the page: each heading, with the tables that follow it up to the next heading,
+    however the tables are nested. It reads the page as a stream of tags rather than an element tree, because the
+    page wraps each table in a paragraph that is never closed and puts stray `</p>` tags inside cells. Other
+    scripts that read Google's documentation pages should use it too. `tests/files/udm_field_list_2024.html` and
+    `udm_field_list_2026.html` are trimmed copies of the page in its old and current layouts.
+  - Before committing a regenerated schema, compare it with the bundled one:
+    `utils/compare_udm_schemas.py OLD NEW` lists every field name, enumerated type or value that one accepts and the
+    other doesn't. It exits with 1 when the new schema rejects anything the old one accepted; explain each such
+    removal in the PR.
+  - Two things in the schema don't come from the field list page. `KEPT_ENUM_VALUES` in the generator keeps the old
+    spellings of three enumerated values, in two types, that the page renamed (`DECOMMISSIONED`,
+    `PENDING_DECOMMISSION`, `Google Cloud`) until a tenant shows which spelling SecOps stores
+    ([#55](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/55)). `add_grouped_fields` writes the
+    grouped fields by hand, from the "Types of grouped UDM fields" table in Google's search syntax reference, because
+    the field list page names the aliases without the fields each covers.
 - `utils/compare_conversions.py`: converts a directory of Sigma rules with a base revision and with the working
   directory, and reports every difference (see "Verifying a change").
 
 ## Behaviour worth knowing before changing anything
 
+- **`nocase` is left out of a quoted value for the fields in `NOCASE_EXEMPT_FIELDS`**
+  (`sigma/backends/secops/secops.py`): the 39 enumerated type names the schema had before it was regenerated,
+  compared with the field's name. That misses
+  enum fields whose name differs from their type's name, such as `security_result.severity`
+  ([#33](https://github.com/seanthegeek/pySigma-backend-google-secops/issues/33)). The list is fixed so that a
+  regenerated schema doesn't change which fields get `nocase`; don't derive it from the schema's `Enums`.
 - **Pipelines change the rule objects they convert.** Parse a rule again for each conversion instead of reusing a
   converted `SigmaRule` or `SigmaCollection`.
 - **`convert_rule()` keeps the pipeline from its first call.** Calling it for `default` and then `yara_l` on one
@@ -284,9 +305,8 @@ These apply to all Python code in the repository, including tests and `utils/`.
 - **Logging:** one module-level logger per module, `logger = logging.getLogger(__name__)`. Library code doesn't
   `print`; scripts in `utils/` print only their results to standard output and send progress and warnings through
   their logger.
-  - Existing code doesn't follow this yet: the `sigma/` modules have no loggers, and
-    `utils/get_field_schema_from_docs.py` prints its progress messages. The planned typing change will fix both.
-    Don't copy them as a pattern.
+  - Existing code doesn't follow this yet: the `sigma/` modules have no loggers. The planned typing change will fix
+    that. Don't copy it as a pattern.
 - **Errors:** raise pySigma's own error types, for example `sigma.exceptions.SigmaTransformationError`, rather than
   plain `Exception`. This project deliberately departs from the general rule that project-defined errors subclass
   `RuntimeError`: sigma-cli catches only `SigmaError` and `NotImplementedError` and turns them into a clean message,
