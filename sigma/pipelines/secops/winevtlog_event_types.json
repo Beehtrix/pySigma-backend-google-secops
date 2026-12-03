@@ -1,0 +1,4804 @@
+{
+  "source": {
+    "url": "https://docs.cloud.google.com/chronicle/docs/ingestion/default-parsers/winevtlog",
+    "section": "Field mapping reference: device event field to UDM field by EventID",
+    "page_last_updated": "2026-12-01"
+  },
+  "providers": {
+    "ad fs auditing": {
+      "name": "AD FS Auditing",
+      "event_ids": {
+        "299": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "403": [
+          "NETWORK_HTTP"
+        ],
+        "404": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "410": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "412": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "424": [
+          "STATUS_UPDATE"
+        ],
+        "500": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "501": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "510": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "1102": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "1200": [
+          "USER_LOGIN"
+        ],
+        "1201": [
+          "USER_LOGIN"
+        ],
+        "1202": [
+          "USER_LOGIN"
+        ],
+        "1203": [
+          "USER_LOGIN"
+        ],
+        "1204": [
+          "USER_CHANGE_PASSWORD"
+        ],
+        "1205": [
+          "USER_CHANGE_PASSWORD"
+        ],
+        "1206": [
+          "USER_LOGOUT"
+        ],
+        "1207": [
+          "USER_LOGOUT"
+        ]
+      }
+    },
+    "admpwd": {
+      "name": "AdmPwd",
+      "event_ids": {
+        "7": [
+          "STATUS_UNCATEGORIZED",
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "adsync": {
+      "name": "ADSync",
+      "event_ids": {
+        "405": [
+          "STATUS_UNCATEGORIZED",
+          "STATUS_UPDATE"
+        ],
+        "6313": [
+          "STATUS_UNCATEGORIZED",
+          "STATUS_UPDATE"
+        ],
+        "6946": [
+          "STATUS_UNCATEGORIZED",
+          "STATUS_UPDATE"
+        ],
+        "6952": [
+          "STATUS_UNCATEGORIZED",
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "application error": {
+      "name": "Application Error",
+      "event_ids": {
+        "1000": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "application management group policy": {
+      "name": "Application Management Group Policy",
+      "event_ids": {
+        "101": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "103": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "108": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ]
+      }
+    },
+    "application popup": {
+      "name": "Application Popup",
+      "event_ids": {
+        "26": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "bowser": {
+      "name": "bowser",
+      "event_ids": {
+        "8003": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "browser": {
+      "name": "BROWSER",
+      "event_ids": {
+        "8021": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "bthusb": {
+      "name": "BTHUSB",
+      "event_ids": {
+        "18": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "cylancesvc": {
+      "name": "CylanceSvc",
+      "event_ids": {
+        "8": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "desktop window manager": {
+      "name": "Desktop Window Manager",
+      "event_ids": {
+        "9027": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "dfs replication": {
+      "name": "DFS Replication",
+      "event_ids": {
+        "1102": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "directory synchronization": {
+      "name": "Directory Synchronization",
+      "event_ids": {
+        "0": [
+          "STATUS_UNCATEGORIZED",
+          "STATUS_UPDATE"
+        ],
+        "115": [
+          "STATUS_UNCATEGORIZED",
+          "STATUS_UPDATE"
+        ],
+        "601": [
+          "STATUS_UNCATEGORIZED",
+          "STATUS_UPDATE"
+        ],
+        "653": [
+          "STATUS_UNCATEGORIZED",
+          "STATUS_UPDATE"
+        ],
+        "654": [
+          "STATUS_UNCATEGORIZED",
+          "STATUS_UPDATE"
+        ],
+        "663": [
+          "STATUS_UNCATEGORIZED",
+          "STATUS_UPDATE"
+        ],
+        "904": [
+          "STATUS_UNCATEGORIZED",
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "disk": {
+      "name": "Disk",
+      "event_ids": {
+        "15": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "51": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "153": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "157": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "158": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "display": {
+      "name": "Display",
+      "event_ids": {
+        "4101": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ]
+      }
+    },
+    "e1iexpress": {
+      "name": "e1iexpress",
+      "event_ids": {
+        "32": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "edgeupdate": {
+      "name": "edgeupdate",
+      "event_ids": {
+        "0": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "esent": {
+      "name": "ESENT",
+      "event_ids": {
+        "102": [
+          "SERVICE_UNSPECIFIED",
+          "STATUS_UPDATE"
+        ],
+        "103": [
+          "SERVICE_UNSPECIFIED",
+          "STATUS_UPDATE"
+        ],
+        "105": [
+          "STATUS_UPDATE"
+        ],
+        "216": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "300": [
+          "SERVICE_UNSPECIFIED",
+          "STATUS_UPDATE"
+        ],
+        "301": [
+          "SERVICE_UNSPECIFIED",
+          "STATUS_UPDATE"
+        ],
+        "302": [
+          "SERVICE_UNSPECIFIED",
+          "STATUS_UPDATE"
+        ],
+        "325": [
+          "SERVICE_UNSPECIFIED",
+          "STATUS_UPDATE"
+        ],
+        "326": [
+          "SERVICE_UNSPECIFIED",
+          "STATUS_UPDATE"
+        ],
+        "327": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "508": [
+          "SERVICE_UNSPECIFIED",
+          "STATUS_UPDATE"
+        ],
+        "637": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "642": [
+          "SERVICE_UNSPECIFIED",
+          "STATUS_UPDATE"
+        ],
+        "2001": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "2003": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "2005": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "2006": [
+          "SERVICE_UNSPECIFIED"
+        ]
+      }
+    },
+    "eventlog": {
+      "name": "EventLog",
+      "event_ids": {
+        "6005": [
+          "SERVICE_START"
+        ],
+        "6006": [
+          "SERVICE_STOP"
+        ],
+        "6008": [
+          "SERVICE_STOP"
+        ],
+        "6009": [
+          "STATUS_UPDATE"
+        ],
+        "6011": [
+          "STATUS_UPDATE"
+        ],
+        "6013": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "foundation agents": {
+      "name": "Foundation Agents",
+      "event_ids": {
+        "3072": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "gupdate": {
+      "name": "gupdate",
+      "event_ids": {
+        "0": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "hcmon": {
+      "name": "hcmon",
+      "event_ids": {
+        "0": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "hpqilo2": {
+      "name": "hpqilo2",
+      "event_ids": {
+        "81": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "hpqilo3": {
+      "name": "hpqilo3",
+      "event_ids": {
+        "57": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "intel-sst-oed": {
+      "name": "Intel-SST-OED",
+      "event_ids": {
+        "19": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "ipmidrv": {
+      "name": "IPMIDRV",
+      "event_ids": {
+        "1004": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "iscsiprt": {
+      "name": "iScsiPrt",
+      "event_ids": {
+        "5": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "logrhythm agent": {
+      "name": "LogRhythm Agent",
+      "event_ids": {
+        "3005": [
+          "STATUS_UPDATE"
+        ],
+        "3006": [
+          "NETWORK_UNCATEGORIZED"
+        ]
+      }
+    },
+    "lsasrv": {
+      "name": "LsaSrv",
+      "event_ids": {
+        "6038": [
+          "STATUS_UPDATE"
+        ],
+        "6144": [
+          "STATUS_UPDATE"
+        ],
+        "6148": [
+          "SCAN_UNCATEGORIZED"
+        ],
+        "6149": [
+          "SCAN_UNCATEGORIZED"
+        ],
+        "40960": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "40970": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "mcafee service controller": {
+      "name": "McAfee Service Controller",
+      "event_ids": {
+        "5": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "meix64": {
+      "name": "MEIx64",
+      "event_ids": {
+        "2": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft antimalware": {
+      "name": "Microsoft Antimalware",
+      "event_ids": {
+        "1001": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1150": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "2000": [
+          "STATUS_UPDATE"
+        ],
+        "2001": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "5007": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft corporation": {
+      "name": "Microsoft Corporation",
+      "event_ids": {
+        "5447": [
+          "SETTING_MODIFICATION"
+        ]
+      }
+    },
+    "microsoft-windows-activedirectory_domainservice": {
+      "name": "Microsoft-Windows-ActiveDirectory_DomainService",
+      "event_ids": {
+        "1101": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1126": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1129": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1134": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1162": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1173": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1213": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1216": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1226": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1307": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1311": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1317": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1535": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1566": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1643": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1644": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1645": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1699": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1865": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1925": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1955": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "2041": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "2042": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "2053": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "2065": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "2085": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "2089": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "2108": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "2811": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "2887": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "2889": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "2896": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "2904": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "2946": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "2947": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "2974": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "3040": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "3041": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-applocker": {
+      "name": "Microsoft-Windows-AppLocker",
+      "event_ids": {
+        "8000": [
+          "STATUS_UPDATE"
+        ],
+        "8003": [
+          "STATUS_UPDATE"
+        ],
+        "8004": [
+          "STATUS_UPDATE"
+        ],
+        "8006": [
+          "STATUS_UPDATE"
+        ],
+        "8007": [
+          "STATUS_UPDATE"
+        ],
+        "8021": [
+          "STATUS_UPDATE"
+        ],
+        "8022": [
+          "STATUS_UPDATE"
+        ],
+        "8025": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-appreadiness": {
+      "name": "Microsoft-Windows-AppReadiness",
+      "event_ids": {
+        "111": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-bitlocker-api": {
+      "name": "Microsoft-Windows-BitLocker-API",
+      "event_ids": {
+        "4124": [
+          "STATUS_UPDATE"
+        ],
+        "4125": [
+          "STATUS_UPDATE"
+        ],
+        "4127": [
+          "STATUS_UPDATE"
+        ],
+        "4133": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-bits-client": {
+      "name": "Microsoft-Windows-Bits-Client",
+      "event_ids": {
+        "1": [
+          "STATUS_UPDATE"
+        ],
+        "2": [
+          "STATUS_UPDATE"
+        ],
+        "3": [
+          "STATUS_UPDATE"
+        ],
+        "4": [
+          "STATUS_UPDATE"
+        ],
+        "5": [
+          "STATUS_UPDATE"
+        ],
+        "6": [
+          "STATUS_UPDATE"
+        ],
+        "10": [
+          "STATUS_UPDATE"
+        ],
+        "11": [
+          "STATUS_UPDATE"
+        ],
+        "12": [
+          "STATUS_UPDATE"
+        ],
+        "13": [
+          "STATUS_UPDATE"
+        ],
+        "14": [
+          "STATUS_UPDATE"
+        ],
+        "15": [
+          "STATUS_UPDATE"
+        ],
+        "16": [
+          "STATUS_UPDATE"
+        ],
+        "17": [
+          "STATUS_UPDATE"
+        ],
+        "18": [
+          "STATUS_UPDATE"
+        ],
+        "19": [
+          "STATUS_UPDATE"
+        ],
+        "21": [
+          "STATUS_UPDATE"
+        ],
+        "22": [
+          "STATUS_UPDATE"
+        ],
+        "23": [
+          "STATUS_UPDATE"
+        ],
+        "24": [
+          "STATUS_UPDATE"
+        ],
+        "25": [
+          "STATUS_UPDATE"
+        ],
+        "27": [
+          "STATUS_UPDATE"
+        ],
+        "28": [
+          "STATUS_UPDATE"
+        ],
+        "29": [
+          "STATUS_UPDATE"
+        ],
+        "30": [
+          "STATUS_UPDATE"
+        ],
+        "31": [
+          "STATUS_UPDATE"
+        ],
+        "32": [
+          "STATUS_UPDATE"
+        ],
+        "33": [
+          "STATUS_UPDATE"
+        ],
+        "34": [
+          "STATUS_UPDATE"
+        ],
+        "37": [
+          "STATUS_UPDATE"
+        ],
+        "59": [
+          "STATUS_UPDATE"
+        ],
+        "60": [
+          "STATUS_UPDATE"
+        ],
+        "61": [
+          "STATUS_UPDATE"
+        ],
+        "62": [
+          "STATUS_UPDATE"
+        ],
+        "63": [
+          "STATUS_UPDATE"
+        ],
+        "64": [
+          "STATUS_UPDATE"
+        ],
+        "70": [
+          "STATUS_UPDATE"
+        ],
+        "71": [
+          "STATUS_UPDATE"
+        ],
+        "72": [
+          "STATUS_UPDATE"
+        ],
+        "73": [
+          "STATUS_UPDATE"
+        ],
+        "74": [
+          "STATUS_UPDATE"
+        ],
+        "75": [
+          "STATUS_UPDATE"
+        ],
+        "76": [
+          "STATUS_UPDATE"
+        ],
+        "77": [
+          "STATUS_UPDATE"
+        ],
+        "78": [
+          "STATUS_UPDATE"
+        ],
+        "79": [
+          "STATUS_UPDATE"
+        ],
+        "80": [
+          "STATUS_UPDATE"
+        ],
+        "81": [
+          "STATUS_UPDATE"
+        ],
+        "82": [
+          "STATUS_UPDATE"
+        ],
+        "83": [
+          "STATUS_UPDATE"
+        ],
+        "101": [
+          "STATUS_UPDATE"
+        ],
+        "102": [
+          "STATUS_UPDATE"
+        ],
+        "200": [
+          "STATUS_UPDATE"
+        ],
+        "201": [
+          "STATUS_UPDATE"
+        ],
+        "202": [
+          "STATUS_UPDATE"
+        ],
+        "203": [
+          "USER_LOGIN"
+        ],
+        "204": [
+          "USER_LOGIN"
+        ],
+        "205": [
+          "STATUS_UPDATE"
+        ],
+        "206": [
+          "STATUS_UPDATE"
+        ],
+        "207": [
+          "STATUS_UPDATE"
+        ],
+        "208": [
+          "SCAN_UNCATEGORIZED"
+        ],
+        "209": [
+          "STATUS_UPDATE"
+        ],
+        "210": [
+          "STATUS_UPDATE"
+        ],
+        "211": [
+          "STATUS_UPDATE"
+        ],
+        "212": [
+          "SCAN_UNCATEGORIZED"
+        ],
+        "213": [
+          "SCAN_UNCATEGORIZED"
+        ],
+        "281": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "282": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "283": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "284": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "285": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "286": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "287": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "288": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "289": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "290": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "291": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "301": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "302": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "303": [
+          "STATUS_UPDATE"
+        ],
+        "304": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "305": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "306": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "307": [
+          "STATUS_UPDATE"
+        ],
+        "308": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "309": [
+          "STATUS_UPDATE"
+        ],
+        "310": [
+          "STATUS_UPDATE"
+        ],
+        "311": [
+          "STATUS_UPDATE"
+        ],
+        "312": [
+          "STATUS_UPDATE"
+        ],
+        "313": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "16384": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "16385": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "16386": [
+          "STATUS_UPDATE"
+        ],
+        "16387": [
+          "STATUS_UPDATE"
+        ],
+        "16388": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "16389": [
+          "STATUS_UPDATE"
+        ],
+        "16390": [
+          "STATUS_UPDATE"
+        ],
+        "16391": [
+          "STATUS_UPDATE"
+        ],
+        "16392": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "16393": [
+          "STATUS_UPDATE"
+        ],
+        "16394": [
+          "STATUS_UPDATE"
+        ],
+        "16395": [
+          "STATUS_UPDATE"
+        ],
+        "16396": [
+          "STATUS_UPDATE"
+        ],
+        "16397": [
+          "STATUS_UPDATE"
+        ],
+        "16398": [
+          "STATUS_UPDATE"
+        ],
+        "16400": [
+          "STATUS_UPDATE"
+        ],
+        "16401": [
+          "STATUS_UPDATE"
+        ],
+        "16402": [
+          "STATUS_UPDATE"
+        ],
+        "16403": [
+          "STATUS_UPDATE"
+        ],
+        "16404": [
+          "SCAN_UNCATEGORIZED"
+        ],
+        "16405": [
+          "STATUS_UPDATE"
+        ],
+        "17005": [
+          "SERVICE_UNSPECIFIED"
+        ]
+      }
+    },
+    "microsoft-windows-capi2": {
+      "name": "Microsoft-Windows-CAPI2",
+      "event_ids": {
+        "4097": [
+          "STATUS_UPDATE"
+        ],
+        "4108": [
+          "STATUS_UPDATE"
+        ],
+        "4109": [
+          "STATUS_UPDATE"
+        ],
+        "4112": [
+          "STATUS_UPDATE"
+        ],
+        "4113": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-certificateservicesclient-autoenrollment": {
+      "name": "Microsoft-Windows-CertificateServicesClient-AutoEnrollment",
+      "event_ids": {
+        "6": [
+          "STATUS_UPDATE"
+        ],
+        "64": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-certificateservicesclient-certenroll": {
+      "name": "Microsoft-Windows-CertificateServicesClient-CertEnroll",
+      "event_ids": {
+        "13": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-certificationauthority": {
+      "name": "Microsoft-Windows-CertificationAuthority",
+      "event_ids": {
+        "26": [
+          "SERVICE_START"
+        ],
+        "38": [
+          "SERVICE_STOP"
+        ],
+        "75": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "77": [
+          "SERVICE_UNSPECIFIED"
+        ]
+      }
+    },
+    "microsoft-windows-complus": {
+      "name": "Microsoft-Windows-Complus",
+      "event_ids": {
+        "781": [
+          "STATUS_UPDATE"
+        ],
+        "4440": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-dfsn-server": {
+      "name": "Microsoft-Windows-DFSN-Server",
+      "event_ids": {
+        "517": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-dfssvc": {
+      "name": "Microsoft-Windows-DfsSvc",
+      "event_ids": {
+        "14531": [
+          "STATUS_UPDATE"
+        ],
+        "14533": [
+          "STATUS_UPDATE"
+        ],
+        "14554": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-diagnostics-networking": {
+      "name": "Microsoft-Windows-Diagnostics-Networking",
+      "event_ids": {
+        "4000": [
+          "STATUS_UPDATE"
+        ],
+        "4100": [
+          "STATUS_UPDATE"
+        ],
+        "6100": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-directory-services-sam": {
+      "name": "Microsoft-Windows-Directory-Services-SAM",
+      "event_ids": {
+        "12294": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "16401": [
+          "GROUP_UNCATEGORIZED"
+        ],
+        "16413": [
+          "GROUP_UNCATEGORIZED"
+        ],
+        "16647": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "16648": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "16962": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "16963": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "16966": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "16969": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "16977": [
+          "SETTING_MODIFICATION"
+        ],
+        "16978": [
+          "SETTING_MODIFICATION"
+        ],
+        "16979": [
+          "SETTING_MODIFICATION"
+        ],
+        "16982": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "16983": [
+          "STATUS_UPDATE"
+        ],
+        "16984": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-distributedcom": {
+      "name": "Microsoft-Windows-DistributedCOM",
+      "event_ids": {
+        "10000": [
+          "STATUS_UPDATE"
+        ],
+        "10001": [
+          "STATUS_UPDATE"
+        ],
+        "10005": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "10010": [
+          "STATUS_UPDATE"
+        ],
+        "10016": [
+          "SETTING_MODIFICATION"
+        ],
+        "10020": [
+          "STATUS_UPDATE"
+        ],
+        "10028": [
+          "NETWORK_UNCATEGORIZED"
+        ],
+        "10036": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-dns-client": {
+      "name": "Microsoft-Windows-DNS-Client",
+      "event_ids": {
+        "1014": [
+          "NETWORK_DNS"
+        ],
+        "3008": [
+          "NETWORK_DNS"
+        ],
+        "8010": [
+          "STATUS_UPDATE"
+        ],
+        "8015": [
+          "STATUS_UPDATE"
+        ],
+        "8017": [
+          "STATUS_UPDATE"
+        ],
+        "8018": [
+          "STATUS_UPDATE"
+        ],
+        "8019": [
+          "STATUS_UPDATE"
+        ],
+        "8020": [
+          "STATUS_UPDATE"
+        ],
+        "8027": [
+          "STATUS_UPDATE"
+        ],
+        "8033": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-driverframeworks-usermode": {
+      "name": "Microsoft-Windows-DriverFrameworks-UserMode",
+      "event_ids": {
+        "2004": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "10000": [
+          "STATUS_UPDATE"
+        ],
+        "10001": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "10002": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "10100": [
+          "STATUS_UPDATE"
+        ],
+        "10110": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "10111": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-enhancedstorage-ehstortcgdrv": {
+      "name": "Microsoft-Windows-EnhancedStorage-EhStorTcgDrv",
+      "event_ids": {
+        "12": [
+          "STATUS_UPDATE"
+        ],
+        "100": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-eventlog": {
+      "name": "Microsoft-Windows-Eventlog",
+      "event_ids": {
+        "21": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "22": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "23": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "25": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "26": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "27": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "28": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "29": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "30": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "31": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "40": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "100": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "102": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "103": [
+          "STATUS_UPDATE"
+        ],
+        "104": [
+          "SYSTEM_AUDIT_LOG_WIPE"
+        ],
+        "105": [
+          "STATUS_UPDATE"
+        ],
+        "106": [
+          "STATUS_UPDATE"
+        ],
+        "107": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "108": [
+          "STATUS_UPDATE"
+        ],
+        "109": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "110": [
+          "STATUS_UPDATE"
+        ],
+        "111": [
+          "STATUS_UPDATE"
+        ],
+        "112": [
+          "STATUS_UPDATE"
+        ],
+        "200": [
+          "STATUS_UPDATE"
+        ],
+        "201": [
+          "STATUS_UPDATE"
+        ],
+        "202": [
+          "STATUS_UPDATE"
+        ],
+        "203": [
+          "STATUS_UPDATE"
+        ],
+        "204": [
+          "STATUS_UPDATE"
+        ],
+        "205": [
+          "STATUS_UPDATE"
+        ],
+        "1100": [
+          "SERVICE_STOP"
+        ],
+        "1101": [
+          "STATUS_UPDATE"
+        ],
+        "1102": [
+          "SYSTEM_AUDIT_LOG_WIPE"
+        ],
+        "1103": [
+          "STATUS_UPDATE"
+        ],
+        "1104": [
+          "STATUS_UPDATE"
+        ],
+        "1105": [
+          "STATUS_UPDATE"
+        ],
+        "1106": [
+          "STATUS_UPDATE"
+        ],
+        "1107": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "1108": [
+          "STATUS_UPDATE"
+        ],
+        "6000": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-eventsystem": {
+      "name": "Microsoft-Windows-EventSystem",
+      "event_ids": {
+        "4625": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-failoverclustering": {
+      "name": "Microsoft-Windows-FailoverClustering",
+      "event_ids": {
+        "1057": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "1069": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "1196": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "1205": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "1254": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "1257": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "1564": [
+          "RESOURCE_READ"
+        ],
+        "1573": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "1593": [
+          "RESOURCE_READ"
+        ],
+        "1653": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-failoverclustering-client": {
+      "name": "Microsoft-Windows-FailoverClustering-Client",
+      "event_ids": {
+        "81": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-filtermanager": {
+      "name": "Microsoft-Windows-FilterManager",
+      "event_ids": {
+        "1": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "6": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-forwarding": {
+      "name": "Microsoft-Windows-Forwarding",
+      "event_ids": {
+        "104": [
+          "USER_RESOURCE_ACCESS"
+        ]
+      }
+    },
+    "microsoft-windows-grouppolicy": {
+      "name": "Microsoft-Windows-GroupPolicy",
+      "event_ids": {
+        "1030": [
+          "STATUS_UPDATE"
+        ],
+        "1053": [
+          "STATUS_UPDATE"
+        ],
+        "1054": [
+          "STATUS_UPDATE"
+        ],
+        "1055": [
+          "STATUS_UPDATE"
+        ],
+        "1058": [
+          "STATUS_UPDATE"
+        ],
+        "1068": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1085": [
+          "STATUS_UPDATE"
+        ],
+        "1096": [
+          "STATUS_UPDATE"
+        ],
+        "1112": [
+          "STATUS_UPDATE"
+        ],
+        "1125": [
+          "STATUS_UPDATE"
+        ],
+        "1127": [
+          "STATUS_UPDATE"
+        ],
+        "1128": [
+          "STATUS_UPDATE"
+        ],
+        "1129": [
+          "STATUS_UPDATE"
+        ],
+        "1130": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1500": [
+          "STATUS_UPDATE"
+        ],
+        "1501": [
+          "STATUS_UPDATE"
+        ],
+        "1502": [
+          "STATUS_UPDATE"
+        ],
+        "1503": [
+          "STATUS_UPDATE"
+        ],
+        "4005": [
+          "STATUS_UPDATE"
+        ],
+        "4006": [
+          "STATUS_UPDATE"
+        ],
+        "4016": [
+          "STATUS_UPDATE"
+        ],
+        "4017": [
+          "STATUS_UPDATE"
+        ],
+        "4115": [
+          "STATUS_UPDATE"
+        ],
+        "4116": [
+          "STATUS_UPDATE"
+        ],
+        "4117": [
+          "STATUS_UPDATE"
+        ],
+        "4126": [
+          "STATUS_UPDATE"
+        ],
+        "4257": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "4326": [
+          "STATUS_UPDATE"
+        ],
+        "5016": [
+          "STATUS_UPDATE"
+        ],
+        "5017": [
+          "STATUS_UPDATE"
+        ],
+        "5116": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5117": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5126": [
+          "STATUS_UPDATE"
+        ],
+        "5257": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5308": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5309": [
+          "STATUS_UPDATE"
+        ],
+        "5310": [
+          "STATUS_UPDATE"
+        ],
+        "5311": [
+          "STATUS_UPDATE"
+        ],
+        "5312": [
+          "STATUS_UPDATE"
+        ],
+        "5313": [
+          "STATUS_UPDATE"
+        ],
+        "5314": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5315": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5320": [
+          "STATUS_UPDATE"
+        ],
+        "5321": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5324": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5326": [
+          "STATUS_UPDATE"
+        ],
+        "5327": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5340": [
+          "STATUS_UPDATE"
+        ],
+        "5351": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "8005": [
+          "STATUS_UPDATE"
+        ],
+        "8006": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-hal": {
+      "name": "Microsoft-Windows-HAL",
+      "event_ids": {
+        "16": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-httpevent": {
+      "name": "Microsoft-Windows-HttpEvent",
+      "event_ids": {
+        "15007": [
+          "STATUS_UPDATE"
+        ],
+        "15008": [
+          "STATUS_UPDATE"
+        ],
+        "15021": [
+          "STATUS_UPDATE"
+        ],
+        "15301": [
+          "SETTING_CREATION"
+        ]
+      }
+    },
+    "microsoft-windows-hyper-v-hypervisor": {
+      "name": "Microsoft-Windows-Hyper-V-Hypervisor",
+      "event_ids": {
+        "14": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "43": [
+          "STATUS_UPDATE"
+        ],
+        "156": [
+          "STATUS_UPDATE"
+        ],
+        "159": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "160": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "161": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "163": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "164": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "165": [
+          "STATUS_UPDATE"
+        ],
+        "167": [
+          "STATUS_UPDATE"
+        ],
+        "169": [
+          "STATUS_UPDATE"
+        ],
+        "170": [
+          "STATUS_UPDATE"
+        ],
+        "171": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "173": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-hyper-v-netvsc": {
+      "name": "Microsoft-Windows-Hyper-V-Netvsc",
+      "event_ids": {
+        "11": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "49": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-hyper-v-vmswitch": {
+      "name": "Microsoft-Windows-Hyper-V-VmSwitch",
+      "event_ids": {
+        "233": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "234": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-iphlpsvc": {
+      "name": "Microsoft-Windows-Iphlpsvc",
+      "event_ids": {
+        "4200": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-kerberos-key-distribution-center": {
+      "name": "Microsoft-Windows-Kerberos-Key-Distribution-Center",
+      "event_ids": {
+        "14": [
+          "STATUS_UNCATEGORIZED",
+          "STATUS_UPDATE"
+        ],
+        "16": [
+          "STATUS_UNCATEGORIZED",
+          "STATUS_UPDATE"
+        ],
+        "23": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "26": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "35": [
+          "STATUS_UNCATEGORIZED",
+          "STATUS_UPDATE"
+        ],
+        "37": [
+          "STATUS_UNCATEGORIZED",
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-kernel-boot": {
+      "name": "Microsoft-Windows-Kernel-Boot",
+      "event_ids": {
+        "18": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "25": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "27": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "30": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "32": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "153": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "185": [
+          "STATUS_UPDATE"
+        ],
+        "221": [
+          "STATUS_UPDATE"
+        ],
+        "225": [
+          "STATUS_UPDATE"
+        ],
+        "231": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "238": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-kernel-general": {
+      "name": "Microsoft-Windows-Kernel-General",
+      "event_ids": {
+        "1": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "11": [
+          "STATUS_UPDATE"
+        ],
+        "12": [
+          "STATUS_STARTUP"
+        ],
+        "13": [
+          "STATUS_SHUTDOWN"
+        ],
+        "15": [
+          "REGISTRY_UNCATEGORIZED"
+        ],
+        "16": [
+          "REGISTRY_MODIFICATION"
+        ],
+        "24": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-kernel-pnp": {
+      "name": "Microsoft-Windows-Kernel-PnP",
+      "event_ids": {
+        "219": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "225": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1030": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1031": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-kernel-power": {
+      "name": "Microsoft-Windows-Kernel-Power",
+      "event_ids": {
+        "42": [
+          "STATUS_UPDATE"
+        ],
+        "105": [
+          "STATUS_UPDATE"
+        ],
+        "107": [
+          "STATUS_UPDATE"
+        ],
+        "109": [
+          "STATUS_SHUTDOWN"
+        ],
+        "130": [
+          "STATUS_UPDATE"
+        ],
+        "131": [
+          "STATUS_UPDATE"
+        ],
+        "137": [
+          "STATUS_UPDATE"
+        ],
+        "172": [
+          "STATUS_UPDATE",
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "187": [
+          "STATUS_UPDATE"
+        ],
+        "506": [
+          "STATUS_UPDATE"
+        ],
+        "507": [
+          "STATUS_UPDATE"
+        ],
+        "566": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-kernel-processor-power": {
+      "name": "Microsoft-Windows-Kernel-Processor-Power",
+      "event_ids": {
+        "37": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "55": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-loadperf": {
+      "name": "Microsoft-Windows-LoadPerf",
+      "event_ids": {
+        "1000": [
+          "STATUS_UPDATE"
+        ],
+        "1001": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-msdtc": {
+      "name": "Microsoft-Windows-MSDTC",
+      "event_ids": {
+        "4111": [
+          "SERVICE_STOP"
+        ]
+      }
+    },
+    "microsoft-windows-msdtc 2": {
+      "name": "Microsoft-Windows-MSDTC 2",
+      "event_ids": {
+        "4202": [
+          "SERVICE_START"
+        ]
+      }
+    },
+    "microsoft-windows-msdtc client 2": {
+      "name": "Microsoft-Windows-MSDTC Client 2",
+      "event_ids": {
+        "4879": [
+          "SERVICE_UNSPECIFIED"
+        ]
+      }
+    },
+    "microsoft-windows-ndis": {
+      "name": "Microsoft-Windows-NDIS",
+      "event_ids": {
+        "10317": [
+          "STATUS_UPDATE"
+        ],
+        "10400": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-ntfs": {
+      "name": "Microsoft-Windows-Ntfs",
+      "event_ids": {
+        "98": [
+          "STATUS_HEARTBEAT"
+        ],
+        "140": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "304": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-perflib": {
+      "name": "Microsoft-Windows-Perflib",
+      "event_ids": {
+        "1008": [
+          "STATUS_UPDATE"
+        ],
+        "1023": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-power-troubleshooter": {
+      "name": "Microsoft-Windows-Power-Troubleshooter",
+      "event_ids": {
+        "3": [
+          "STATUS_STARTUP"
+        ]
+      }
+    },
+    "microsoft-windows-powershell": {
+      "name": "Microsoft-Windows-PowerShell",
+      "event_ids": {
+        "4100": [
+          "STATUS_UPDATE"
+        ],
+        "4103": [
+          "PROCESS_LAUNCH"
+        ],
+        "4104": [
+          "PROCESS_LAUNCH"
+        ],
+        "4105": [
+          "SERVICE_START"
+        ],
+        "8193": [
+          "STATUS_UPDATE"
+        ],
+        "8194": [
+          "STATUS_UPDATE"
+        ],
+        "8197": [
+          "STATUS_UPDATE"
+        ],
+        "24577": [
+          "PROCESS_LAUNCH"
+        ],
+        "32850": [
+          "STATUS_UPDATE"
+        ],
+        "32867": [
+          "STATUS_UPDATE"
+        ],
+        "32868": [
+          "STATUS_UPDATE"
+        ],
+        "40961": [
+          "SERVICE_START"
+        ],
+        "40962": [
+          "STATUS_UPDATE"
+        ],
+        "53504": [
+          "SERVICE_START"
+        ]
+      }
+    },
+    "microsoft-windows-resource-exhaustion-detector": {
+      "name": "Microsoft-Windows-Resource-Exhaustion-Detector",
+      "event_ids": {
+        "2004": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-scpnp": {
+      "name": "Microsoft-Windows-SCPNP",
+      "event_ids": {
+        "1000": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-search": {
+      "name": "Microsoft-Windows-Search",
+      "event_ids": {
+        "1003": [
+          "SERVICE_START"
+        ],
+        "1004": [
+          "SERVICE_MODIFICATION"
+        ],
+        "1005": [
+          "SERVICE_MODIFICATION"
+        ],
+        "1008": [
+          "SERVICE_START"
+        ],
+        "1010": [
+          "SERVICE_MODIFICATION"
+        ],
+        "1013": [
+          "SERVICE_STOP"
+        ]
+      }
+    },
+    "microsoft-windows-search-profilenotify": {
+      "name": "Microsoft-Windows-Search-ProfileNotify",
+      "event_ids": {
+        "5": [
+          "SERVICE_MODIFICATION"
+        ]
+      }
+    },
+    "microsoft-windows-security-auditing": {
+      "name": "Microsoft-Windows-Security-Auditing",
+      "event_ids": {
+        "530": [
+          "USER_LOGIN"
+        ],
+        "531": [
+          "USER_LOGIN"
+        ],
+        "532": [
+          "USER_LOGIN"
+        ],
+        "533": [
+          "USER_LOGIN"
+        ],
+        "534": [
+          "USER_LOGIN"
+        ],
+        "535": [
+          "USER_LOGIN"
+        ],
+        "536": [
+          "USER_LOGIN"
+        ],
+        "537": [
+          "USER_LOGIN"
+        ],
+        "539": [
+          "USER_LOGIN"
+        ],
+        "4608": [
+          "STATUS_STARTUP"
+        ],
+        "4609": [
+          "STATUS_SHUTDOWN"
+        ],
+        "4610": [
+          "STATUS_UPDATE"
+        ],
+        "4611": [
+          "PROCESS_UNCATEGORIZED"
+        ],
+        "4612": [
+          "STATUS_UPDATE"
+        ],
+        "4614": [
+          "STATUS_UPDATE"
+        ],
+        "4616": [
+          "SETTING_MODIFICATION"
+        ],
+        "4618": [
+          "STATUS_UPDATE"
+        ],
+        "4621": [
+          "STATUS_UPDATE"
+        ],
+        "4622": [
+          "STATUS_UPDATE"
+        ],
+        "4624": [
+          "USER_LOGIN"
+        ],
+        "4625": [
+          "USER_LOGIN"
+        ],
+        "4626": [
+          "USER_LOGIN"
+        ],
+        "4627": [
+          "GROUP_UNCATEGORIZED"
+        ],
+        "4634": [
+          "USER_LOGOUT"
+        ],
+        "4646": [
+          "SERVICE_START"
+        ],
+        "4647": [
+          "USER_LOGOUT"
+        ],
+        "4648": [
+          "USER_LOGIN"
+        ],
+        "4650": [
+          "NETWORK_UNCATEGORIZED"
+        ],
+        "4651": [
+          "NETWORK_UNCATEGORIZED"
+        ],
+        "4652": [
+          "NETWORK_UNCATEGORIZED"
+        ],
+        "4653": [
+          "NETWORK_UNCATEGORIZED"
+        ],
+        "4654": [
+          "NETWORK_UNCATEGORIZED"
+        ],
+        "4655": [
+          "NETWORK_UNCATEGORIZED"
+        ],
+        "4656": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "4657": [
+          "REGISTRY_MODIFICATION"
+        ],
+        "4658": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "4659": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "4660": [
+          "USER_RESOURCE_DELETION"
+        ],
+        "4662": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "4663": [
+          "FILE_OPEN",
+          "PROCESS_OPEN",
+          "REGISTRY_UNCATEGORIZED",
+          "USER_RESOURCE_ACCESS"
+        ],
+        "4664": [
+          "FILE_CREATION"
+        ],
+        "4665": [
+          "RESOURCE_CREATION"
+        ],
+        "4666": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "4667": [
+          "RESOURCE_DELETION"
+        ],
+        "4668": [
+          "STATUS_UPDATE"
+        ],
+        "4670": [
+          "FILE_OPEN",
+          "PROCESS_OPEN",
+          "REGISTRY_UNCATEGORIZED",
+          "USER_RESOURCE_ACCESS"
+        ],
+        "4671": [
+          "STATUS_UPDATE"
+        ],
+        "4672": [
+          "USER_LOGIN"
+        ],
+        "4673": [
+          "GENERIC_EVENT",
+          "SERVICE_UNSPECIFIED"
+        ],
+        "4674": [
+          "GENERIC_EVENT",
+          "USER_RESOURCE_ACCESS"
+        ],
+        "4675": [
+          "STATUS_UPDATE"
+        ],
+        "4688": [
+          "PROCESS_LAUNCH"
+        ],
+        "4689": [
+          "PROCESS_TERMINATION"
+        ],
+        "4690": [
+          "RESOURCE_CREATION"
+        ],
+        "4691": [
+          "FILE_OPEN",
+          "PROCESS_OPEN",
+          "REGISTRY_UNCATEGORIZED",
+          "USER_RESOURCE_ACCESS"
+        ],
+        "4692": [
+          "STATUS_UPDATE"
+        ],
+        "4693": [
+          "STATUS_UPDATE"
+        ],
+        "4694": [
+          "STATUS_UPDATE"
+        ],
+        "4695": [
+          "STATUS_UPDATE"
+        ],
+        "4696": [
+          "PROCESS_UNCATEGORIZED"
+        ],
+        "4697": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "4698": [
+          "SCHEDULED_TASK_CREATION"
+        ],
+        "4699": [
+          "SCHEDULED_TASK_DELETION"
+        ],
+        "4700": [
+          "SCHEDULED_TASK_ENABLE"
+        ],
+        "4701": [
+          "SCHEDULED_TASK_DISABLE"
+        ],
+        "4702": [
+          "SCHEDULED_TASK_MODIFICATION"
+        ],
+        "4703": [
+          "RESOURCE_PERMISSIONS_CHANGE"
+        ],
+        "4704": [
+          "USER_CHANGE_PERMISSIONS"
+        ],
+        "4705": [
+          "USER_CHANGE_PERMISSIONS"
+        ],
+        "4706": [
+          "STATUS_UPDATE"
+        ],
+        "4707": [
+          "STATUS_UPDATE"
+        ],
+        "4709": [
+          "SERVICE_START"
+        ],
+        "4710": [
+          "SERVICE_STOP"
+        ],
+        "4711": [
+          "STATUS_UPDATE"
+        ],
+        "4712": [
+          "SERVICE_STOP"
+        ],
+        "4713": [
+          "SETTING_MODIFICATION"
+        ],
+        "4714": [
+          "SETTING_MODIFICATION"
+        ],
+        "4715": [
+          "SETTING_MODIFICATION"
+        ],
+        "4716": [
+          "STATUS_UPDATE"
+        ],
+        "4717": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "4718": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "4719": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "4720": [
+          "USER_CREATION"
+        ],
+        "4722": [
+          "USER_CHANGE_PERMISSIONS"
+        ],
+        "4723": [
+          "USER_CHANGE_PASSWORD"
+        ],
+        "4724": [
+          "USER_CHANGE_PASSWORD"
+        ],
+        "4725": [
+          "USER_CHANGE_PERMISSIONS"
+        ],
+        "4726": [
+          "USER_DELETION"
+        ],
+        "4727": [
+          "GROUP_CREATION"
+        ],
+        "4728": [
+          "GROUP_MODIFICATION"
+        ],
+        "4729": [
+          "GROUP_MODIFICATION"
+        ],
+        "4730": [
+          "GROUP_DELETION"
+        ],
+        "4731": [
+          "GROUP_CREATION"
+        ],
+        "4732": [
+          "GROUP_MODIFICATION"
+        ],
+        "4733": [
+          "GROUP_MODIFICATION"
+        ],
+        "4734": [
+          "GROUP_DELETION"
+        ],
+        "4735": [
+          "GROUP_MODIFICATION"
+        ],
+        "4737": [
+          "GROUP_MODIFICATION"
+        ],
+        "4738": [
+          "USER_UNCATEGORIZED"
+        ],
+        "4739": [
+          "SETTING_MODIFICATION"
+        ],
+        "4740": [
+          "USER_CHANGE_PERMISSIONS"
+        ],
+        "4741": [
+          "USER_RESOURCE_CREATION"
+        ],
+        "4742": [
+          "USER_RESOURCE_UPDATE_CONTENT"
+        ],
+        "4743": [
+          "USER_RESOURCE_DELETION"
+        ],
+        "4744": [
+          "GROUP_CREATION"
+        ],
+        "4745": [
+          "GROUP_MODIFICATION"
+        ],
+        "4746": [
+          "GROUP_MODIFICATION"
+        ],
+        "4747": [
+          "GROUP_MODIFICATION"
+        ],
+        "4748": [
+          "GROUP_DELETION"
+        ],
+        "4749": [
+          "GROUP_CREATION"
+        ],
+        "4750": [
+          "GROUP_MODIFICATION"
+        ],
+        "4751": [
+          "GROUP_MODIFICATION"
+        ],
+        "4752": [
+          "GROUP_MODIFICATION"
+        ],
+        "4753": [
+          "GROUP_DELETION"
+        ],
+        "4754": [
+          "GROUP_CREATION"
+        ],
+        "4755": [
+          "GROUP_MODIFICATION"
+        ],
+        "4756": [
+          "GROUP_MODIFICATION"
+        ],
+        "4757": [
+          "GROUP_MODIFICATION"
+        ],
+        "4758": [
+          "GROUP_DELETION"
+        ],
+        "4759": [
+          "GROUP_CREATION"
+        ],
+        "4760": [
+          "GROUP_MODIFICATION"
+        ],
+        "4761": [
+          "GROUP_MODIFICATION"
+        ],
+        "4762": [
+          "GROUP_MODIFICATION"
+        ],
+        "4763": [
+          "GROUP_DELETION"
+        ],
+        "4764": [
+          "GROUP_MODIFICATION"
+        ],
+        "4765": [
+          "USER_RESOURCE_UPDATE_CONTENT"
+        ],
+        "4766": [
+          "USER_RESOURCE_UPDATE_CONTENT"
+        ],
+        "4767": [
+          "USER_CHANGE_PERMISSIONS"
+        ],
+        "4768": [
+          "USER_LOGIN"
+        ],
+        "4769": [
+          "STATUS_UPDATE",
+          "USER_UNCATEGORIZED"
+        ],
+        "4770": [
+          "USER_LOGIN"
+        ],
+        "4771": [
+          "USER_LOGIN"
+        ],
+        "4772": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "4773": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "4774": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "4775": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "4776": [
+          "USER_LOGIN"
+        ],
+        "4777": [
+          "USER_LOGIN"
+        ],
+        "4778": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "4779": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "4780": [
+          "USER_CHANGE_PERMISSIONS"
+        ],
+        "4781": [
+          "USER_UNCATEGORIZED"
+        ],
+        "4782": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "4783": [
+          "GROUP_CREATION"
+        ],
+        "4784": [
+          "GROUP_MODIFICATION"
+        ],
+        "4785": [
+          "GROUP_MODIFICATION"
+        ],
+        "4786": [
+          "GROUP_MODIFICATION"
+        ],
+        "4787": [
+          "GROUP_MODIFICATION"
+        ],
+        "4788": [
+          "GROUP_MODIFICATION"
+        ],
+        "4789": [
+          "GROUP_DELETION"
+        ],
+        "4790": [
+          "GROUP_CREATION"
+        ],
+        "4791": [
+          "GROUP_MODIFICATION"
+        ],
+        "4792": [
+          "GROUP_DELETION"
+        ],
+        "4793": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "4794": [
+          "USER_RESOURCE_UPDATE_CONTENT"
+        ],
+        "4797": [
+          "STATUS_UPDATE"
+        ],
+        "4798": [
+          "GROUP_UNCATEGORIZED"
+        ],
+        "4799": [
+          "GROUP_UNCATEGORIZED"
+        ],
+        "4800": [
+          "STATUS_UPDATE"
+        ],
+        "4801": [
+          "STATUS_UPDATE"
+        ],
+        "4802": [
+          "STATUS_UPDATE"
+        ],
+        "4803": [
+          "STATUS_UPDATE"
+        ],
+        "4816": [
+          "STATUS_UPDATE"
+        ],
+        "4817": [
+          "SETTING_MODIFICATION"
+        ],
+        "4818": [
+          "STATUS_UPDATE"
+        ],
+        "4819": [
+          "SETTING_MODIFICATION"
+        ],
+        "4820": [
+          "USER_LOGIN"
+        ],
+        "4821": [
+          "USER_LOGIN"
+        ],
+        "4822": [
+          "USER_UNCATEGORIZED"
+        ],
+        "4823": [
+          "USER_UNCATEGORIZED"
+        ],
+        "4824": [
+          "USER_UNCATEGORIZED"
+        ],
+        "4825": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "4826": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "4830": [
+          "STATUS_UPDATE"
+        ],
+        "4864": [
+          "STATUS_UPDATE"
+        ],
+        "4865": [
+          "STATUS_UPDATE"
+        ],
+        "4866": [
+          "STATUS_UPDATE"
+        ],
+        "4867": [
+          "STATUS_UPDATE"
+        ],
+        "4868": [
+          "STATUS_UPDATE"
+        ],
+        "4869": [
+          "STATUS_UPDATE"
+        ],
+        "4870": [
+          "STATUS_UPDATE"
+        ],
+        "4871": [
+          "STATUS_UPDATE"
+        ],
+        "4872": [
+          "STATUS_UPDATE"
+        ],
+        "4873": [
+          "STATUS_UPDATE"
+        ],
+        "4874": [
+          "STATUS_UPDATE"
+        ],
+        "4875": [
+          "STATUS_UPDATE"
+        ],
+        "4876": [
+          "STATUS_UPDATE"
+        ],
+        "4877": [
+          "STATUS_UPDATE"
+        ],
+        "4878": [
+          "STATUS_UPDATE"
+        ],
+        "4879": [
+          "STATUS_UPDATE"
+        ],
+        "4880": [
+          "STATUS_UPDATE"
+        ],
+        "4881": [
+          "STATUS_UPDATE"
+        ],
+        "4882": [
+          "RESOURCE_PERMISSIONS_CHANGE"
+        ],
+        "4883": [
+          "STATUS_UPDATE"
+        ],
+        "4884": [
+          "STATUS_UPDATE"
+        ],
+        "4885": [
+          "STATUS_UPDATE"
+        ],
+        "4886": [
+          "STATUS_UPDATE"
+        ],
+        "4887": [
+          "STATUS_UPDATE"
+        ],
+        "4888": [
+          "STATUS_UPDATE"
+        ],
+        "4889": [
+          "STATUS_UPDATE"
+        ],
+        "4890": [
+          "STATUS_UPDATE"
+        ],
+        "4891": [
+          "STATUS_UPDATE"
+        ],
+        "4892": [
+          "SETTING_MODIFICATION"
+        ],
+        "4893": [
+          "STATUS_UPDATE"
+        ],
+        "4894": [
+          "STATUS_UPDATE"
+        ],
+        "4895": [
+          "STATUS_UPDATE"
+        ],
+        "4896": [
+          "STATUS_UPDATE"
+        ],
+        "4897": [
+          "SETTING_MODIFICATION"
+        ],
+        "4898": [
+          "STATUS_UPDATE"
+        ],
+        "4899": [
+          "STATUS_UPDATE"
+        ],
+        "4900": [
+          "STATUS_UPDATE"
+        ],
+        "4902": [
+          "SETTING_CREATION"
+        ],
+        "4904": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "4905": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "4906": [
+          "STATUS_UPDATE"
+        ],
+        "4907": [
+          "FILE_MODIFICATION",
+          "PROCESS_UNCATEGORIZED",
+          "REGISTRY_MODIFICATION",
+          "USER_RESOURCE_UPDATE_PERMISSIONS"
+        ],
+        "4908": [
+          "SETTING_MODIFICATION"
+        ],
+        "4909": [
+          "SETTING_MODIFICATION"
+        ],
+        "4910": [
+          "SETTING_MODIFICATION"
+        ],
+        "4911": [
+          "SETTING_MODIFICATION"
+        ],
+        "4912": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "4913": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "4928": [
+          "STATUS_UPDATE"
+        ],
+        "4929": [
+          "STATUS_UPDATE"
+        ],
+        "4930": [
+          "STATUS_UPDATE"
+        ],
+        "4931": [
+          "STATUS_UPDATE"
+        ],
+        "4932": [
+          "STATUS_UPDATE"
+        ],
+        "4933": [
+          "STATUS_UPDATE"
+        ],
+        "4934": [
+          "STATUS_UPDATE"
+        ],
+        "4935": [
+          "STATUS_UPDATE"
+        ],
+        "4936": [
+          "STATUS_UPDATE"
+        ],
+        "4937": [
+          "STATUS_UPDATE"
+        ],
+        "4944": [
+          "STATUS_UPDATE"
+        ],
+        "4945": [
+          "STATUS_UPDATE"
+        ],
+        "4946": [
+          "SETTING_MODIFICATION"
+        ],
+        "4947": [
+          "SETTING_MODIFICATION"
+        ],
+        "4948": [
+          "SETTING_DELETION"
+        ],
+        "4949": [
+          "STATUS_UPDATE"
+        ],
+        "4950": [
+          "SETTING_MODIFICATION"
+        ],
+        "4951": [
+          "STATUS_UPDATE"
+        ],
+        "4952": [
+          "STATUS_UPDATE"
+        ],
+        "4953": [
+          "STATUS_UPDATE"
+        ],
+        "4954": [
+          "STATUS_UPDATE"
+        ],
+        "4956": [
+          "STATUS_UPDATE"
+        ],
+        "4957": [
+          "STATUS_UPDATE"
+        ],
+        "4958": [
+          "STATUS_UPDATE"
+        ],
+        "4960": [
+          "STATUS_UPDATE"
+        ],
+        "4961": [
+          "STATUS_UPDATE"
+        ],
+        "4962": [
+          "STATUS_UPDATE"
+        ],
+        "4963": [
+          "STATUS_UPDATE"
+        ],
+        "4964": [
+          "USER_LOGIN"
+        ],
+        "4965": [
+          "STATUS_UPDATE"
+        ],
+        "4976": [
+          "STATUS_UPDATE"
+        ],
+        "4977": [
+          "STATUS_UPDATE"
+        ],
+        "4978": [
+          "STATUS_UPDATE"
+        ],
+        "4979": [
+          "NETWORK_UNCATEGORIZED"
+        ],
+        "4980": [
+          "NETWORK_UNCATEGORIZED"
+        ],
+        "4981": [
+          "NETWORK_UNCATEGORIZED"
+        ],
+        "4982": [
+          "NETWORK_UNCATEGORIZED"
+        ],
+        "4983": [
+          "NETWORK_UNCATEGORIZED"
+        ],
+        "4984": [
+          "NETWORK_UNCATEGORIZED"
+        ],
+        "4985": [
+          "STATUS_UPDATE"
+        ],
+        "5024": [
+          "STATUS_UPDATE"
+        ],
+        "5025": [
+          "STATUS_UPDATE"
+        ],
+        "5027": [
+          "STATUS_UPDATE"
+        ],
+        "5028": [
+          "STATUS_UPDATE"
+        ],
+        "5029": [
+          "STATUS_UPDATE"
+        ],
+        "5030": [
+          "STATUS_UPDATE"
+        ],
+        "5031": [
+          "STATUS_UPDATE"
+        ],
+        "5032": [
+          "STATUS_UPDATE"
+        ],
+        "5033": [
+          "STATUS_UPDATE"
+        ],
+        "5034": [
+          "STATUS_UPDATE"
+        ],
+        "5035": [
+          "STATUS_UPDATE"
+        ],
+        "5037": [
+          "STATUS_UPDATE"
+        ],
+        "5038": [
+          "FILE_UNCATEGORIZED"
+        ],
+        "5039": [
+          "REGISTRY_UNCATEGORIZED"
+        ],
+        "5040": [
+          "SETTING_MODIFICATION"
+        ],
+        "5041": [
+          "SETTING_MODIFICATION"
+        ],
+        "5042": [
+          "SETTING_MODIFICATION"
+        ],
+        "5043": [
+          "SETTING_MODIFICATION"
+        ],
+        "5044": [
+          "SETTING_MODIFICATION"
+        ],
+        "5045": [
+          "SETTING_MODIFICATION"
+        ],
+        "5046": [
+          "SETTING_MODIFICATION"
+        ],
+        "5047": [
+          "SETTING_MODIFICATION"
+        ],
+        "5048": [
+          "SETTING_MODIFICATION"
+        ],
+        "5049": [
+          "SETTING_DELETION"
+        ],
+        "5050": [
+          "SERVICE_STOP"
+        ],
+        "5051": [
+          "FILE_UNCATEGORIZED"
+        ],
+        "5058": [
+          "FILE_UNCATEGORIZED"
+        ],
+        "5059": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "5061": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "5062": [
+          "STATUS_UPDATE"
+        ],
+        "5063": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5064": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5065": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5066": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5067": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5068": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5069": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5070": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5071": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5120": [
+          "STATUS_UPDATE"
+        ],
+        "5121": [
+          "STATUS_UPDATE"
+        ],
+        "5122": [
+          "SETTING_MODIFICATION"
+        ],
+        "5123": [
+          "SETTING_MODIFICATION"
+        ],
+        "5124": [
+          "SETTING_MODIFICATION"
+        ],
+        "5125": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "5126": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "5127": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "5136": [
+          "GROUP_MODIFICATION",
+          "USER_RESOURCE_UPDATE_CONTENT"
+        ],
+        "5137": [
+          "SETTING_CREATION"
+        ],
+        "5138": [
+          "SETTING_CREATION"
+        ],
+        "5139": [
+          "SETTING_MODIFICATION"
+        ],
+        "5140": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "5141": [
+          "USER_RESOURCE_DELETION"
+        ],
+        "5142": [
+          "USER_RESOURCE_CREATION"
+        ],
+        "5143": [
+          "USER_RESOURCE_UPDATE_CONTENT"
+        ],
+        "5144": [
+          "USER_RESOURCE_DELETION"
+        ],
+        "5145": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "5146": [
+          "NETWORK_UNCATEGORIZED"
+        ],
+        "5147": [
+          "NETWORK_UNCATEGORIZED"
+        ],
+        "5148": [
+          "STATUS_UPDATE"
+        ],
+        "5149": [
+          "STATUS_UPDATE"
+        ],
+        "5150": [
+          "NETWORK_UNCATEGORIZED"
+        ],
+        "5151": [
+          "NETWORK_UNCATEGORIZED"
+        ],
+        "5152": [
+          "NETWORK_UNCATEGORIZED"
+        ],
+        "5153": [
+          "NETWORK_CONNECTION"
+        ],
+        "5154": [
+          "STATUS_UPDATE"
+        ],
+        "5155": [
+          "STATUS_UPDATE"
+        ],
+        "5156": [
+          "NETWORK_CONNECTION"
+        ],
+        "5157": [
+          "NETWORK_CONNECTION"
+        ],
+        "5158": [
+          "STATUS_UPDATE"
+        ],
+        "5159": [
+          "STATUS_UPDATE"
+        ],
+        "5168": [
+          "STATUS_UPDATE"
+        ],
+        "5169": [
+          "SERVICE_MODIFICATION"
+        ],
+        "5170": [
+          "SERVICE_MODIFICATION"
+        ],
+        "5376": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5377": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5378": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "5379": [
+          "RESOURCE_READ"
+        ],
+        "5380": [
+          "STATUS_UPDATE"
+        ],
+        "5381": [
+          "STATUS_UPDATE"
+        ],
+        "5382": [
+          "STATUS_UPDATE"
+        ],
+        "5440": [
+          "STATUS_UPDATE"
+        ],
+        "5441": [
+          "STATUS_UPDATE"
+        ],
+        "5442": [
+          "STATUS_UPDATE"
+        ],
+        "5443": [
+          "STATUS_UPDATE"
+        ],
+        "5444": [
+          "STATUS_UPDATE"
+        ],
+        "5446": [
+          "STATUS_UPDATE"
+        ],
+        "5447": [
+          "SETTING_MODIFICATION"
+        ],
+        "5448": [
+          "STATUS_UPDATE"
+        ],
+        "5449": [
+          "STATUS_UPDATE"
+        ],
+        "5450": [
+          "STATUS_UPDATE"
+        ],
+        "5451": [
+          "STATUS_UPDATE"
+        ],
+        "5452": [
+          "STATUS_UPDATE"
+        ],
+        "5453": [
+          "STATUS_UPDATE"
+        ],
+        "5456": [
+          "STATUS_UPDATE"
+        ],
+        "5457": [
+          "STATUS_UPDATE"
+        ],
+        "5458": [
+          "STATUS_UPDATE"
+        ],
+        "5459": [
+          "STATUS_UPDATE"
+        ],
+        "5460": [
+          "STATUS_UPDATE"
+        ],
+        "5461": [
+          "STATUS_UPDATE"
+        ],
+        "5462": [
+          "STATUS_UPDATE"
+        ],
+        "5463": [
+          "STATUS_UPDATE"
+        ],
+        "5464": [
+          "STATUS_UPDATE"
+        ],
+        "5465": [
+          "STATUS_UPDATE"
+        ],
+        "5466": [
+          "STATUS_UPDATE"
+        ],
+        "5467": [
+          "STATUS_UPDATE"
+        ],
+        "5468": [
+          "STATUS_UPDATE"
+        ],
+        "5471": [
+          "STATUS_UPDATE"
+        ],
+        "5472": [
+          "STATUS_UPDATE"
+        ],
+        "5473": [
+          "STATUS_UPDATE"
+        ],
+        "5474": [
+          "STATUS_UPDATE"
+        ],
+        "5477": [
+          "STATUS_UPDATE"
+        ],
+        "5478": [
+          "SERVICE_START"
+        ],
+        "5479": [
+          "SERVICE_STOP"
+        ],
+        "5480": [
+          "STATUS_UPDATE"
+        ],
+        "5483": [
+          "STATUS_UPDATE"
+        ],
+        "5484": [
+          "STATUS_UPDATE"
+        ],
+        "5485": [
+          "STATUS_UPDATE"
+        ],
+        "5632": [
+          "NETWORK_CONNECTION"
+        ],
+        "5633": [
+          "NETWORK_CONNECTION"
+        ],
+        "5712": [
+          "STATUS_UPDATE"
+        ],
+        "5888": [
+          "USER_RESOURCE_UPDATE_CONTENT"
+        ],
+        "5889": [
+          "USER_RESOURCE_DELETION"
+        ],
+        "5890": [
+          "USER_RESOURCE_CREATION"
+        ],
+        "6144": [
+          "STATUS_UPDATE"
+        ],
+        "6145": [
+          "STATUS_UPDATE"
+        ],
+        "6272": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "6273": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "6274": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "6275": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "6276": [
+          "USER_CHANGE_PERMISSIONS"
+        ],
+        "6277": [
+          "USER_CHANGE_PERMISSIONS"
+        ],
+        "6278": [
+          "USER_CHANGE_PERMISSIONS"
+        ],
+        "6279": [
+          "USER_CHANGE_PERMISSIONS"
+        ],
+        "6280": [
+          "USER_CHANGE_PERMISSIONS"
+        ],
+        "6281": [
+          "FILE_UNCATEGORIZED"
+        ],
+        "6400": [
+          "STATUS_UPDATE"
+        ],
+        "6401": [
+          "STATUS_UPDATE"
+        ],
+        "6402": [
+          "STATUS_UPDATE"
+        ],
+        "6403": [
+          "STATUS_UPDATE"
+        ],
+        "6404": [
+          "STATUS_UPDATE"
+        ],
+        "6405": [
+          "STATUS_UPDATE"
+        ],
+        "6406": [
+          "STATUS_UPDATE"
+        ],
+        "6407": [
+          "STATUS_UPDATE"
+        ],
+        "6408": [
+          "STATUS_UPDATE"
+        ],
+        "6409": [
+          "STATUS_UPDATE"
+        ],
+        "6410": [
+          "FILE_UNCATEGORIZED"
+        ],
+        "6416": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "6417": [
+          "STATUS_UPDATE"
+        ],
+        "6418": [
+          "STATUS_UPDATE"
+        ],
+        "6419": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "6420": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "6421": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "6422": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "6423": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "6424": [
+          "USER_RESOURCE_ACCESS"
+        ],
+        "8191": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-security-kerberos": {
+      "name": "Microsoft-Windows-Security-Kerberos",
+      "event_ids": {
+        "3": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "4": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "204": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-security-spp": {
+      "name": "Microsoft-Windows-Security-SPP",
+      "event_ids": {
+        "900": [
+          "SERVICE_START"
+        ],
+        "902": [
+          "SERVICE_START"
+        ],
+        "903": [
+          "SERVICE_STOP"
+        ],
+        "1003": [
+          "STATUS_UPDATE"
+        ],
+        "1004": [
+          "STATUS_UPDATE"
+        ],
+        "1013": [
+          "STATUS_UPDATE"
+        ],
+        "1014": [
+          "STATUS_UPDATE"
+        ],
+        "1016": [
+          "STATUS_UPDATE"
+        ],
+        "1025": [
+          "STATUS_UPDATE"
+        ],
+        "1033": [
+          "STATUS_UPDATE"
+        ],
+        "1034": [
+          "STATUS_UPDATE"
+        ],
+        "1036": [
+          "STATUS_UPDATE"
+        ],
+        "1037": [
+          "STATUS_UPDATE"
+        ],
+        "1066": [
+          "STATUS_UPDATE"
+        ],
+        "1067": [
+          "STATUS_UPDATE"
+        ],
+        "8197": [
+          "STATUS_UPDATE"
+        ],
+        "8198": [
+          "STATUS_UPDATE"
+        ],
+        "8200": [
+          "STATUS_UPDATE"
+        ],
+        "8230": [
+          "STATUS_UPDATE"
+        ],
+        "12304": [
+          "STATUS_UPDATE"
+        ],
+        "12305": [
+          "STATUS_UPDATE"
+        ],
+        "12311": [
+          "STATUS_UPDATE"
+        ],
+        "16384": [
+          "SERVICE_START"
+        ],
+        "16394": [
+          "STATUS_UPDATE"
+        ],
+        "20481": [
+          "STATUS_UPDATE"
+        ],
+        "20482": [
+          "STATUS_UPDATE"
+        ],
+        "20488": [
+          "STATUS_UPDATE"
+        ],
+        "20489": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-sysmon": {
+      "name": "Microsoft-Windows-Sysmon",
+      "event_ids": {
+        "1": [
+          "PROCESS_LAUNCH"
+        ],
+        "12": [
+          "REGISTRY_CREATION"
+        ],
+        "13": [
+          "REGISTRY_MODIFICATION"
+        ]
+      }
+    },
+    "microsoft-windows-taskscheduler": {
+      "name": "Microsoft-Windows-TaskScheduler",
+      "event_ids": {
+        "100": [
+          "SCHEDULED_TASK_ENABLE"
+        ],
+        "102": [
+          "SCHEDULED_TASK_UNCATEGORIZED"
+        ],
+        "103": [
+          "SCHEDULED_TASK_UNCATEGORIZED"
+        ],
+        "106": [
+          "SCHEDULED_TASK_UNCATEGORIZED"
+        ],
+        "107": [
+          "SCHEDULED_TASK_ENABLE"
+        ],
+        "108": [
+          "SCHEDULED_TASK_UNCATEGORIZED"
+        ],
+        "110": [
+          "SCHEDULED_TASK_UNCATEGORIZED"
+        ],
+        "118": [
+          "SCHEDULED_TASK_UNCATEGORIZED"
+        ],
+        "119": [
+          "SCHEDULED_TASK_UNCATEGORIZED"
+        ],
+        "129": [
+          "SCHEDULED_TASK_ENABLE"
+        ],
+        "140": [
+          "SCHEDULED_TASK_MODIFICATION"
+        ],
+        "141": [
+          "SCHEDULED_TASK_DELETION"
+        ],
+        "142": [
+          "SCHEDULED_TASK_DISABLE"
+        ],
+        "200": [
+          "SCHEDULED_TASK_ENABLE"
+        ],
+        "201": [
+          "SCHEDULED_TASK_UNCATEGORIZED"
+        ],
+        "202": [
+          "SCHEDULED_TASK_UNCATEGORIZED"
+        ],
+        "325": [
+          "SCHEDULED_TASK_UNCATEGORIZED"
+        ],
+        "719": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-terminalservices-remoteconnectionmanager": {
+      "name": "Microsoft-Windows-TerminalServices-RemoteConnectionManager",
+      "event_ids": {
+        "263": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1056": [
+          "STATUS_UPDATE"
+        ],
+        "1064": [
+          "STATUS_UPDATE"
+        ],
+        "1067": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-time-service": {
+      "name": "Microsoft-Windows-Time-Service",
+      "event_ids": {
+        "12": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "24": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "35": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "36": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "37": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "47": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "50": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "129": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "130": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "131": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "134": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "138": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "139": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "142": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "143": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "146": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "158": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-tpm-wmi": {
+      "name": "Microsoft-Windows-TPM-WMI",
+      "event_ids": {
+        "1025": [
+          "STATUS_UPDATE"
+        ],
+        "1026": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "1027": [
+          "STATUS_UPDATE"
+        ],
+        "1281": [
+          "STATUS_UPDATE"
+        ],
+        "1282": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-usb-usbhub3": {
+      "name": "Microsoft-Windows-USB-USBHUB3",
+      "event_ids": {
+        "195": [
+          "STATUS_UPDATE"
+        ],
+        "196": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-user profiles service": {
+      "name": "Microsoft-Windows-User Profiles Service",
+      "event_ids": {
+        "1531": [
+          "SERVICE_START"
+        ],
+        "1532": [
+          "SERVICE_STOP"
+        ]
+      }
+    },
+    "microsoft-windows-usermodepowerservice": {
+      "name": "Microsoft-Windows-UserModePowerService",
+      "event_ids": {
+        "12": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "22": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-userpnp": {
+      "name": "Microsoft-Windows-UserPnp",
+      "event_ids": {
+        "8008": [
+          "STATUS_UPDATE"
+        ],
+        "8009": [
+          "STATUS_UPDATE"
+        ],
+        "8020": [
+          "STATUS_UPDATE"
+        ],
+        "8021": [
+          "STATUS_UPDATE"
+        ],
+        "8022": [
+          "STATUS_UPDATE"
+        ],
+        "8030": [
+          "STATUS_UPDATE"
+        ],
+        "20001": [
+          "STATUS_UPDATE"
+        ],
+        "20003": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-w3logsvc": {
+      "name": "Microsoft-Windows-W3LOGSVC",
+      "event_ids": {
+        "6006": [
+          "SERVICE_STOP"
+        ]
+      }
+    },
+    "microsoft-windows-was": {
+      "name": "Microsoft-Windows-WAS",
+      "event_ids": {
+        "5009": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "5074": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "5077": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "5139": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "5186": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-wer-systemerrorreporting": {
+      "name": "Microsoft-Windows-WER-SystemErrorReporting",
+      "event_ids": {
+        "1001": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-whea-logger": {
+      "name": "Microsoft-Windows-WHEA-Logger",
+      "event_ids": {
+        "2": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "17": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "19": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "47": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-windows defender": {
+      "name": "Microsoft-Windows-Windows Defender",
+      "event_ids": {
+        "1116": [
+          "SCAN_UNCATEGORIZED"
+        ]
+      }
+    },
+    "microsoft-windows-windowsupdateclient": {
+      "name": "Microsoft-Windows-WindowsUpdateClient",
+      "event_ids": {
+        "16": [
+          "STATUS_UPDATE"
+        ],
+        "17": [
+          "STATUS_UPDATE"
+        ],
+        "19": [
+          "STATUS_UPDATE"
+        ],
+        "22": [
+          "STATUS_UPDATE"
+        ],
+        "27": [
+          "STATUS_UPDATE"
+        ],
+        "28": [
+          "STATUS_UPDATE"
+        ],
+        "43": [
+          "STATUS_UPDATE"
+        ],
+        "44": [
+          "STATUS_UPDATE"
+        ],
+        "216": [
+          "STATUS_UPDATE"
+        ],
+        "218": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-wininit": {
+      "name": "Microsoft-Windows-Wininit",
+      "event_ids": {
+        "11": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "14": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "3221228478": [
+          "STATUS_SHUTDOWN"
+        ]
+      }
+    },
+    "microsoft-windows-winlogon": {
+      "name": "Microsoft-Windows-Winlogon",
+      "event_ids": {
+        "6000": [
+          "STATUS_UPDATE"
+        ],
+        "6001": [
+          "STATUS_UPDATE"
+        ],
+        "6003": [
+          "STATUS_UPDATE"
+        ],
+        "6005": [
+          "STATUS_UPDATE"
+        ],
+        "7001": [
+          "STATUS_UPDATE"
+        ],
+        "7002": [
+          "STATUS_UPDATE"
+        ],
+        "2147487656": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-winrm": {
+      "name": "Microsoft-Windows-WinRM",
+      "event_ids": {
+        "132": [
+          "STATUS_UPDATE"
+        ],
+        "142": [
+          "STATUS_UPDATE"
+        ],
+        "145": [
+          "STATUS_UPDATE"
+        ],
+        "10148": [
+          "STATUS_UPDATE"
+        ],
+        "10149": [
+          "STATUS_UPDATE"
+        ],
+        "10154": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-wlan-autoconfig": {
+      "name": "Microsoft-Windows-WLAN-AutoConfig",
+      "event_ids": {
+        "4000": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "4001": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "4003": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "8001": [
+          "NETWORK_CONNECTION"
+        ],
+        "8003": [
+          "NETWORK_CONNECTION"
+        ],
+        "10001": [
+          "SERVICE_START"
+        ],
+        "10002": [
+          "SERVICE_STOP"
+        ],
+        "10004": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "microsoft-windows-wmi": {
+      "name": "Microsoft-Windows-WMI",
+      "event_ids": {
+        "63": [
+          "STATUS_UPDATE"
+        ],
+        "5615": [
+          "SERVICE_START"
+        ],
+        "5617": [
+          "SERVICE_START"
+        ]
+      }
+    },
+    "microsoft-windows-wmi-activity": {
+      "name": "Microsoft-Windows-WMI-Activity",
+      "event_ids": {
+        "5857": [
+          "STATUS_UPDATE"
+        ],
+        "5858": [
+          "STATUS_UPDATE"
+        ],
+        "5859": [
+          "STATUS_UPDATE"
+        ],
+        "5860": [
+          "STATUS_UPDATE"
+        ],
+        "5861": [
+          "SERVICE_START"
+        ]
+      }
+    },
+    "microsoft-windows-wmpnss-service": {
+      "name": "Microsoft-Windows-WMPNSS-Service",
+      "event_ids": {
+        "14204": [
+          "SERVICE_START"
+        ],
+        "14205": [
+          "SERVICE_STOP"
+        ]
+      }
+    },
+    "msiinstaller": {
+      "name": "MsiInstaller",
+      "event_ids": {
+        "1005": [
+          "STATUS_UPDATE"
+        ],
+        "1025": [
+          "STATUS_UPDATE"
+        ],
+        "1029": [
+          "STATUS_UPDATE"
+        ],
+        "1033": [
+          "STATUS_UPDATE"
+        ],
+        "1038": [
+          "STATUS_UPDATE"
+        ],
+        "1040": [
+          "STATUS_UPDATE"
+        ],
+        "1042": [
+          "STATUS_UPDATE"
+        ],
+        "11707": [
+          "STATUS_UPDATE"
+        ],
+        "11724": [
+          "SERVICE_START"
+        ]
+      }
+    },
+    "mssql": {
+      "name": "MSSQL",
+      "event_ids": {
+        "33205": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "mssql$enterprise100": {
+      "name": "MSSQL$ENTERPRISE100",
+      "event_ids": {
+        "18456": [
+          "USER_LOGIN",
+          "USER_UNCATEGORIZED"
+        ]
+      }
+    },
+    "mssql$enterprise191": {
+      "name": "MSSQL$ENTERPRISE191",
+      "event_ids": {
+        "18452": [
+          "USER_LOGIN",
+          "USER_UNCATEGORIZED"
+        ]
+      }
+    },
+    "mssql$labx2010$audit": {
+      "name": "MSSQL$LABX2010$AUDIT",
+      "event_ids": {
+        "33205": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "mssql$sql16$audit": {
+      "name": "MSSQL$SQL16$AUDIT",
+      "event_ids": {
+        "33205": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "mssql$synel$audit": {
+      "name": "MSSQL$SYNEL$AUDIT",
+      "event_ids": {
+        "33205": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "mssqlserver": {
+      "name": "MSSQLSERVER",
+      "event_ids": {
+        "852": [
+          "STATUS_UPDATE"
+        ],
+        "17063": [
+          "STATUS_UPDATE"
+        ],
+        "17137": [
+          "SERVICE_START"
+        ],
+        "18456": [
+          "USER_LOGIN",
+          "USER_UNCATEGORIZED"
+        ],
+        "49930": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "mssqlserver$audit": {
+      "name": "MSSQLSERVER$AUDIT",
+      "event_ids": {
+        "33205": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "netbt": {
+      "name": "NetBT",
+      "event_ids": {
+        "4319": [
+          "STATUS_UPDATE"
+        ],
+        "4321": [
+          "NETWORK_CONNECTION"
+        ]
+      }
+    },
+    "netjoin": {
+      "name": "NetJoin",
+      "event_ids": {
+        "4096": [
+          "NETWORK_CONNECTION"
+        ],
+        "4097": [
+          "NETWORK_CONNECTION"
+        ]
+      }
+    },
+    "netlogon": {
+      "name": "NETLOGON",
+      "event_ids": {
+        "3096": [
+          "STATUS_UPDATE"
+        ],
+        "5719": [
+          "STATUS_UPDATE"
+        ],
+        "5721": [
+          "STATUS_UPDATE"
+        ],
+        "5722": [
+          "STATUS_UPDATE"
+        ],
+        "5723": [
+          "STATUS_UPDATE"
+        ],
+        "5774": [
+          "STATUS_UPDATE"
+        ],
+        "5775": [
+          "STATUS_UPDATE"
+        ],
+        "5781": [
+          "STATUS_UPDATE"
+        ],
+        "5782": [
+          "STATUS_UPDATE"
+        ],
+        "5802": [
+          "STATUS_UPDATE"
+        ],
+        "5805": [
+          "STATUS_UPDATE"
+        ],
+        "5807": [
+          "STATUS_UPDATE"
+        ],
+        "5823": [
+          "STATUS_UPDATE"
+        ],
+        "5827": [
+          "STATUS_UPDATE"
+        ],
+        "5830": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "netwtw10": {
+      "name": "Netwtw10",
+      "event_ids": {
+        "5002": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "5005": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "6062": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "7002": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "7003": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "7005": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "7010": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "7011": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "7012": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "7017": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "7021": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "7025": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "7026": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "7036": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "8000": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "nhi": {
+      "name": "nhi",
+      "event_ids": {
+        "9007": [
+          "STATUS_UPDATE"
+        ],
+        "9008": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "nps": {
+      "name": "NPS",
+      "event_ids": {
+        "13": [
+          "STATUS_UPDATE"
+        ],
+        "36": [
+          "NETWORK_CONNECTION",
+          "STATUS_UPDATE"
+        ],
+        "4400": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "ntds isam": {
+      "name": "NTDS ISAM",
+      "event_ids": {
+        "700": [
+          "STATUS_UNCATEGORIZED",
+          "STATUS_UPDATE"
+        ],
+        "701": [
+          "STATUS_UNCATEGORIZED",
+          "STATUS_UPDATE"
+        ],
+        "2001": [
+          "STATUS_UNCATEGORIZED",
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "ntfs": {
+      "name": "Ntfs",
+      "event_ids": {
+        "50": [
+          "STATUS_UPDATE"
+        ],
+        "55": [
+          "STATUS_UPDATE"
+        ],
+        "137": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "ocz10xx": {
+      "name": "ocz10xx",
+      "event_ids": {
+        "80": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "103": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "oracle.xstore": {
+      "name": "Oracle.xstore",
+      "event_ids": {
+        "34": [
+          "RESOURCE_READ"
+        ]
+      }
+    },
+    "partmgr": {
+      "name": "partmgr",
+      "event_ids": {
+        "58": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "powershell": {
+      "name": "PowerShell",
+      "event_ids": {
+        "400": [
+          "STATUS_UPDATE"
+        ],
+        "403": [
+          "STATUS_UPDATE"
+        ],
+        "600": [
+          "STATUS_UPDATE"
+        ],
+        "800": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "privman": {
+      "name": "PRIVMAN",
+      "event_ids": {
+        "28680": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "28701": [
+          "STATUS_HEARTBEAT"
+        ]
+      }
+    },
+    "remoteaccess": {
+      "name": "RemoteAccess",
+      "event_ids": {
+        "20063": [
+          "STATUS_UPDATE"
+        ],
+        "20171": [
+          "STATUS_UPDATE"
+        ],
+        "20192": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "scecli": {
+      "name": "SceCli",
+      "event_ids": {
+        "1202": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "1704": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "schannel": {
+      "name": "Schannel",
+      "event_ids": {
+        "36867": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "36868": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "36870": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "36871": [
+          "STATUS_UPDATE"
+        ],
+        "36874": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "36877": [
+          "STATUS_UPDATE"
+        ],
+        "36880": [
+          "STATUS_UPDATE"
+        ],
+        "36881": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "36882": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "36886": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "36887": [
+          "STATUS_UPDATE"
+        ],
+        "36888": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "security": {
+      "name": "Security",
+      "event_ids": {
+        "521": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "529": [
+          "USER_LOGIN"
+        ]
+      }
+    },
+    "securitycenter": {
+      "name": "SecurityCenter",
+      "event_ids": {
+        "1": [
+          "SERVICE_START"
+        ],
+        "2": [
+          "SERVICE_STOP"
+        ],
+        "15": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "service control manager": {
+      "name": "Service Control Manager",
+      "event_ids": {
+        "7000": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "7009": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "7011": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "7022": [
+          "SERVICE_START"
+        ],
+        "7023": [
+          "SERVICE_STOP"
+        ],
+        "7024": [
+          "SERVICE_STOP"
+        ],
+        "7026": [
+          "SERVICE_START"
+        ],
+        "7030": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "7031": [
+          "SERVICE_STOP"
+        ],
+        "7032": [
+          "SERVICE_STOP"
+        ],
+        "7034": [
+          "SERVICE_STOP"
+        ],
+        "7036": [
+          "SERVICE_START",
+          "SERVICE_STOP",
+          "SERVICE_UNSPECIFIED"
+        ],
+        "7038": [
+          "SERVICE_UNSPECIFIED"
+        ],
+        "7040": [
+          "SERVICE_MODIFICATION"
+        ],
+        "7042": [
+          "SERVICE_STOP"
+        ],
+        "7045": [
+          "SERVICE_CREATION"
+        ]
+      }
+    },
+    "snmp": {
+      "name": "SNMP",
+      "event_ids": {
+        "1001": [
+          "STATUS_UPDATE"
+        ],
+        "1004": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "symantec antivirus": {
+      "name": "Symantec AntiVirus",
+      "event_ids": {
+        "45": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "tcpip": {
+      "name": "Tcpip",
+      "event_ids": {
+        "4199": [
+          "STATUS_UPDATE"
+        ],
+        "4227": [
+          "STATUS_UPDATE"
+        ],
+        "4230": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "tdica": {
+      "name": "TdIca",
+      "event_ids": {
+        "1004": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "1007": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "telegraf": {
+      "name": "telegraf",
+      "event_ids": {
+        "1": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "top_5": {
+      "name": "top_5",
+      "event_ids": {
+        "888": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "tpm": {
+      "name": "TPM",
+      "event_ids": {
+        "14": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "15": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "18": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "24": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ]
+      }
+    },
+    "user32": {
+      "name": "User32",
+      "event_ids": {
+        "1073": [
+          "STATUS_SHUTDOWN"
+        ],
+        "1074": [
+          "STATUS_SHUTDOWN"
+        ],
+        "1076": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "virtual disk service": {
+      "name": "Virtual Disk Service",
+      "event_ids": {
+        "3": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "4": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "vmci": {
+      "name": "vmci",
+      "event_ids": {
+        "2": [
+          "STATUS_UPDATE"
+        ],
+        "3": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "vmtools": {
+      "name": "VMTools",
+      "event_ids": {
+        "105": [
+          "SERVICE_START"
+        ],
+        "108": [
+          "SERVICE_STOP"
+        ]
+      }
+    },
+    "vmupgradehelper": {
+      "name": "VMUpgradeHelper",
+      "event_ids": {
+        "258": [
+          "STATUS_UPDATE"
+        ],
+        "260": [
+          "STATUS_UPDATE"
+        ],
+        "271": [
+          "STATUS_UPDATE"
+        ],
+        "272": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "volsnap": {
+      "name": "volsnap",
+      "event_ids": {
+        "9": [
+          "STATUS_UPDATE"
+        ],
+        "33": [
+          "FILE_UNCATEGORIZED"
+        ],
+        "58": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "vss": {
+      "name": "VSS",
+      "event_ids": {
+        "8193": [
+          "STATUS_UPDATE"
+        ],
+        "8224": [
+          "SERVICE_STOP"
+        ],
+        "8225": [
+          "SERVICE_STOP"
+        ]
+      }
+    },
+    "vssaudit": {
+      "name": "VSSAudit",
+      "event_ids": {
+        "8222": [
+          "STATUS_UNCATEGORIZED"
+        ],
+        "8223": [
+          "STATUS_UNCATEGORIZED"
+        ]
+      }
+    },
+    "windows error reporting": {
+      "name": "Windows Error Reporting",
+      "event_ids": {
+        "1001": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "workstation": {
+      "name": "Workstation",
+      "event_ids": {
+        "3260": [
+          "STATUS_UPDATE"
+        ],
+        "3261": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "wsh": {
+      "name": "WSH",
+      "event_ids": {
+        "8": [
+          "STATUS_UPDATE"
+        ]
+      }
+    },
+    "wudfusbcciddriver": {
+      "name": "WudfUsbccidDriver",
+      "event_ids": {
+        "1": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "6": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "7": [
+          "SYSTEM_AUDIT_LOG_UNCATEGORIZED"
+        ],
+        "10": [
+          "STATUS_UPDATE"
+        ],
+        "11": [
+          "STATUS_UPDATE"
+        ],
+        "104": [
+          "STATUS_UPDATE"
+        ],
+        "105": [
+          "STATUS_UPDATE"
+        ]
+      }
+    }
+  },
+  "skipped": [
+    {
+      "provider": "microsoft-azureadpasswordprotection-dcagent",
+      "name": "Microsoft-AzureADPasswordProtection-DCAgent",
+      "event_id": "10025",
+      "reason": "no table of this provider and event ID names an event type"
+    },
+    {
+      "provider": "microsoft-windows-applocker",
+      "name": "Microsoft-Windows-AppLocker",
+      "event_id": "8002",
+      "reason": "no table of this provider and event ID names an event type"
+    },
+    {
+      "provider": "microsoft-windows-bits-client",
+      "name": "Microsoft-Windows-Bits-Client",
+      "event_id": "20",
+      "reason": "a table under this event ID names an event type but no provider"
+    },
+    {
+      "provider": "microsoft-windows-driverframeworks-usermode",
+      "name": "Microsoft-Windows-DriverFrameworks-UserMode",
+      "event_id": "10118",
+      "reason": "a cell names a type outside the UDM enum: STATUS_AUDIT_LOG_UNCATEGORIZED"
+    },
+    {
+      "provider": "microsoft-windows-eventlog",
+      "name": "Microsoft-Windows-Eventlog",
+      "event_id": "20",
+      "reason": "a table under this event ID names an event type but no provider"
+    },
+    {
+      "provider": "microsoft-windows-kernel-boot",
+      "name": "Microsoft-Windows-Kernel-Boot",
+      "event_id": "20",
+      "reason": "a table under this event ID names an event type but no provider"
+    },
+    {
+      "provider": "microsoft-windows-kernel-boot",
+      "name": "Microsoft-Windows-Kernel-Boot",
+      "event_id": "150",
+      "reason": "no table of this provider and event ID names an event type"
+    },
+    {
+      "provider": "microsoft-windows-kernel-boot",
+      "name": "Microsoft-Windows-Kernel-Boot",
+      "event_id": "169",
+      "reason": "no table of this provider and event ID names an event type"
+    },
+    {
+      "provider": "microsoft-windows-kernel-boot",
+      "name": "Microsoft-Windows-Kernel-Boot",
+      "event_id": "181",
+      "reason": "a cell names an event type with lower-case letters: status_update"
+    },
+    {
+      "provider": "microsoft-windows-kernel-boot",
+      "name": "Microsoft-Windows-Kernel-Boot",
+      "event_id": "182",
+      "reason": "no table of this provider and event ID names an event type"
+    },
+    {
+      "provider": "microsoft-windows-kernel-boot",
+      "name": "Microsoft-Windows-Kernel-Boot",
+      "event_id": "183",
+      "reason": "no table of this provider and event ID names an event type"
+    },
+    {
+      "provider": "microsoft-windows-kernel-boot",
+      "name": "Microsoft-Windows-Kernel-Boot",
+      "event_id": "228",
+      "reason": "no table of this provider and event ID names an event type"
+    },
+    {
+      "provider": "microsoft-windows-kernel-boot",
+      "name": "Microsoft-Windows-Kernel-Boot",
+      "event_id": "229",
+      "reason": "no table of this provider and event ID names an event type"
+    },
+    {
+      "provider": "microsoft-windows-kernel-boot",
+      "name": "Microsoft-Windows-Kernel-Boot",
+      "event_id": "230",
+      "reason": "no table of this provider and event ID names an event type"
+    },
+    {
+      "provider": "microsoft-windows-kernel-boot",
+      "name": "Microsoft-Windows-Kernel-Boot",
+      "event_id": "241",
+      "reason": "no table of this provider and event ID names an event type"
+    },
+    {
+      "provider": "microsoft-windows-kernel-power",
+      "name": "Microsoft-Windows-Kernel-Power",
+      "event_id": "41",
+      "reason": "no table of this provider and event ID names an event type"
+    },
+    {
+      "provider": "microsoft-windows-kernel-processor-power",
+      "name": "Microsoft-Windows-Kernel-Processor-Power",
+      "event_id": "172",
+      "reason": "no table of this provider and event ID names an event type"
+    },
+    {
+      "provider": "microsoft-windows-security-auditing",
+      "name": "Microsoft-Windows-Security-Auditing",
+      "event_id": "4615",
+      "reason": "a cell names a type outside the UDM enum: SYSTEM_AUDIT_UNCATEGORIZED"
+    },
+    {
+      "provider": "microsoft-windows-security-auditing",
+      "name": "Microsoft-Windows-Security-Auditing",
+      "event_id": "4649",
+      "reason": "a cell names a type outside the UDM enum: SYSTEM_AUDIT_UNCATEGORIZED"
+    },
+    {
+      "provider": "microsoft-windows-security-auditing",
+      "name": "Microsoft-Windows-Security-Auditing",
+      "event_id": "4661",
+      "reason": "a table under this event ID names an event type but no provider"
+    },
+    {
+      "provider": "microsoft-windows-security-auditing",
+      "name": "Microsoft-Windows-Security-Auditing",
+      "event_id": "5056",
+      "reason": "a cell names a type outside the UDM enum: SYSTEM_AUDIT_UNCATEGORIZED"
+    },
+    {
+      "provider": "microsoft-windows-security-auditing",
+      "name": "Microsoft-Windows-Security-Auditing",
+      "event_id": "5057",
+      "reason": "a cell names a type outside the UDM enum: SYSTEM_AUDIT_UNCATEGORIZED"
+    },
+    {
+      "provider": "microsoft-windows-security-auditing",
+      "name": "Microsoft-Windows-Security-Auditing",
+      "event_id": "5060",
+      "reason": "a cell names a type outside the UDM enum: SYSTEM_AUDIT_UNCATEGORIZED"
+    },
+    {
+      "provider": "microsoft-windows-terminalservices-remoteconnectionmanager",
+      "name": "Microsoft-Windows-TerminalServices-RemoteConnectionManager",
+      "event_id": "216",
+      "reason": "no table of this provider and event ID names an event type"
+    },
+    {
+      "provider": "microsoft-windows-windowsupdateclient",
+      "name": "Microsoft-Windows-WindowsUpdateClient",
+      "event_id": "20",
+      "reason": "a table under this event ID names an event type but no provider"
+    },
+    {
+      "provider": "tpm",
+      "name": "TPM",
+      "event_id": "30",
+      "reason": "no table of this provider and event ID names an event type"
+    }
+  ]
+}
