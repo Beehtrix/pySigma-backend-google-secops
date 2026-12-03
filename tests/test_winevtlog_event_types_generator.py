@@ -396,6 +396,26 @@ def test_refuses_a_page_without_the_expected_sections(html: str, message: str) -
     assert str(error.value) == message
 
 
+def test_reads_only_sections_under_the_by_event_id_heading() -> None:
+    other = "<h2>Field mapping reference: Common device event fields to UDM fields</h2>" + section(
+        "Event ID 2", ("Provider: Q", HEADER + TYPE_ROW)
+    )
+    html = other + page(section("Event ID 1", ("Provider: P", HEADER + TYPE_ROW)))
+
+    assert gen.extract_event_types(html, EVENT_TYPES)["providers"] == {
+        "p": {"name": "P", "event_ids": {"1": ["USER_LOGIN"]}}
+    }
+
+
+def test_a_section_title_must_be_exactly_an_event_id() -> None:
+    html = page(section("Event ID 1 (old)", ("Provider: P", HEADER + TYPE_ROW)))
+
+    with pytest.raises(gen.WinevtlogPageError) as error:
+        gen.extract_event_types(html, EVENT_TYPES)
+
+    assert str(error.value) == (f"A section under {gen.BY_EVENT_ID!r} is titled 'Event ID 1 (old)', not 'Event ID N'")
+
+
 def test_warns_about_a_section_without_tables(caplog: pytest.LogCaptureFixture) -> None:
     html = page("<h3>Event ID 2</h3>", section("Event ID 1", ("Provider: P", HEADER + TYPE_ROW)))
 
@@ -446,8 +466,9 @@ def test_main_reports_an_unreadable_page(tmp_path: pathlib.Path, caplog: pytest.
 
     assert status == 1
     assert not output.exists()
-    assert len(caplog.messages) == 1
-    assert caplog.messages[0].startswith("Could not build the event type table: [Errno 2] No such file or directory: ")
+    assert caplog.messages == [
+        f"Could not build the event type table: [Errno 2] No such file or directory: '{tmp_path / 'missing.html'}'"
+    ]
 
 
 def test_main_downloads_the_page_by_default(

@@ -49,6 +49,10 @@ The page isn't always consistent, so the script only keeps what it reads cleanly
   to any of them.
 - **A pair with no type cell** in any of its tables gets no entry.
 
+Provider names (the ``providers`` keys and ``name`` values, and the same fields in ``skipped``)
+and ``reason`` strings are free text copied from the page. Code that uses the file must treat
+them only as keys to look up, and never write them into a generated query or rule.
+
 Provider names are compared without regard to case (the page writes both
 ``Microsoft-Windows-PowerShell`` and ``Microsoft-Windows-Powershell``); ``name`` keeps the
 spelling the page uses most often for that provider.

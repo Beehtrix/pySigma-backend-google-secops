@@ -437,6 +437,15 @@ def test_lead_of_a_table_skips_the_text_of_the_one_before_and_of_nested_tables()
     assert section.tables[0].rows == ((Cell("cell inner text"),),)
 
 
+def test_text_inside_a_table_but_outside_its_cells_is_no_lead() -> None:
+    html = "<h2>T</h2><table>stray<tr><td>1</td></tr>more</table>x<table><tr><td>2</td></tr></table>"
+
+    (section,) = read_sections(html)
+
+    assert [table.lead for table in section.tables] == ["", "x"]
+    assert [table.rows for table in section.tables] == [((Cell("1"),),), ((Cell("2"),),)]
+
+
 def test_a_table_built_without_a_lead_has_an_empty_one() -> None:
     assert Table(("A",), ((Cell("1"),),)).lead == ""
     assert Table(("A",), ((Cell("1"),),)) != Table(("A",), ((Cell("1"),),), "Provider: X")

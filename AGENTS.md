@@ -120,10 +120,11 @@ npx -y markdownlint-cli@0.45.0 --disable MD013 -- *.md
   UDM field list page (`--html FILE` reads a saved copy, `--output FILE` writes elsewhere). It stops without
   writing anything when the page lacks the sections or tables it expects.
   - `utils/docs_tables.py` reads the page: each heading, with the tables that follow it up to the next heading,
-    however the tables are nested, and the visible text just before each table (`Table.lead`). It reads the page as a stream of tags rather than an element tree, because the
-    page wraps each table in a paragraph that is never closed and puts stray `</p>` tags inside cells. Other
-    scripts that read Google's documentation pages should use it too. `tests/files/udm_field_list_2024.html` and
-    `udm_field_list_2026.html` are trimmed copies of the page in its old and current layouts.
+    however the tables are nested, and the visible text just before each table (`Table.lead`). It reads the page
+    as a stream of tags rather than an element tree, because the page wraps each table in a paragraph that is never
+    closed and puts stray `</p>` tags inside cells. Other scripts that read Google's documentation pages should use
+    it too. `tests/files/udm_field_list_2024.html` and `udm_field_list_2026.html` are trimmed copies of the page in
+    its old and current layouts.
   - Before committing a regenerated schema, compare it with the bundled one:
     `utils/compare_udm_schemas.py OLD NEW` lists every field name, enumerated type or value that one accepts and the
     other doesn't. It exits with 1 when the new schema rejects anything the old one accepted; explain each such
