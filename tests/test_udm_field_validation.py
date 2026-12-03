@@ -321,3 +321,32 @@ def test_fields_listed_inline_lead_to_the_next_level():
     assert is_valid_udm_field("extensions.auth.type", schema)
     assert not is_valid_udm_field("extensions.auth.type.x", schema)
     assert not is_valid_udm_field("extensions.auth.missing", schema)
+
+
+@pytest.mark.parametrize(
+    ("field", "expected_name", "expected_size"),
+    [
+        ("metadata.event_type", "REGISTRY_CREATION", None),
+        ("$event1.metadata.event_type", "REGISTRY_CREATION", None),
+        ("security_result.severity", "CRITICAL", 8),
+        ("principal.process.file.file_type", None, None),
+        ("principal.hostname", None, None),
+        ("metadata", None, None),
+        ("not.a.field", None, None),
+        ("ip", None, None),
+    ],
+)
+def test_udm_enum_values(field, expected_name, expected_size):
+    from sigma.pipelines.secops.validators import udm_enum_values
+
+    with open("sigma/pipelines/secops/udm_field_schema.json", encoding="utf-8") as schema_file:
+        schema = json.load(schema_file)
+    values = udm_enum_values(field, schema)
+    if field in ("principal.hostname", "metadata", "not.a.field", "ip"):
+        assert values is None
+    else:
+        assert values is not None
+        if expected_name:
+            assert expected_name in values
+        if expected_size:
+            assert len(values) == expected_size
