@@ -20,6 +20,11 @@ tags included; an element of these left open hides the rest of the page, with a 
 A heading left open ends where a browser would end it: at the next heading or table, or at
 any heading end tag.
 
+Each table also keeps its *lead* (:attr:`Table.lead`): the visible text between the end of
+the previous heading or table and the start of this table, such as a caption paragraph. Google's
+WINEVTLOG parser page, for example, names each table's log provider in a paragraph just before
+it (``<p><code>Provider: ...</code></p>``).
+
 The result is a flat list of :class:`Section` objects in page order. Each one knows the
 nearest higher-level heading it sits under (:attr:`Section.parent`), so a caller can ask,
 for example, for every ``h3`` under the ``h2`` "Event subtypes".
@@ -58,10 +63,17 @@ class Cell:
 
 @dataclass(frozen=True)
 class Table:
-    """One table. ``headers`` holds the text of the header cells (``<th>``), ``rows`` the data rows (``<td>``)."""
+    """One table. ``headers`` holds the text of the header cells (``<th>``), ``rows`` the data rows (``<td>``).
+
+    ``lead`` is the visible text between the end of the previous heading or table and the start
+    of this one, with whitespace collapsed as in a cell, or ``""`` when there is none. Block
+    tags (a paragraph, a ``<div>``) and line breaks there separate words; ``tag_text`` (see
+    :func:`read_sections`) applies only inside cells, as for headings.
+    """
 
     headers: tuple[str, ...]
     rows: tuple[tuple[Cell, ...], ...]
+    lead: str = ""
 
     def records(self) -> Iterator[dict[str, Cell]]:
         """Yield each data row as a dictionary from header text to cell.
@@ -125,9 +137,9 @@ class _TableBuilder:
         self.row = None
         self.row_is_header = False
 
-    def finish(self) -> Table:
+    def finish(self, lead: str) -> Table:
         self.end_row()
-        return Table(tuple(self.headers), tuple(self.rows))
+        return Table(tuple(self.headers), tuple(self.rows), lead)
 
 
 @dataclass
@@ -155,6 +167,11 @@ class _PageReader(HTMLParser):
         self._table: _TableBuilder | None = None
         # Tables inside a table cell: their text becomes part of the outer cell.
         self._nested_tables = 0
+        # Visible text outside headings and tables since the last heading or table ended: the
+        # lead of the next table.
+        self._lead: list[str] = []
+        # The lead of the table being read.
+        self._table_lead = ""
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in HIDDEN_TAGS:
@@ -173,10 +190,14 @@ class _PageReader(HTMLParser):
             self._end_heading()
             if self._table is None:
                 self._table = _TableBuilder()
+                self._table_lead = _clean("".join(self._lead))
+                self._lead = []
             else:
                 self._nested_tables += 1
             return
         table = self._table
+        if table is None and self._heading is None and (tag == "br" or tag in _BLOCK_TAGS):
+            self._lead.append(" ")
         if table is not None and table.cell_text is not None:
             if tag in self._tag_text:
                 table.cell_text.append(self._tag_text[tag])
@@ -211,6 +232,8 @@ class _PageReader(HTMLParser):
             self._end_heading()
             return
         table = self._table
+        if table is None and self._heading is None and tag in _BLOCK_TAGS:
+            self._lead.append(" ")
         if table is not None and table.cell_text is not None:
             if tag in self._tag_text and tag != "br":
                 table.cell_text.append(self._tag_text[tag])
@@ -225,7 +248,7 @@ class _PageReader(HTMLParser):
                 self._nested_tables -= 1
                 return
             self._table = None
-            finished = table.finish()
+            finished = table.finish(self._table_lead)
             if self.sections:
                 self.sections[-1].tables.append(finished)
             else:
@@ -242,7 +265,9 @@ class _PageReader(HTMLParser):
             return
         if self._heading is not None:
             self._heading[2].append(data)
-        elif self._table is not None and self._table.cell_text is not None:
+        elif self._table is None:
+            self._lead.append(data)
+        elif self._table.cell_text is not None:
             self._table.cell_text.append(data)
 
     def _end_heading(self) -> None:
@@ -250,6 +275,7 @@ class _PageReader(HTMLParser):
             return
         level, anchor, text = self._heading
         self._heading = None
+        self._lead = []
         title = _clean("".join(text))
         parents = [lvl for lvl in self._open_headings if lvl < level]
         parent = self._open_headings[max(parents)] if parents else None

@@ -374,3 +374,88 @@ def test_a_mismatched_heading_end_tag_ends_the_heading() -> None:
     sections = read_sections(f"<h2>Outer</h3>{TABLE_V}<h3>Inner</h3>")
 
     assert outline(sections) == [(2, "Outer", None, 1), (3, "Inner", "Outer", 0)]
+
+
+# --- Table.lead: the visible text just before a table ---
+
+WINEVTLOG_2026 = (FILES / "winevtlog_2026.html").read_text(encoding="utf-8")
+
+
+def test_lead_is_the_text_since_the_previous_table_or_heading() -> None:
+    # The WINEVTLOG page's layout: the provider in a paragraph before each table, the table in a
+    # <p> that is never closed, and empty links and paragraphs around it.
+    html = """
+    <p>Text before the heading belongs to no table.</p>
+    <h3 id="event-id-0"><code>Event ID 0</code></h3>
+    <p><code>Provider: Directory Synchronization</code></p>
+    <p><a></a><a></a>
+    <table><tr><td>A</td></tr></table>
+    <p></p><p><code>Provider: gupdate</code></p><a></a>
+    <table><tr><td>B</td></tr></table>
+    <table><tr><td>C</td></tr></table>
+    """
+
+    (section,) = read_sections(html)
+
+    assert [table.lead for table in section.tables] == ["Provider: Directory Synchronization", "Provider: gupdate", ""]
+
+
+def test_lead_ignores_hidden_text_and_separates_blocks() -> None:
+    html = (
+        "<h2>T</h2>version 0 /<br>Windows<p>Server<script>var x = 1;</script></p><div>2019</div>"
+        "<template>hidden</template>/ Provider: <em>X</em>\n"
+        f"{TABLE_V}"
+    )
+
+    (section,) = read_sections(html, tag_text={"br": " ", "em": "_"})
+
+    # tag_text applies inside cells only, as for headings: <em> stays plain text in the lead.
+    assert section.tables[0].lead == "version 0 / Windows Server 2019 / Provider: X"
+
+
+def test_lead_ends_at_a_heading_even_one_left_open() -> None:
+    html = f"<h2>A</h2>before B<h3>B {TABLE_V}after{TABLE_W}"
+
+    sections = read_sections(html)
+
+    assert outline(sections) == [(2, "A", None, 0), (3, "B", "A", 2)]
+    assert [table.lead for table in sections[1].tables] == ["", "after"]
+
+
+def test_lead_of_a_table_skips_the_text_of_the_one_before_and_of_nested_tables() -> None:
+    html = """
+    <h2>T</h2>
+    <p>first</p>
+    <table><tr><th>A</th></tr><tr><td>cell <table><tr><td>inner</td></tr></table> text</td></tr></table>
+    <p>second</p>
+    <table><tr><th>A</th></tr><tr><td>v</td></tr></table>
+    """
+
+    (section,) = read_sections(html)
+
+    assert [table.lead for table in section.tables] == ["first", "second"]
+    assert section.tables[0].rows == ((Cell("cell inner text"),),)
+
+
+def test_a_table_built_without_a_lead_has_an_empty_one() -> None:
+    assert Table(("A",), ((Cell("1"),),)).lead == ""
+    assert Table(("A",), ((Cell("1"),),)) != Table(("A",), ((Cell("1"),),), "Provider: X")
+
+
+def test_reads_the_leads_of_the_winevtlog_page() -> None:
+    sections = read_sections(WINEVTLOG_2026)
+    event_20 = find_section(sections, "Event ID 20", level=3)
+    assert event_20 is not None
+
+    assert event_20.parent == "Field mapping reference: device event field to UDM field by EventID"
+    assert [table.lead for table in event_20.tables] == [
+        "Provider: Microsoft-Windows-Eventlog",
+        "Provider: Microsoft-Windows-Kernel-Boot",
+        "Provider: Microsoft-Windows-WindowsUpdateClient",
+        # The page writes this one without "Provider:".
+        "Microsoft-Windows-Kernel-General",
+        "Provider : Microsoft-Windows-Bits-Client",
+    ]
+    # The header row is written with <td><strong>, so it is a data row and there are no headers.
+    assert event_20.tables[0].headers == ()
+    assert [cell.text for cell in event_20.tables[0].rows[0]] == ["NXLog field", "Event Viewer field", "UDM field"]

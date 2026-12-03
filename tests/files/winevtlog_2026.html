@@ -1,0 +1,2114 @@
+<!-- Trimmed copy of https://docs.cloud.google.com/chronicle/docs/ingestion/default-parsers/winevtlog as fetched on 2026-12-02 (last updated 2026-12-01): the page title, the by-EventID heading and its introduction, a choice of whole Event ID sections, the next heading and the date line. Inside the tables only ordinary field rows were removed; every row that names an event type is kept, and the markup is unchanged apart from the one edit marked below. -->
+<h1 id="collect-microsoft-windows-event-logs" data-text="Collect Microsoft Windows Event logs" tabindex="-1">Collect Microsoft Windows Event logs</h1>
+<h2 id="field_mapping_reference_device_event_field_to_udm_field_by_eventid" data-text="Field mapping reference: device event field to UDM field by EventID" tabindex="-1">Field mapping reference: device event field to UDM field by EventID</h2>
+
+<p>The following section describes how NXlog/EventViewer fields are mapped
+to UDM fields. Data may be mapped differently for different Microsoft Windows Event IDs.</p>
+
+<p>The section heading identifies the Event Id, plus version (e.g. version 0) and 
+operatiing system (e.g. Microsoft Windows 10 client) if applicable. There may be more 
+than one section for an Event ID when the map for a specific version or
+operating system is different.</p>
+<aside class="note"><strong>Note:</strong><span> The % values (e.g. %1, %2, %3, %{Category}) are variable placeholders. </span></aside>
+<h3 id="event-id-20" data-text=" Event ID 20 " tabindex="-1">
+<code translate="no" dir="ltr">Event ID 20</code>
+</h3>
+<p>
+<code translate="no" dir="ltr">Provider: Microsoft-Windows-Eventlog</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = SERVICE_UNSPECIFIED</code>
+</p>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">target.application = &quot;Event Logging Service&quot;</code>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">ErrorCode</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">Data/ErrorCode</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">security_result.summary</code>
+</p>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">Format:</code>
+</p>
+<p>
+<code translate="no" dir="ltr">Error Code: %{value}</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">Provider: Microsoft-Windows-Kernel-Boot</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = SYSTEM_AUDIT_LOG_UNCATEGORIZED</code>
+</p>
+<p>
+If required fields for above mentioned <code translate="no" dir="ltr">metadata.event_type</code> are not present, then set <code translate="no" dir="ltr">metadata.event_type</code> to <code translate="no" dir="ltr">STATUS_UPDATE</code>.
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">Domain</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">System/Domain</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">principal.administrative_domain</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">Provider: Microsoft-Windows-WindowsUpdateClient</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = STATUS_UPDATE</code>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">Domain</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">System/Domain</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">principal.administrative_domain</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">Microsoft-Windows-Kernel-General</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = STATUS_UPDATE</code>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">UpdateReason</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">Data/UpdateReason</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">security_result.detection_fields.key</code>
+</p>
+<p>
+<code translate="no" dir="ltr">security_result.detection_fields.value</code>
+</p>
+</td>
+</tr></tbody>
+</table>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">Provider : Microsoft-Windows-Bits-Client</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr"></code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr"></code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = STATUS_UPDATE</code>
+</p>
+</td>
+</tr><tr>
+<td>
+<p>
+<code translate="no" dir="ltr">fqdn</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr"></code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">about.administrative_domain</code>
+</p>
+</td>
+</tr></tbody>
+</table>
+<p>
+</p>
+<h3 id="event-id-150" data-text=" Event ID 150 " tabindex="-1">
+<code translate="no" dir="ltr">Event ID 150</code>
+</h3>
+<p>
+<code translate="no" dir="ltr">version 0 / Provider: Microsoft-Windows-Kernel-Boot</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">Status</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">Data/Status</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">additional.fields.key</code>
+</p>
+<p>
+<code translate="no" dir="ltr">additional.fields.value_string</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<h3 id="event-id-181" data-text=" Event ID 181 " tabindex="-1">
+<code translate="no" dir="ltr">Event ID 181</code>
+</h3>
+<p>
+<code translate="no" dir="ltr">version 0 / Provider: Microsoft-Windows-Kernel-Boot</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = status_update</code>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">Status</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">Data/Status</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">security_result.summary</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<h3 id="event-id-238" data-text=" Event ID 238 " tabindex="-1">
+<code translate="no" dir="ltr">Event ID 238</code>
+</h3>
+<p>
+<code translate="no" dir="ltr">Provider: Microsoft-Windows-Kernel-Boot</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = SYSTEM_AUDIT_LOG_UNCATEGORIZED</code>
+</p>
+<p>
+If required fields for above mentioned <code translate="no" dir="ltr">metadata.event_type</code> are not present, then set <code translate="no" dir="ltr">metadata.event_type</code> to <code translate="no" dir="ltr">STATUS_UPDATE</code>.
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">Domain</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">System/Domain</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">principal.administrative_domain</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">version 0 / Provider: Microsoft-Windows-Kernel-Boot</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = SYSTEM_AUDIT_LOG_UNCATEGORIZED</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">version 1 / Provider: Microsoft-Windows-Kernel-Boot</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = SYSTEM_AUDIT_LOG_UNCATEGORIZED</code>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">EfiTimeZoneBias</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">Data/EfiTimeZoneBias</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">additional.fields.key</code>
+</p>
+<p>
+<code translate="no" dir="ltr">additional.fields.value_string</code>
+</p>
+</td>
+</tr></tbody>
+</table>
+<p>
+</p>
+<h3 id="event-id-1067" data-text=" Event ID 1067 " tabindex="-1">
+<code translate="no" dir="ltr">Event ID 1067</code>
+</h3>
+<p>
+<code translate="no" dir="ltr">Provider: Microsoft-Windows-TerminalServices-RemoteConnectionManager</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = STATUS_UPDATE</code>
+</p>
+<p>
+<code translate="no" dir="ltr">security_result.action = FAIL</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<h3 id="event-id-1067_1" data-text="   Event ID 1067 " tabindex="-1">
+  <code translate="no" dir="ltr">Event ID 1067</code>
+</h3>
+<p>
+  <code translate="no" dir="ltr">Provider: Microsoft-Windows-Security-SPP</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+  <tbody translate="no">
+    <tr>
+      <td>
+        <p>
+          <strong>NXLog field</strong>
+        </p>
+        </td>
+      <td>
+        <p>
+          <strong>Event Viewer field</strong>
+        </p>
+      </td>
+      <td>
+        <p>
+          <strong>UDM field</strong>
+        </p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+      </td>
+      <td>
+      </td>
+      <td>
+        <p>
+          <code translate="no" dir="ltr">metadata.event_type = STATUS_UPDATE</code>
+        </p>
+        <p>
+        </p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>
+          <code translate="no" dir="ltr">Message</code>
+        </p>
+      </td>
+      <td>
+        <p>
+        </p>
+      </td>
+      <td>
+        <p>
+          <code translate="no" dir="ltr">metadata.description</code>
+        </p>
+      </td>
+    </tr>
+  </tbody>
+</table>
+<p>
+</p>
+<h3 id="event-id-1074" data-text=" Event ID 1074 " tabindex="-1">
+<code translate="no" dir="ltr">Event ID 1074</code>
+</h3>
+<p>
+<code translate="no" dir="ltr">Provider: User32</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = STATUS_SHUTDOWN</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">Provider: USER32</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = STATUS_SHUTDOWN</code>
+</p>
+<p>
+<code translate="no" dir="ltr">target_process_file_full_path set to target.process.file.full_path<br>
+</code>
+</p>
+<p>
+<code translate="no" dir="ltr">target_hostname set to target.hostname</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">Provider: User32</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">Domain</code>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">principal.administrative_domain</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">Provider: USER32</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">Domain</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">System/Domain</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">principal.administrative_domain</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">Provider: User32</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">param2</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">Data/param2</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">principal.hostname</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">Provider: USER32</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">AccountName</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">System/AccountName</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">principal.user.userid</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">Provider: User32</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">UserID</code>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">principal.user.windows_sid</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<h3 id="event-id-3008" data-text=" Event ID 3008 " tabindex="-1">
+<code translate="no" dir="ltr">Event ID 3008</code>
+</h3>
+<p>
+<code translate="no" dir="ltr">Provider : Microsoft-Windows-DNS-Client</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr"></code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr"></code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = NETWORK_DNS</code>
+</p>
+<p>
+<code translate="no" dir="ltr">network.ip_protocol = DNS</code>
+</p>
+</td>
+</tr><tr>
+<td>
+<p>
+<code translate="no" dir="ltr">QueryName</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr"></code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">network.dns.questions.name</code>
+</p>
+</td>
+</tr></tbody>
+</table></p>
+
+<h3 id="event-id-4663" data-text=" Event ID 4663 " tabindex="-1">
+<code translate="no" dir="ltr">Event ID 4663</code>
+</h3>
+<p>
+<code translate="no" dir="ltr">version 0 / Provider: Microsoft-Windows-Security-Auditing</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = </code>
+</p>
+<p>
+<code translate="no" dir="ltr">FILE_OPEN (ObjectType = File, SymbolicLink)</code>
+</p>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">REGISTRY_UNCATEGORIZED (ObjectType = Key)</code>
+</p>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">PROCESS_OPEN (ObjectType = Process)</code>
+</p>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">USER_RESOURCE_ACCESS (ObjectType = Event)</code>
+</p>
+<p>
+<code translate="no" dir="ltr">security_result.action = ALLOW</code>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">ObjectName</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">Data/ObjectName</code>
+</p>
+</td>
+<td>
+<p>
+Object Type &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp;| UDM Field
+</p>
+<p>
+--------------------------+------------------------------------
+</p>
+<p>
+File, SymbolicLink &nbsp; &nbsp;| <code translate="no" dir="ltr">target.file.full_path</code>
+</p>
+<p>
+Key &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; | <code translate="no" dir="ltr">target.registry.registry_key</code>
+</p>
+<p>
+Process &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp;| <code translate="no" dir="ltr">target.process.file.full_path </code>
+</p>
+<p>
+Event &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp;| <code translate="no" dir="ltr">target.resource.name</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<h3 id="event-id-4674" data-text=" Event ID 4674 " tabindex="-1">
+<code translate="no" dir="ltr">Event ID 4674</code>
+</h3>
+<p>
+<code translate="no" dir="ltr">Provider: Microsoft-Windows-Security-Auditing</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = USER_RESOURCE_ACCESS</code>
+</p>
+<p>
+<code translate="no" dir="ltr">If the ProcessName field is absent, then set metadata.event_type to GENERIC_EVENT.</code>
+</p>
+<p>
+<code translate="no" dir="ltr">security_result.action = UNKNOWN_ACTION</code>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">SubjectDomainName</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">Data/SubjectDomainName</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">principal.administrative_domain</code>
+</p>
+</td>
+</tr></p>
+
+<p></tbody>
+</table>
+<p>
+</p>
+<h3 id="event-id-4769" data-text=" Event ID 4769 " tabindex="-1">
+<code translate="no" dir="ltr">Event ID 4769</code>
+</h3>
+<p>
+<code translate="no" dir="ltr">Provider: Microsoft-Windows-Security-Auditing</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = USER_UNCATEGORIZED</code>
+</p>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">If LogonType field is missing then extensions.auth.mechanism = MECHANISM_UNSPECIFIED</code>
+</p>
+<p>
+</p>
+<p>
+If required fields for above mentioned <code translate="no" dir="ltr">metadata.event_type</code> are not present, then set <code translate="no" dir="ltr">metadata.event_type</code> to <code translate="no" dir="ltr">STATUS_UPDATE</code>.
+</p>
+<p> Set <code translate="no" dir="ltr">security_result.action</code> to <code translate="no" dir="ltr">ALLOW</code> if <code translate="no" dir="ltr">Status</code> contains &quot;0x0&quot;; otherwise, set it to <code translate="no" dir="ltr">FAIL</code>. </p> </td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">IpAddress</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">Data/IpAddress</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">principal.ip</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<!-- Edited for the tests: the page has "resource_type = SETTING" here. SETTING_MODIFICATION is a UDM event type name in another field's value, which the generator must not take as an event type. -->
+<h3 id="event-id-4902" data-text=" Event ID 4902 " tabindex="-1">
+<code translate="no" dir="ltr">Event ID 4902</code>
+</h3>
+<p>
+<code translate="no" dir="ltr">Provider: Microsoft-Windows-Security-Auditing</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = SETTING_CREATION</code>
+</p>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">target.resource.resource_type = SETTING_MODIFICATION</code>
+</p>
+<p>
+<code translate="no" dir="ltr">security_result.action = ALLOW</code>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">PuaCount</code>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">target.resource.attribute.labels.key</code>
+</p>
+<p>
+<code translate="no" dir="ltr">target.resource.attribute.labels.value</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<h3 id="event-id-5136" data-text=" Event ID 5136 " tabindex="-1">
+<code translate="no" dir="ltr">Event ID 5136</code>
+</h3>
+<p>
+<code translate="no" dir="ltr">Provider: Microsoft-Windows-Security-Auditing</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = GROUP_MODIFICATION (ObjectClass=&quot;group&quot;)</code>
+</p>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = USER_RESOURCE_UPDATE_CONTENT (other ObjectClass)</code>
+</p>
+<p>
+<code translate="no" dir="ltr">security_result.action = ALLOW_WITH_MODIFICATION</code>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">ObjectGUID</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">Data/ObjectGUID</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">based on type of object class.</code>
+</p>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">target.group.product_object_id (ObjectClass=&quot;group&quot;)</code>
+</p>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">target.resource.product_object_id (other ObjectClass)</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<h3 id="event-id-7021" data-text=" Event ID 7021 " tabindex="-1">
+<code translate="no" dir="ltr">Event ID 7021</code>
+</h3>
+<p>
+<code translate="no" dir="ltr">Provider: Netwtw10</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = STATUS_UNCATEGORIZED</code>
+</p>
+<p>
+<code translate="no" dir="ltr">Message</code> set to <code translate="no" dir="ltr">security_result.summary<br>
+</code>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = STATUS_UNCATEGORIZED</code>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">Data</code>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">target.hostname</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">Netwwt01</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">EventData.Binary</code>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">additional.fields.key</code>
+</p>
+<p>
+<code translate="no" dir="ltr">additional.fields.value_string</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<h3 id="event-id-7036" data-text=" Event ID 7036 " tabindex="-1">
+<code translate="no" dir="ltr">Event ID 7036</code>
+</h3>
+<p>
+<code translate="no" dir="ltr">Provider: Netwtw10</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = STATUS_UNCATEGORIZED</code>
+</p>
+<p>
+<code translate="no" dir="ltr">Message</code> set to <code translate="no" dir="ltr">security_result.summary<br>
+</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">Provider: Service Control Manager</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+If the <code translate="no" dir="ltr">param2</code> log field value is equal to <code translate="no" dir="ltr">stopped</code>, then the 
+<code translate="no" dir="ltr">metadata.event_type</code> UDM field is set to <code translate="no" dir="ltr">SERVICE_STOP</code>.<br>
+<br>Else, if the <code translate="no" dir="ltr">param2</code> log field value is equal to <code translate="no" dir="ltr">start</code>, then the 
+<code translate="no" dir="ltr">metadata.event_type</code> UDM field is set to <code translate="no" dir="ltr">SERVICE_START</code>.<br>
+<br>Else, if the <code translate="no" dir="ltr">param2</code> log field value is equal to <code translate="no" dir="ltr">running</code>, 
+then the <code translate="no" dir="ltr">metadata.event_type</code> UDM field is set to <code translate="no" dir="ltr">SERVICE_UNSPECIFIED</code>.
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">param1</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">Not available</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">target.application</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<h3 id="event-id-10000" data-text=" Event ID 10000 " tabindex="-1">
+<code translate="no" dir="ltr">Event ID 10000</code>
+</h3>
+<p>
+<code translate="no" dir="ltr">Windows Server 2019 / Provider: Microsoft-Windows-DistributedCOM</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = STATUS_UPDATE</code>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">Domain</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">System/Domain</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">principal.administrative_domain</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">Provider: Microsoft-Windows-DriverFrameworks-UserMode</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = STATUS_UPDATE</code>
+</p>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">target.resource.id</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<h3 id="event-id-10118" data-text=" Event ID 10118 " tabindex="-1">
+<code translate="no" dir="ltr">Event ID 10118</code>
+</h3>
+<p>
+<code translate="no" dir="ltr">Provider: Microsoft-Windows-DriverFrameworks-UserMode</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = STATUS_AUDIT_LOG_UNCATEGORIZED</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<h3 id="event-id-18452" data-text=" Event ID 18452 " tabindex="-1">
+<code translate="no" dir="ltr">Event ID 18452</code>
+</h3>
+<p>
+<code translate="no" dir="ltr">Provider: MSSQL$ENTERPRISE191</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = USER_LOGIN, If complete_username or database_name is not empty, otherwise metadata.event_type = USER_UNCATEGORIZED</code>
+</p>
+<p>
+</p>
+<p>
+<code translate="no" dir="ltr">security_result.category = AUTH_VIOLATION</code>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+<code translate="no" dir="ltr">Message</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">System/Message</code>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">client_ip set to principal.ip</code>
+</p>
+<p>
+<code translate="no" dir="ltr">database_name set to target.hostname</code>
+</p>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<h3 id="event-id-3221228478" data-text=" Event ID 3221228478 " tabindex="-1">
+<code translate="no" dir="ltr">Event ID 3221228478</code>
+</h3>
+<p>
+<code translate="no" dir="ltr">Provider: Microsoft-Windows-Wininit</code>
+</p>
+<a>
+</a>
+<a>
+</a>
+<table>
+<tbody translate="no">
+<tr>
+<td>
+<p>
+<strong>NXLog field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>Event Viewer field</strong>
+</p>
+</td>
+<td>
+<p>
+<strong>UDM field</strong>
+</p>
+</td>
+</tr>
+<tr>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+</p>
+</td>
+<td>
+<p>
+<code translate="no" dir="ltr">metadata.event_type = metadata.event_type = STATUS_SHUTDOWN</code>
+</p>
+<p>
+<code translate="no" dir="ltr">security_result.description&quot; set to &quot;ErrorCode - %{error_code}&quot;</code>
+</p><br>
+</td>
+</tr>
+</tbody>
+</table>
+<p>
+</p>
+<h2 id="change_log" data-text="Change Log" tabindex="-1">Change Log</h2>
+<p>Last updated 2026-12-01 UTC.</p>

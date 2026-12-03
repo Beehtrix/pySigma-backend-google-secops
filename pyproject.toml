@@ -31,7 +31,10 @@ Issues = "https://github.com/seanthegeek/pySigma-backend-google-secops/issues"
 packages = [
     { include = "sigma" }
 ]
-include = ["sigma/pipelines/secops/udm_field_schema.json"]
+include = [
+    "sigma/pipelines/secops/udm_field_schema.json",
+    "sigma/pipelines/secops/winevtlog_event_types.json",
+]
 
 # Poetry needs an upper Python bound to lock, but the published metadata
 # (project.requires-python) keeps no upper bound.
