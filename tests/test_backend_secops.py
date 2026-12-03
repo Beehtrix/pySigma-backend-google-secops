@@ -1061,5 +1061,8 @@ def test_secops_enum_field_pattern_in_yara_l_keeps_event_variable(secops_backend
     backend = SecOpsBackend(processing_pipeline=secops_udm_pipeline(prepend_metadata=False))
     rule = _enum_rule("    network.ip_protocol|re: '^(TCP|UDP)$'")
     output = backend.convert(SigmaCollection([rule]), "yara_l")[0]
-    assert '($event1.network.ip_protocol = "TCP" OR $event1.network.ip_protocol = "UDP")' in output
-    assert "/" not in output.split("events:")[1].split("condition:")[0]
+    assert output == (
+        '\nrule sigma_test {\n  meta:\n    rule_name = "Test"\n\n  events:\n'
+        '    (($event1.network.ip_protocol = "TCP" OR $event1.network.ip_protocol = "UDP"))\n\n'
+        "  condition:\n    $event1\n}\n    "
+    )

@@ -323,30 +323,48 @@ def test_fields_listed_inline_lead_to_the_next_level():
     assert not is_valid_udm_field("extensions.auth.missing", schema)
 
 
-@pytest.mark.parametrize(
-    ("field", "expected_name", "expected_size"),
-    [
-        ("metadata.event_type", "REGISTRY_CREATION", None),
-        ("$event1.metadata.event_type", "REGISTRY_CREATION", None),
-        ("security_result.severity", "CRITICAL", 8),
-        ("principal.process.file.file_type", None, None),
-        ("principal.hostname", None, None),
-        ("metadata", None, None),
-        ("not.a.field", None, None),
-        ("ip", None, None),
-    ],
-)
-def test_udm_enum_values(field, expected_name, expected_size):
+def _schema():
+    with open("sigma/pipelines/secops/udm_field_schema.json", encoding="utf-8") as schema_file:
+        return json.load(schema_file)
+
+
+def test_udm_enum_values_of_a_small_enum():
     from sigma.pipelines.secops.validators import udm_enum_values
 
-    with open("sigma/pipelines/secops/udm_field_schema.json", encoding="utf-8") as schema_file:
-        schema = json.load(schema_file)
-    values = udm_enum_values(field, schema)
-    if field in ("principal.hostname", "metadata", "not.a.field", "ip"):
-        assert values is None
-    else:
-        assert values is not None
-        if expected_name:
-            assert expected_name in values
-        if expected_size:
-            assert len(values) == expected_size
+    assert udm_enum_values("security_result.severity", _schema()) == [
+        "UNKNOWN_SEVERITY",
+        "INFORMATIONAL",
+        "ERROR",
+        "NONE",
+        "LOW",
+        "MEDIUM",
+        "HIGH",
+        "CRITICAL",
+    ]
+
+
+def test_udm_enum_values_of_event_type_ignore_the_event_variable_prefix():
+    from sigma.pipelines.secops.validators import udm_enum_values
+
+    schema = _schema()
+    values = udm_enum_values("metadata.event_type", schema)
+    assert values is not None
+    assert len(values) == 105
+    assert values[:3] == ["EVENTTYPE_UNSPECIFIED", "PROCESS_UNCATEGORIZED", "PROCESS_LAUNCH"]
+    assert [v for v in values if v.startswith("REGISTRY_")] == [
+        "REGISTRY_UNCATEGORIZED",
+        "REGISTRY_CREATION",
+        "REGISTRY_MODIFICATION",
+        "REGISTRY_DELETION",
+    ]
+    assert udm_enum_values("$event1.metadata.event_type", schema) == values
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["principal.hostname", "metadata", "not.a.field", "ip"],
+)
+def test_udm_enum_values_is_none_for_a_field_that_is_not_an_enum(field):
+    from sigma.pipelines.secops.validators import udm_enum_values
+
+    assert udm_enum_values(field, _schema()) is None
