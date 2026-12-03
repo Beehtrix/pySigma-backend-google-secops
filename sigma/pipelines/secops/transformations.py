@@ -87,6 +87,35 @@ class ConvertEnumValueTransformation(ValueTransformation):
 
 
 @dataclass
+class ConvertIpProtocolValueTransformation(ValueTransformation):
+    """
+    Write the values of `network.ip_protocol` as the names of the UDM `IpProtocol` enum.
+
+    Sigma rules write protocols in lower case (`tcp`), but the enum's names are upper case (`TCP`, `UDP`, `ICMP`),
+    as in the UDM field list (https://docs.cloud.google.com/chronicle/docs/reference/udm-field-list) and the bundled
+    schema (`udm_schema["Enums"]["network.ip_protocol"]`). Sigma compares text without regard to case, so the name is
+    found without regard to case too. A plain value that matches no name is an error, because the query would match
+    nothing. Values with wildcards, regular expressions and other value types are left as they are, because they
+    cannot be matched against the names.
+    """
+
+    udm_schema: dict
+
+    def apply_value(self, field: str, val: SigmaType) -> SigmaType | None:
+        if not isinstance(val, SigmaString) or val.contains_special():
+            return None
+        names = self.udm_schema["Enums"]["network.ip_protocol"]
+        by_lower = {name.lower(): name for name in names}
+        name = by_lower.get(val.to_plain().lower())
+        if name is None:
+            raise SigmaTransformationError(
+                f"The {field} value {val.to_plain()!r} is not a UDM IP protocol. Write one of {', '.join(names)}, "
+                "in any case"
+            )
+        return SigmaString(name)
+
+
+@dataclass
 class EnsureValidUDMFieldsTransformation(DetectionItemTransformation):
     """
     Ensure that all fields in the detection item are valid UDM fields.
