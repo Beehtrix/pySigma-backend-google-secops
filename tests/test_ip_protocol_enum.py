@@ -7,7 +7,7 @@ import pytest
 
 from sigma.backends.secops import SecOpsBackend
 from sigma.collection import SigmaCollection
-from sigma.exceptions import SigmaTransformationError
+from sigma.exceptions import SigmaPlaceholderError, SigmaTransformationError
 from sigma.pipelines.secops import secops_udm_pipeline
 from sigma.pipelines.secops.secops import udm_schema
 
@@ -66,9 +66,48 @@ def test_unknown_protocol_is_rejected(condition, output_format):
     with pytest.raises(SigmaTransformationError) as error:
         _convert({"sel": {"Protocol": "tcpp"}}, condition, output_format)
     names = ", ".join(udm_schema["Enums"]["network.ip_protocol"])
-    assert str(error.value).startswith(
+    assert str(error.value) == (
         f"The network.ip_protocol value 'tcpp' is not a UDM IP protocol. Write one of {names}, in any case"
     )
+
+
+@FORMATS
+def test_unknown_protocol_in_list_is_rejected(output_format):
+    with pytest.raises(SigmaTransformationError) as error:
+        _convert({"sel": {"Protocol": ["udp", "tcpp"]}}, "sel", output_format)
+    names = ", ".join(udm_schema["Enums"]["network.ip_protocol"])
+    assert str(error.value) == (
+        f"The network.ip_protocol value 'tcpp' is not a UDM IP protocol. Write one of {names}, in any case"
+    )
+
+
+@FORMATS
+def test_cased_protocol_must_match_exactly(output_format):
+    assert _convert({"sel": {"Protocol|cased": "TCP"}}, "sel", output_format) == [
+        _expected(output_format, 'network.ip_protocol = "TCP"')
+    ]
+    with pytest.raises(SigmaTransformationError) as error:
+        _convert({"sel": {"Protocol|cased": "tcp"}}, "sel", output_format)
+    names = ", ".join(udm_schema["Enums"]["network.ip_protocol"])
+    assert str(error.value) == (
+        f"The network.ip_protocol value 'tcp' is not a UDM IP protocol. Write one of {names}, exactly, "
+        "because the value is case-sensitive"
+    )
+
+
+@FORMATS
+def test_unresolved_placeholder_is_left_for_later_transformations(output_format):
+    rule = {
+        "title": "Test",
+        "status": "test",
+        "logsource": {"category": "network_connection", "product": "windows"},
+        "detection": {"sel": {"Protocol|expand": "%proto%"}, "condition": "sel"},
+    }
+    backend = SecOpsBackend(secops_udm_pipeline())
+    # The placeholder reaches the backend unresolved; the error comes from the backend, not from this transformation.
+    with pytest.raises(SigmaPlaceholderError) as error:
+        backend.convert(SigmaCollection.from_dicts([rule]), output_format)
+    assert str(error.value) == "Attempt to convert unhandled placeholder 'proto' into query."
 
 
 @FORMATS
